@@ -17,8 +17,10 @@
 {% endblock %}
 {% block scripts %}
   <script type="module" src="{{ asset('js/gallery.js') }}"></script>
+  {% if strip %}<script type="module" src="{{ asset('js/strip.js') }}"></script>{% endif %}
 {% endblock %}
 {% block full %}
+{% if strip %}{% include "gallery/_strip.html" %}{% endif %}
 {% if album %}
 <div id="grid" class="grid grid--bleed" style="--row-h: {{ row_height }}px">
   {% include "gallery/_tiles.html" %}

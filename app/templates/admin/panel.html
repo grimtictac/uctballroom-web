@@ -16,6 +16,14 @@
     </label>
     <label class="panel-shuffle"><input type="checkbox" name="shuffle"{% if settings.shuffle %} checked{% endif %}> Shuffle the order on each visit</label>
   </fieldset>
+  <fieldset>
+    <legend>Front-page strip</legend>
+    <div class="panel-modes">
+      {% for value, label in (('top', 'Tapped photo opens the top of the album'), ('photo', 'Tapped photo opens the album at that photo')) %}
+      <label><input type="radio" name="strip_click" value="{{ value }}"{% if settings.strip_click == value %} checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </div>
+  </fieldset>
   <div class="panel-actions"><button class="btn btn-primary" type="submit">Save</button><span id="panel-status" role="status"></span></div>
 </form>
 {% if preview %}

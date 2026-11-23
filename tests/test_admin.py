@@ -5,6 +5,7 @@ from fakes import FakeClient
 from werkzeug.security import generate_password_hash
 
 from app import db
+from app.gallery import queries
 from app.storage import Storage
 
 PASSWORD = "correct horse battery"
@@ -347,3 +348,12 @@ def test_a_missing_token_never_matches_a_missing_session_token(adm, client):
     assert client.post("/admin/photos/delete", json={"ids": [1]}).status_code == 400
     assert client.post("/admin/photos/delete", json={"ids": [1]}, headers={"X-CSRF-Token": ""}).status_code == 400
     assert query(adm, "SELECT COUNT(*) FROM photos")[0][0] == 1
+
+
+def test_strip_click_setting_saves_and_validates(adm, client):
+    sign_in(client)
+    assert queries.get_settings(db.connect(adm.config["DATABASE"]))["strip_click"] == "top"
+    base = {"mode": "fade", "seconds": 4}
+    assert post(client, "/admin/settings", {**base, "strip_click": "photo"}).status_code == 200
+    assert post(client, "/admin/settings", {**base, "strip_click": "nope"}).status_code == 400
+    assert queries.get_settings(db.connect(adm.config["DATABASE"]))["strip_click"] == "photo"

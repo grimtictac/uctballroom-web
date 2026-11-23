@@ -219,6 +219,10 @@ def save_settings():
         if not isinstance(data["shuffle"], bool):
             abort(400)
         values.append(("highlight_shuffle", "1" if data["shuffle"] else "0"))
+    if "strip_click" in data:  # optional, like shuffle
+        if data["strip_click"] not in queries.STRIP_CLICKS:
+            abort(400)
+        values.append(("strip_click", data["strip_click"]))
     conn = get_db()
     for key, value in values:
         conn.execute("INSERT INTO settings (key, value) VALUES (?, ?) "

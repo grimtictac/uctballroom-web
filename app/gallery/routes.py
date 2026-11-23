@@ -1,4 +1,4 @@
-from flask import Blueprint, abort, current_app, g, render_template, request
+from flask import Blueprint, abort, current_app, g, jsonify, render_template, request, url_for
 
 from .. import people
 from ..db import get_db
@@ -40,6 +40,29 @@ def helpers():
         "original_url": original_url,
         "row_height": ROW_HEIGHT,
     }
+
+
+STRIP_BATCH = 14
+
+
+def strip_tiles(conn, seed, offset, click):
+    """One batch of strip tiles as plain dicts (used for the first batch and for the JSON that follows it)."""
+    tiles = []
+    for p in queries.strip_photos(conn, seed, offset, STRIP_BATCH):
+        href = url_for("gallery.album", slug=p["slug"])
+        tiles.append({"id": p["id"], "src": photo_url(p, best_width(p, 400)), "w": p["width"], "h": p["height"],
+                      "placeholder": p["placeholder"], "album": p["title"], "top": href,
+                      "href": f"{href}?at={p['id']}" if click == "photo" else href})
+    return tiles
+
+
+@bp.get("/strip")
+def strip():
+    """JSON: the next batch of front-page strip tiles."""
+    seed = request.args.get("seed", 0, type=int)
+    offset = max(0, request.args.get("offset", 0, type=int))
+    conn = get_db()
+    return jsonify(tiles=strip_tiles(conn, seed, offset, queries.get_settings(conn)["strip_click"]))
 
 
 def highlight_data(conn, album):

@@ -268,3 +268,14 @@ body[data-admin] .tile[data-highlight]::before { content: "★"; position: absol
 .people-rows input { font: inherit; padding: .55rem .8rem; color: var(--text); background: var(--surface); border: 1px solid var(--line);
   border-radius: var(--radius); }
 .cover-dialog .danger { border-color: #c25b5b; margin-right: auto; }
+
+/* ---- Front-page strip ------------------------------------------------------ */
+/* One row of photos, all the same height with natural widths, edge to edge. */
+.strip-wrap { --strip-h: clamp(150px, 28vw, 240px); margin-top: 1.5rem; }
+.strip { display: flex; gap: 3px; height: var(--strip-h); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.strip::-webkit-scrollbar { display: none; }
+.strip-tile { flex: none; height: 100%; aspect-ratio: var(--ar); background: var(--surface) center / cover no-repeat; overflow: hidden; }
+.strip-tile img { display: block; height: 100%; width: 100%; object-fit: cover; transition: filter .3s; }
+.strip-tile.is-selected img { filter: brightness(1.12); }
+.strip-caption { margin: .6rem var(--gutter) 0; text-align: center; color: var(--muted); }
+.strip-caption a { margin-left: .5rem; }

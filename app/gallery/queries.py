@@ -10,7 +10,8 @@ PHOTO_ORDER = "p.sort_order IS NULL, p.sort_order, p.taken_at IS NULL, p.taken_a
 
 
 MAX_HIGHLIGHTS = 200  # a safety limit; slides load on demand, so a big album can have one per couple
-DEFAULT_SETTINGS = {"highlight_mode": "fade", "highlight_seconds": "4", "highlight_shuffle": "1"}
+DEFAULT_SETTINGS = {"highlight_mode": "fade", "highlight_seconds": "4", "highlight_shuffle": "1", "strip_click": "top"}
+STRIP_CLICKS = ("top", "photo")  # where a tapped strip photo leads: the album's start, or that photo
 HIGHLIGHT_MODES = ("fade", "slide", "off")
 
 
@@ -18,7 +19,7 @@ def get_settings(conn):
     """The admin's display settings, with defaults for anything not set yet."""
     values = {**DEFAULT_SETTINGS, **{r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings")}}
     return {"mode": values["highlight_mode"], "seconds": float(values["highlight_seconds"]),
-            "shuffle": values["highlight_shuffle"] == "1"}
+            "shuffle": values["highlight_shuffle"] == "1", "strip_click": values["strip_click"]}
 
 
 def shuffled(albums, settings):
@@ -28,6 +29,31 @@ def shuffled(albums, settings):
         for a in albums:
             random.shuffle(a["slides"])
     return albums
+
+
+def strip_photos(conn, seed, offset, limit, exclude=HOME_ALBUM):
+    """A window onto the front-page strip: highlight photos from every album, interleaved so no big album
+    dominates, in an order fixed by `seed` (so later batches continue the same sequence). Wraps around at the end."""
+    by_album = defaultdict(list)
+    for r in conn.execute(
+            """SELECT p.id, p.base_key, p.variants, p.placeholder, p.width, p.height,
+                      a.id AS album_id, a.slug, a.title
+               FROM album_highlights h JOIN photos p ON p.id = h.photo_id JOIN albums a ON a.id = h.album_id
+               WHERE a.slug != ? ORDER BY a.id, h.position""", (exclude or "",)):
+        by_album[r["album_id"]].append(dict(r))
+    rng = random.Random(seed)
+    queues = list(by_album.values())
+    for q in queues:
+        rng.shuffle(q)
+    rng.shuffle(queues)
+    order = []
+    while any(queues):
+        for q in queues:
+            if q:
+                order.append(q.pop())
+    if not order:
+        return []
+    return [order[(offset + i) % len(order)] for i in range(min(limit, len(order)))]
 
 
 COVER_PHOTO = f"""COALESCE(a.cover_photo_id,

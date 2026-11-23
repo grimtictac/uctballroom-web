@@ -187,7 +187,8 @@ const panel = $("panel-form");
 if (panel) {
   const preview = document.querySelector(".panel-preview");
   const seconds = panel.elements.seconds, output = $("panel-seconds"), status = $("panel-status");
-  const current = () => ({ mode: panel.elements.mode.value, seconds: Number(seconds.value), shuffle: panel.elements.shuffle.checked });
+  const current = () => ({ mode: panel.elements.mode.value, seconds: Number(seconds.value), shuffle: panel.elements.shuffle.checked,
+    strip_click: panel.elements.strip_click.value });
 
   const apply = () => {  // the preview card follows the controls straight away
     const { mode, seconds: s } = current();  // (shuffle only takes effect on the next page load)

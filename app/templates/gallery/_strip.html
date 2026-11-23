@@ -1,0 +1,11 @@
+<section class="strip-wrap" aria-label="Photo highlights">
+  <div class="strip" id="strip" data-url="{{ url_for('gallery.strip') }}" data-seed="{{ strip_seed }}" data-next="{{ strip_next }}">
+    {% for t in strip %}
+    <a class="strip-tile" href="{{ t.href }}" data-top="{{ t.top }}" data-album="{{ t.album }}"
+       style="--ar: {{ '%.4f' % (t.w / t.h) }}; background-image: url('{{ t.placeholder }}')">
+      <img src="{{ t.src }}" width="{{ t.w }}" height="{{ t.h }}" alt=""{% if not loop.first and loop.index > 6 %} loading="lazy"{% endif %} draggable="false">
+    </a>
+    {% endfor %}
+  </div>
+  <p class="strip-caption" id="strip-caption" hidden><span></span> <a href="#">View album</a></p>
+</section>

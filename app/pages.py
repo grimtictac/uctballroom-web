@@ -1,4 +1,5 @@
 """Site pages: just the home page for now."""
+import random
 from datetime import date
 from functools import cache
 from pathlib import Path
@@ -7,7 +8,7 @@ from flask import Blueprint, current_app, render_template, url_for
 
 from .db import get_db
 from .gallery import queries
-from .gallery.routes import page_of
+from .gallery.routes import page_of, strip_tiles
 
 bp = Blueprint("pages", __name__)
 
@@ -37,5 +38,9 @@ def site_context():
 def home():
     album = queries.get_album(get_db(), queries.HOME_ALBUM)
     photos, next_offset = page_of(album, 0) if album else ([], None)
-    return render_template("home.html", album=album, photos=photos, next_offset=next_offset)
+    conn = get_db()
+    seed = random.randrange(1_000_000)
+    tiles = strip_tiles(conn, seed, 0, queries.get_settings(conn)["strip_click"])
+    return render_template("home.html", album=album, photos=photos, next_offset=next_offset,
+                           strip=tiles, strip_seed=seed, strip_next=len(tiles))
 
