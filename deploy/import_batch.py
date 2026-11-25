@@ -54,6 +54,11 @@ class Album:
     todo: list = field(default_factory=list)  # [(name, size, sha256, sort_order)] still to import
     skipped: int = 0  # already on the server, or an identical file earlier in the folder
     skipped_bytes: int = 0
+    hashes: dict = field(default_factory=dict)  # filename -> sha256, kept so it can be re-planned cheaply
+    server: dict = field(default_factory=dict)  # what the server said about this album when it was scanned
+    exclude: set = field(default_factory=set)  # filenames the user chose not to upload
+    status: str = "waiting"  # waiting | queued | running | done | stopped | failed
+    locked: bool = False  # its photos are already on the worker queue: it can no longer be edited
 
     @property
     def count(self):
@@ -98,13 +103,16 @@ def sha_of(path):
     return h.hexdigest()
 
 
-def plan(album, known_hashes, max_order, hashes):
+def plan(album, known_hashes, max_order, hashes, exclude=()):
     """Decide what to import. Photos keep filename order, numbered after what the album already has;
-    anything already on the server (or repeated within the folder) is skipped."""
+    anything already on the server (or repeated within the folder) is skipped, and so is anything the
+    user excluded (which is not counted as 'already in')."""
     seen = set(known_hashes)
     order = max_order
     album.todo, album.skipped, album.skipped_bytes = [], 0, 0
     for name, size in album.files.items():  # filename order
+        if name in exclude:
+            continue
         sha = hashes[name]
         if sha in seen:
             album.skipped += 1
@@ -183,16 +191,26 @@ class Progress:
     def __init__(self, albums, now, workers=1):
         self.albums = albums
         self.workers = workers
-        self.total_bytes = sum(a.todo_bytes for a in albums)
-        self.total_items = sum(len(a.todo) for a in albums)
         self.work, self.net = Phase(), Phase()
         self.t0 = now
         self.index = 0
         self.stage = "starting"
         self.album_done = 0
         self.ok = self.failed = 0
-        self.skipped = sum(a.skipped for a in albums)
         self.last = ""
+
+    # The album list can grow while a run is going (the web page adds folders on the fly), so totals are live.
+    @property
+    def total_bytes(self):
+        return sum(a.todo_bytes for a in self.albums)
+
+    @property
+    def total_items(self):
+        return sum(len(a.todo) for a in self.albums)
+
+    @property
+    def skipped(self):
+        return sum(a.skipped for a in self.albums)
 
     @property
     def album(self):
@@ -238,6 +256,26 @@ class Progress:
             (f"workers busy {busy}/{self.workers}   ok {self.ok}   skipped {self.skipped}   "
              f"failed {self.failed}   last: {self.last or '—'}"),
         ]
+
+    def snapshot(self, now):
+        """The meter as plain data (for the web page)."""
+        eta = self.eta()
+        a = self.album
+
+        def speeds(phase):
+            return {"rate": phase.rate, "avg": phase.avg(now),
+                    "per_min": phase.irate * 60 if phase.irate is not None else None,
+                    "avg_per_min": (phase.avg_items(now) or 0) * 60 if phase.avg_items(now) else None}
+
+        n = len(a.todo)
+        return {"fraction": self.fraction(), "photos_done": self.work.items, "photos_total": self.total_items,
+                "bytes_done": self.work.bytes, "bytes_total": self.total_bytes, "elapsed": now - self.t0,
+                "eta": eta, "finish_at": (datetime.now() + timedelta(seconds=eta)).strftime("%H:%M") if eta else None,
+                "album_index": self.index + 1, "album_count": len(self.albums), "album": a.slug, "stage": self.stage,
+                "album_done": self.album_done, "album_total": n, "process": speeds(self.work), "upload": speeds(self.net),
+                "uploaded": self.net.bytes, "workers": self.workers,
+                "busy": min(self.workers, n - self.album_done) if self.stage == "processing" else 0,
+                "ok": self.ok, "skipped": self.skipped, "failed": self.failed, "last": self.last}
 
     def status_line(self, now):
         eta = self.eta()
@@ -343,13 +381,17 @@ def register(album, records, log):
     raise RuntimeError("could not register photos on the server (their base keys are in the log)")
 
 
+class Stopped(Exception):
+    """Raised inside run_album when the caller asked the batch to stop."""
+
+
 def submit(pool, a):
     """Queue every photo of an album on the worker pool; returns {future: (name, size)}."""
     return {pool.submit(work, (str(a.folder / name), a.slug, sha, order)): (name, size)
             for name, size, sha, order in a.todo}
 
 
-def run_album(p, disp, log, a, jobs, consume=True, now=time.monotonic):
+def run_album(p, disp, log, a, jobs, consume=True, now=time.monotonic, should_stop=None, on_tick=None):
     """Collect an album's finished photos and register them on the server in batches.
 
     The caller queues the NEXT album's jobs before calling this, so the workers never idle at an
@@ -393,6 +435,10 @@ def run_album(p, disp, log, a, jobs, consume=True, now=time.monotonic):
             if len(pending) >= BATCH or (pending and now() - last_flush >= BATCH_SECONDS):
                 flush()
             disp.draw(now())
+            if on_tick:
+                on_tick()
+            if should_stop and should_stop():
+                raise Stopped()
     finally:
         for fut in jobs:
             fut.cancel()  # on Ctrl-C or an error: don't start more photos
@@ -423,6 +469,84 @@ def local_storage_config(server):
     return cfg
 
 
+def fingerprint(album, state):
+    """Hash an album's files and decide what is new, given the server's state for it."""
+    with ThreadPoolExecutor(8) as ex:
+        hashes = dict(zip(album.files, ex.map(sha_of, (album.folder / n for n in album.files))))
+    album.hashes, album.server = hashes, state
+    plan(album, state["hashes"], state["max_order"], hashes, album.exclude)
+
+
+def replan(album, state=None):
+    """Re-decide what is new, e.g. after excluding photos or after part of an earlier run went through."""
+    album.server = state or album.server
+    plan(album, album.server["hashes"], album.server["max_order"], album.hashes, album.exclude)
+
+
+def default_pool(workers, cfg):
+    import multiprocessing
+    return ProcessPoolExecutor(workers, initializer=init_worker, initargs=(cfg,),
+                               mp_context=multiprocessing.get_context("spawn"))
+
+
+def execute(p, disp, log, cfg, make_pool=None, should_stop=None, take=None, peek=None):
+    """Run the batch: every album in p.albums, one after another, with the next album's photos already
+    queued behind the current one. Returns (exit code, per-album stats); never exits.
+
+    take(i) / peek(i) return album number i (or None when there are no more). By default they read the fixed
+    list p.albums; the web page supplies its own so folders can be added while this is running."""
+    albums = p.albums
+    take = take or (lambda i: albums[i] if i < len(albums) else None)
+    peek = peek or (lambda i: albums[i] if i < len(albums) else None)
+    make_pool = make_pool or (lambda: default_pool(p.workers, cfg))
+    stats, code = [], 0
+    with make_pool() as pool:
+        log.write(f"\n=== {datetime.now():%Y-%m-%d %H:%M:%S} batch of {len(albums)} albums ===\n")
+        queued = {}  # index -> (album, jobs) already handed to the workers
+        try:
+            try:
+                i = 0
+
+                def queue_up(j, album=None):  # hand album j's photos to the workers (once), so they never sit idle
+                    nxt = album or peek(j)
+                    if nxt is not None and j not in queued:
+                        nxt.locked, nxt.status = True, "queued"
+                        queued[j] = (nxt, submit(pool, nxt))
+
+                while (a := take(i)) is not None:
+                    queue_up(i, a)
+                    queue_up(i + 1)  # the next album waits right behind this one
+                    p.index, p.album_done, p.stage = i, 0, "processing"
+                    a.status = "running"
+                    started, ok0, fl0 = time.monotonic(), p.ok, p.failed
+                    log.write(f"--- {a.slug}\n")
+                    run_album(p, disp, log, a, queued.pop(i)[1], should_stop=should_stop,
+                              on_tick=lambda nxt=i + 1: queue_up(nxt))  # an album added meanwhile joins the queue at once
+                    a.status = "done"
+                    stats.append((a.slug, p.ok - ok0, a.skipped, p.failed - fl0, time.monotonic() - started))
+                    i += 1
+            finally:
+                for j, (qa, jobs) in sorted(queued.items()):  # queued but never reached: record what finished
+                    p.index = j
+                    run_album(p, disp, log, qa, jobs, consume=False)
+        except Stopped:
+            disp.say("Stopped. Photos already uploaded were recorded; start again to continue "
+                     "(photos already imported are skipped).", time.monotonic())
+            code = 130
+        except KeyboardInterrupt:
+            disp.say("Interrupted. Photos already uploaded were recorded; re-run to continue "
+                     "(photos already imported are skipped).", time.monotonic())
+            code = 130
+        except Exception as e:  # noqa: BLE001 - report any failure, then stop cleanly
+            disp.say(f"STOPPED on {p.album.slug}: {e}. Re-run to continue.", time.monotonic())
+            code = 1
+        pool.shutdown(wait=True, cancel_futures=True)
+    for a in albums:  # whatever did not finish can be started again (and is re-planned first)
+        if a.status in ("queued", "running"):
+            a.status, a.locked = ("stopped" if code == 130 else "failed"), False
+    return code, stats
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("list", type=Path)
@@ -445,11 +569,8 @@ def main(argv=None):
     print("Checking the server and fingerprinting files…", flush=True)
     states = {a.slug: server_state(a.slug) for a in albums}
     cfg = local_storage_config(next(iter(states.values())))
-    with ThreadPoolExecutor(8) as ex:
-        for a in albums:
-            hashes = dict(zip(a.files, ex.map(sha_of, (a.folder / n for n in a.files))))
-            st = states[a.slug]
-            plan(a, st["hashes"], st["max_order"], hashes)
+    for a in albums:
+        fingerprint(a, states[a.slug])
 
     print(f"\n{'album':24} {'photos':>7} {'new':>6} {'already in':>10} {'to upload':>10}")
     for a in albums:
@@ -474,35 +595,8 @@ def main(argv=None):
     p.work.start(p.t0)
     p.net.start(p.t0)
     disp = Display(p)
-    stats = []
-    code = 0
-    with args.log.open("a") as log, ProcessPoolExecutor(args.workers, initializer=init_worker,
-                                                          initargs=(cfg,)) as pool:
-        log.write(f"\n=== {datetime.now():%Y-%m-%d %H:%M:%S} batch of {len(albums)} albums ===\n")
-        try:
-            queued = {}
-            try:
-                for i, a in enumerate(albums):
-                    for j in (i, i + 1):  # keep the next album queued behind this one
-                        if j < len(albums) and j not in queued:
-                            queued[j] = submit(pool, albums[j])
-                    p.index, p.album_done, p.stage = i, 0, "processing"
-                    started, ok0, fl0 = time.monotonic(), p.ok, p.failed
-                    log.write(f"--- {a.slug}\n")
-                    run_album(p, disp, log, a, queued.pop(i))
-                    stats.append((a.slug, p.ok - ok0, a.skipped, p.failed - fl0, time.monotonic() - started))
-            finally:
-                for j, jobs in sorted(queued.items()):  # queued but never reached: record what finished
-                    p.index = j
-                    run_album(p, disp, log, albums[j], jobs, consume=False)
-        except KeyboardInterrupt:
-            disp.say("Interrupted. Photos already uploaded were recorded; re-run to continue "
-                     "(photos already imported are skipped).", time.monotonic())
-            code = 130
-        except Exception as e:  # noqa: BLE001 - report any failure, then stop cleanly
-            disp.say(f"STOPPED on {p.album.slug}: {e}. Re-run to continue.", time.monotonic())
-            code = 1
-        pool.shutdown(wait=True, cancel_futures=True)
+    with args.log.open("a") as log:
+        code, stats = execute(p, disp, log, cfg)
     if code:
         sys.exit(code)
     p.stage = "done"

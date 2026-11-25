@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import albums</title>
+<style>
+  :root { color-scheme: dark; --bg:#0a1128; --card:#101a38; --surface:#152145; --line:rgb(255 255 255 / .12); --text:#e9edf9;
+    --muted:#9fabcb; --accent:#8ab4ff; --ink:#0a1128; --bad:#ff9a9a; --good:#8be0a4; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width: 62rem; margin: 0 auto; padding: 1.5rem 1.2rem 4rem; display: grid; gap: 1.2rem; }
+  h1 { font-size: 1.6rem; margin: .2rem 0 0; } h2 { font-size: 1.05rem; margin: 0 0 .8rem; }
+  .muted { color: var(--muted); } .bad { color: var(--bad); } .good { color: var(--good); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.1rem 1.2rem; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: .25rem; }
+  input[type=text] { width: 100%; font: inherit; padding: .6rem .75rem; color: var(--text); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 8px; }
+  button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+    padding: .5rem 1.1rem; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: var(--ink); border-color: transparent; font-weight: 600; }
+  button.danger { border-color: #c25b5b; }
+  .row { display: flex; gap: .6rem; align-items: flex-end; flex-wrap: wrap; }
+  .row > .grow { flex: 1; min-width: 14rem; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-top: .8rem; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  .browser { margin-top: .8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .browser header { display: flex; gap: .6rem; align-items: center; justify-content: space-between; padding: .6rem .8rem;
+    border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .browser code { word-break: break-all; font-size: .85rem; }
+  .folders { max-height: 16rem; overflow: auto; margin: 0; padding: .3rem; list-style: none; }
+  .folders button { width: 100%; text-align: left; border: 0; border-radius: 6px; background: none; padding: .35rem .6rem; }
+  .folders button:hover { background: rgb(255 255 255 / .08); }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: .8rem; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .badge { font-size: .7rem; padding: .05rem .45rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); margin-left: .4rem; }
+  .bar { height: .7rem; background: var(--surface); border-radius: 999px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+  .meter { display: grid; gap: .55rem; }
+  .meter .line { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-size: .92rem; }
+  .big { font-size: 1.15rem; font-weight: 600; }
+  .messages { max-height: 11rem; overflow: auto; font: .82rem/1.45 ui-monospace,monospace; background: var(--surface); border-radius: 8px; padding: .6rem .8rem; margin-top: .8rem; white-space: pre-wrap; }
+  .actions { display: flex; gap: .6rem; margin-top: .9rem; align-items: center; flex-wrap: wrap; }
+  .status { font-size: .78rem; padding: .1rem .55rem; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+  .status.running { color: var(--ink); background: var(--accent); border-color: transparent; }
+  .status.queued { color: var(--accent); border-color: var(--accent); }
+  .status.done { color: var(--good); } .status.stopped, .status.failed { color: var(--bad); }
+  td .row-actions { display: flex; gap: .4rem; justify-content: flex-end; }
+  td button { padding: .25rem .8rem; font-size: .85rem; }
+  .viewer { position: fixed; inset: 0; z-index: 20; background: var(--bg); overflow: auto; }
+  .viewer-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; padding: .8rem 1.2rem;
+    background: var(--card); border-bottom: 1px solid var(--line); }
+  .viewer-bar .grow { flex: 1; min-width: 12rem; }
+  .cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .6rem; padding: 1rem 1.2rem 3rem; }
+  .cell { position: relative; margin: 0; background: var(--surface); border-radius: 8px; overflow: hidden; border: 2px solid transparent; }
+  .cell img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: contain; background: #05081a; cursor: zoom-in; }
+  .cell figcaption { font-size: .72rem; padding: .25rem .5rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cell .tick { position: absolute; top: .35rem; left: .35rem; width: 1.7rem; height: 1.7rem; padding: 0; border-radius: 50%; display: grid;
+    place-items: center; background: rgb(0 0 0 / .65); border: 1px solid rgb(255 255 255 / .4); font-size: .95rem; line-height: 1; }
+  .cell.new { border-color: transparent; } .cell.new .tick::before { content: "✓"; color: var(--good); }
+  .cell.excluded { opacity: .45; } .cell.excluded .tick::before { content: ""; }
+  .cell.already img { opacity: .55; } .cell .tag { position: absolute; top: .4rem; right: .4rem; font-size: .68rem; padding: .05rem .45rem; border-radius: 999px; background: rgb(0 0 0 / .7); color: var(--muted); }
+  .lightbox { position: fixed; inset: 0; z-index: 30; background: rgb(3 5 15 / .97); display: grid; grid-template-rows: auto 1fr; }
+  .big-bar { display: flex; gap: .8rem; align-items: center; padding: .7rem 1rem; flex-wrap: wrap; }
+  .big-bar .grow { flex: 1; min-width: 10rem; }
+  .big-img { min-height: 0; display: grid; place-items: center; padding: 0 1rem 1rem; }
+  .big-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Import albums</h1>
+    <p class="muted" style="margin:.2rem 0 0">Photos are resized on this computer and uploaded straight to the live site. Nothing is shown to the public until an album's photos are registered.</p>
+  </div>
+
+  <section id="add-card">
+    <h2>1. Add an album</h2>
+    <div class="row">
+      <div class="grow"><label for="folder">Folder of photos</label><input id="folder" type="text" placeholder="/home/you/Pictures/…" autocomplete="off"></div>
+      <button type="button" id="browse-btn">Browse…</button>
+    </div>
+    <div class="browser" id="browser" hidden>
+      <header><button type="button" id="up-btn">↑ Up</button><code id="here"></code>
+        <span><span class="muted" id="here-count"></span> <button type="button" id="open-btn">Open in file manager</button> <button type="button" id="peek-btn">Look at the photos</button> <button type="button" class="primary" id="use-btn">Use this folder</button></span></header>
+      <ul class="folders" id="folders"></ul>
+    </div>
+    <div class="grid2">
+      <div><label for="title">Album title (shown on the site)</label><input id="title" type="text" placeholder="Medals 2027 Senior" autocomplete="off"></div>
+      <div><label for="slug">Web name (the address)</label><input id="slug" type="text" placeholder="medals-2027-senior" autocomplete="off"></div>
+    </div>
+    <p class="muted" style="margin:.6rem 0 0;font-size:.85rem">Use an existing web name to add more photos to that album (photos already in it are skipped).</p>
+    <div class="actions"><button type="button" class="primary" id="add-btn">Scan and add to the queue</button><span id="add-msg" role="status"></span></div>
+  </section>
+
+  <section>
+    <h2>2. Queue</h2>
+    <p class="muted" style="margin:-.4rem 0 .8rem;font-size:.85rem">Keep adding folders while an import is running: they join the run and start on their own, one after another. You can still look through an album or remove it until it starts.</p>
+    <p class="muted" id="queue-empty">Nothing queued yet.</p>
+    <table id="queue-table" hidden>
+      <thead><tr><th>Album</th><th>Folder</th><th class="num">Photos</th><th class="num">New</th><th class="num">Already in</th><th class="num">To upload</th><th>Status</th><th></th></tr></thead>
+      <tbody id="queue-body"></tbody>
+      <tfoot><tr><th colspan="2">Total</th><th class="num" id="t-photos"></th><th class="num" id="t-new"></th><th class="num" id="t-already"></th><th class="num" id="t-size"></th><th></th><th></th></tr></tfoot>
+    </table>
+    <div class="actions">
+      <button type="button" class="primary" id="start-btn">Start import</button>
+      <button type="button" class="danger" id="stop-btn" hidden>Stop</button>
+      <button type="button" id="clear-btn" hidden>Clear finished</button>
+      <span id="start-msg" role="status"></span>
+    </div>
+  </section>
+
+  <section id="progress-card" hidden>
+    <h2 id="state-title">3. Progress</h2>
+    <div class="meter">
+      <div class="bar" aria-hidden="true"><i id="bar-all"></i></div>
+      <div class="line"><span class="big" id="pct">0%</span><span id="photos-line"></span><span id="bytes-line" class="muted"></span></div>
+      <div class="line"><span id="album-line"></span><span class="muted" id="album-pct"></span></div>
+      <div class="bar" aria-hidden="true" style="height:.45rem"><i id="bar-album"></i></div>
+      <div class="line"><span>Elapsed <b id="elapsed"></b></span><span>Time left <b id="eta"></b></span></div>
+      <div class="line"><span>Processing <b id="proc-speed"></b></span><span class="muted" id="proc-avg"></span></div>
+      <div class="line"><span>Uploading <b id="up-speed"></b></span><span class="muted" id="up-avg"></span></div>
+      <div class="line"><span id="counts"></span><span class="muted" id="last"></span></div>
+    </div>
+    <div class="messages" id="messages" hidden></div>
+    <table id="stats-table" hidden style="margin-top:.8rem">
+      <thead><tr><th>Album</th><th class="num">Imported</th><th class="num">Skipped</th><th class="num">Failed</th><th class="num">Time</th></tr></thead>
+      <tbody id="stats-body"></tbody>
+    </table>
+  </section>
+</main>
+
+<div class="viewer" id="viewer" hidden>
+  <div class="viewer-bar">
+    <b id="v-title" class="grow"></b><span class="muted" id="v-summary"></span>
+    <button type="button" id="v-include">Include all</button><button type="button" id="v-skip">Skip all</button>
+    <button type="button" class="primary" id="v-close">Close</button>
+  </div>
+  <div class="cells" id="cells"></div>
+</div>
+<div class="lightbox" id="big" hidden>
+  <div class="big-bar"><b class="grow" id="big-name"></b><span class="muted" id="big-state"></span>
+    <button type="button" id="big-prev">←</button><button type="button" id="big-next">→</button>
+    <button type="button" id="big-toggle">Skip this photo (X)</button><button type="button" class="primary" id="big-close">Back (Esc)</button></div>
+  <div class="big-img"><img id="big-img" alt=""></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const api = async (url, body) => {
+  const r = await fetch(url, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Something went wrong (${r.status})`);
+  return data;
+};
+const fmtBytes = (n) => { for (const u of ["B", "KB", "MB", "GB", "TB"]) { if (Math.abs(n) < 1000 || u === "TB") return u === "B" ? `${Math.round(n)} B` : `${n.toFixed(1)} ${u}`; n /= 1000; } };
+const fmtDur = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const slugify = (t) => t.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+// ---- folder picker ------------------------------------------------------------------------------
+let here = null;
+async function browse(path = "") {
+  try { here = await api(`/api/browse?path=${encodeURIComponent(path)}`); } catch (e) { $("add-msg").textContent = e.message; $("add-msg").className = "bad"; return; }
+  $("browser").hidden = false;
+  $("here").textContent = here.path;
+  $("here-count").textContent = `${here.photos} photo${here.photos === 1 ? "" : "s"} here`;
+  $("up-btn").disabled = !here.parent;
+  $("use-btn").disabled = here.photos === 0;
+  $("folders").innerHTML = here.folders.map((f) => `<li><button type="button" data-name="${esc(f)}">📁 ${esc(f)}</button></li>`).join("") || `<li class="muted" style="padding:.5rem">No folders inside.</li>`;
+}
+$("browse-btn").onclick = () => browse($("folder").value.trim());
+$("up-btn").onclick = () => here?.parent && browse(here.parent);
+$("folders").onclick = (e) => { const b = e.target.closest("button"); if (b) browse(`${here.path}/${b.dataset.name}`); };
+let slugEdited = false;
+$("use-btn").onclick = () => {
+  $("folder").value = here.path;
+  $("browser").hidden = true;
+  const name = here.path.split("/").filter(Boolean).pop() || "";
+  if (!$("title").value) { $("title").value = name; }
+  if (!slugEdited) $("slug").value = slugify($("title").value);
+};
+$("title").oninput = () => { if (!slugEdited) $("slug").value = slugify($("title").value); };
+$("slug").oninput = () => { slugEdited = true; };
+
+// ---- looking at photos ------------------------------------------------------------------------------------
+let v = null;  // the open viewer: { slug, folder, files, editable, title, index }
+const enc = encodeURIComponent;
+const thumb = (name, w) => `/api/thumb?folder=${enc(v.folder)}&name=${enc(name)}&w=${w}`;
+async function openViewer(opts) {
+  const data = await api(opts.slug ? `/api/photos?slug=${enc(opts.slug)}` : `/api/photos?folder=${enc(opts.folder)}`);
+  v = { ...data, title: opts.title || opts.folder.split("/").pop(), index: 0 };
+  $("viewer").hidden = false; document.body.style.overflow = "hidden";
+  renderViewer();
+}
+function summary() {
+  const c = { new: 0, excluded: 0, already: 0 };
+  v.files.forEach((f) => { if (f.state) c[f.state]++; });
+  return v.slug ? `${v.files.length} photos · ${c.new} will upload · ${c.already} already on the site · ${c.excluded} skipped by you`
+                : `${v.files.length} photos`;
+}
+function renderViewer() {
+  $("v-title").textContent = v.title;
+  $("v-summary").textContent = summary();
+  $("v-include").hidden = $("v-skip").hidden = !v.editable;
+  $("cells").innerHTML = v.files.map((f, i) => `<figure class="cell ${f.state || ""}" data-i="${i}">
+    <img loading="lazy" src="${thumb(f.name, 320)}" alt="${esc(f.name)}">
+    ${v.editable && f.state !== "already" ? `<button type="button" class="tick" data-toggle="${i}" aria-label="Include or skip ${esc(f.name)}"></button>` : ""}
+    ${f.state === "already" ? '<span class="tag">already on the site</span>' : ""}
+    <figcaption>${esc(f.name)} · ${fmtBytes(f.size)}</figcaption></figure>`).join("");
+}
+let saveTimer = null;
+function toggle(i, to) {
+  const f = v.files[i];
+  if (!v.editable || !f || f.state === "already") return;
+  f.state = to ?? (f.state === "new" ? "excluded" : "new");
+  const cell = $("cells").children[i];
+  if (cell) cell.className = `cell ${f.state}`;
+  $("v-summary").textContent = summary();
+  if (!$("big").hidden) showBig();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveExclusions, 300);
+}
+async function saveExclusions() {
+  try { await api("/api/exclude", { slug: v.slug, names: v.files.filter((f) => f.state === "excluded").map((f) => f.name) }); refresh(); }
+  catch (e) { alert(e.message); }
+}
+function closeViewer() { clearTimeout(saveTimer); if (v?.slug) saveExclusions(); v = null; $("viewer").hidden = true; document.body.style.overflow = ""; }
+function showBig() {
+  const f = v.files[v.index];
+  $("big").hidden = false;
+  $("big-img").src = thumb(f.name, 1800);
+  $("big-name").textContent = `${f.name} (${v.index + 1} of ${v.files.length})`;
+  $("big-state").textContent = { new: "will upload", excluded: "skipped by you", already: "already on the site" }[f.state] || "";
+  $("big-toggle").hidden = !(v.editable && f.state !== "already");
+  $("big-toggle").textContent = f.state === "excluded" ? "Include this photo (X)" : "Skip this photo (X)";
+}
+const step = (d) => { v.index = (v.index + d + v.files.length) % v.files.length; showBig(); };
+$("cells").onclick = (e) => {
+  const t = e.target.closest("[data-toggle]"); if (t) return toggle(Number(t.dataset.toggle));
+  const cell = e.target.closest(".cell"); if (cell) { v.index = Number(cell.dataset.i); showBig(); }
+};
+$("v-include").onclick = () => v.files.forEach((f, i) => toggle(i, "new"));
+$("v-skip").onclick = () => v.files.forEach((f, i) => toggle(i, "excluded"));
+$("v-close").onclick = closeViewer;
+$("big-close").onclick = () => { $("big").hidden = true; };
+$("big-prev").onclick = () => step(-1); $("big-next").onclick = () => step(1);
+$("big-toggle").onclick = () => toggle(v.index);
+document.addEventListener("keydown", (e) => {
+  if (!v) return;
+  if (!$("big").hidden) {
+    if (e.key === "Escape") $("big").hidden = true;
+    else if (e.key === "ArrowRight") step(1);
+    else if (e.key === "ArrowLeft") step(-1);
+    else if (e.key.toLowerCase() === "x") toggle(v.index);
+  } else if (e.key === "Escape") closeViewer();
+});
+$("open-btn").onclick = () => here && api("/api/open", { folder: here.path }).catch((e) => { $("add-msg").className = "bad"; $("add-msg").textContent = e.message; });
+$("peek-btn").onclick = () => here && openViewer({ folder: here.path }).catch((e) => { $("add-msg").className = "bad"; $("add-msg").textContent = e.message; });
+
+// ---- queue --------------------------------------------------------------------------------------------
+let scanning = false;
+$("add-btn").onclick = async () => {
+  const msg = $("add-msg");
+  msg.className = "muted"; msg.textContent = "Scanning and fingerprinting the photos… this can take a minute for big folders.";
+  $("add-btn").disabled = true; scanning = true;
+  try {
+    const a = await api("/api/add", { folder: $("folder").value.trim(), slug: $("slug").value.trim(), title: $("title").value.trim() });
+    msg.className = "good"; msg.textContent = `Added ${a.title}: ${a.new} new of ${a.photos} photos.${lastState === "running" ? " It will start after the current album." : ""}`;
+    $("folder").value = $("title").value = $("slug").value = ""; slugEdited = false;
+    refresh();
+  } catch (e) { msg.className = "bad"; msg.textContent = e.message; }
+  $("add-btn").disabled = false; scanning = false;
+};
+$("queue-body").onclick = async (e) => {
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  const slug = b.dataset.slug;
+  try {
+    if (b.dataset.act === "open") await api("/api/open", { folder: b.dataset.folder });
+    else if (b.dataset.act === "remove") { await api("/api/remove", { slug }); refresh(); }
+    else await openViewer({ slug, title: b.dataset.title });
+  } catch (err) { alert(err.message); refresh(); }
+};
+$("start-btn").onclick = async () => { $("start-msg").textContent = ""; try { await api("/api/start", {}); refresh(); } catch (e) { $("start-msg").className = "bad"; $("start-msg").textContent = e.message; } };
+$("stop-btn").onclick = async () => { await api("/api/stop", {}); };
+$("clear-btn").onclick = async () => { await api("/api/clear", {}); refresh(); };
+
+const STATUS = { waiting: "Waiting", queued: "Next up", running: "Importing…", done: "Done", stopped: "Stopped (press Start)", failed: "Failed (press Start)" };
+let lastState = "idle";
+function render(s) {
+  lastState = s.state;
+  const running = s.state === "running";
+  const q = s.queue;
+  $("queue-empty").hidden = q.length > 0;
+  $("queue-table").hidden = q.length === 0;
+  $("queue-body").innerHTML = q.map((a) => `<tr><td><b>${esc(a.title)}</b>${a.exists ? '<span class="badge">adds to existing album</span>' : ""}<br><span class="muted">${esc(a.slug)}</span></td>
+    <td class="muted" style="word-break:break-all">${esc(a.folder)}</td><td class="num">${a.photos}</td><td class="num">${a.new}${a.excluded ? ` <span class="muted">(−${a.excluded} skipped)</span>` : ""}</td><td class="num">${a.already}</td><td class="num">${a.size}</td>
+    <td><span class="status ${a.status}">${STATUS[a.status] || a.status}</span></td>
+    <td><div class="row-actions"><button type="button" data-act="open" data-folder="${esc(a.folder)}">Open folder</button><button type="button" data-act="look" data-slug="${esc(a.slug)}" data-title="${esc(a.title)}">${a.editable ? "Look through" : "View"}</button>
+      <button type="button" data-act="remove" data-slug="${esc(a.slug)}" ${a.editable ? "" : "disabled"}>Remove</button></div></td></tr>`).join("");
+  const live = q.filter((a) => a.status !== "done");
+  $("t-photos").textContent = live.reduce((n, a) => n + a.photos, 0);
+  $("t-new").textContent = live.reduce((n, a) => n + a.new, 0);
+  $("t-already").textContent = live.reduce((n, a) => n + a.already, 0);
+  $("t-size").textContent = fmtBytes(live.reduce((n, a) => n + a.bytes, 0));
+  $("start-btn").disabled = !s.can_start;
+  $("start-btn").hidden = running;
+  $("stop-btn").hidden = !running;
+  $("clear-btn").hidden = !q.some((a) => a.status === "done");
+  const m = s.meter;
+  $("progress-card").hidden = !m;
+  if (!m) return;
+  const titles = { running: "3. Importing…", done: "3. Finished", stopped: "3. Stopped", error: "3. Stopped with an error" };
+  $("state-title").textContent = titles[s.state] || "3. Progress";
+  $("bar-all").style.width = `${m.fraction * 100}%`;
+  $("pct").textContent = `${(m.fraction * 100).toFixed(1)}%`;
+  $("photos-line").textContent = `${m.photos_done} / ${m.photos_total} photos`;
+  $("bytes-line").textContent = `${fmtBytes(m.bytes_done)} / ${fmtBytes(m.bytes_total)}`;
+  const frac = m.album_total ? m.album_done / m.album_total : 1;
+  $("album-line").textContent = `Album ${m.album_index}/${m.album_count}: ${m.album} (${m.stage})`;
+  $("album-pct").textContent = `${m.album_done} / ${m.album_total} photos`;
+  $("bar-album").style.width = `${frac * 100}%`;
+  $("elapsed").textContent = fmtDur(m.elapsed);
+  $("eta").textContent = s.state !== "running" ? "—" : (m.eta == null ? "estimating…" : `${fmtDur(m.eta)}${m.finish_at ? ` (done about ${m.finish_at})` : ""}`);
+  const sp = (x, perMin) => x.rate == null ? "—" : `${fmtBytes(x.rate)}/s${perMin && x.per_min != null ? ` · ${x.per_min.toFixed(0)} photos/min` : ""}`;
+  const av = (x, perMin) => x.avg == null ? "" : `average ${fmtBytes(x.avg)}/s${perMin && x.avg_per_min ? ` · ${x.avg_per_min.toFixed(0)}/min` : ""}`;
+  $("proc-speed").textContent = sp(m.process, true); $("proc-avg").textContent = av(m.process, true);
+  $("up-speed").textContent = sp(m.upload, false); $("up-avg").textContent = `${av(m.upload, false)}${m.uploaded ? ` · ${fmtBytes(m.uploaded)} uploaded` : ""}`;
+  $("counts").textContent = `Workers busy ${m.busy}/${m.workers} · ok ${m.ok} · skipped ${m.skipped} · failed ${m.failed}`;
+  $("counts").className = m.failed ? "bad" : "";
+  $("last").textContent = m.last ? `last: ${m.last}` : "";
+  $("messages").hidden = s.messages.length === 0;
+  $("messages").textContent = s.messages.join("\n");
+  $("stats-table").hidden = s.stats.length === 0;
+  $("stats-body").innerHTML = s.stats.map((r) => `<tr><td>${esc(r.slug)}</td><td class="num">${r.ok}</td><td class="num">${r.skipped}</td><td class="num">${r.failed}</td><td class="num">${r.time}</td></tr>`).join("");
+}
+
+// Poll quickly while something is happening, slowly when idle, and not at all while the tab is hidden.
+async function refresh() { try { render(await api("/api/status")); } catch (e) { /* the page lost the server: keep what is shown */ } }
+async function poll() {
+  if (!document.hidden) await refresh();
+  setTimeout(poll, lastState === "running" || scanning ? 700 : 4000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+refresh().then(() => setTimeout(poll, 700));
+</script>
+</body>
+</html>
