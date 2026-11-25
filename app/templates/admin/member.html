@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ user.full_name }} · Members{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('admin.members', year=year) }}">&larr; Members {{ year }}</a></p>
+<h1>{{ user.full_name }}</h1>
+{% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+
+{% if membership %}
+<section class="panel">
+  {% if membership.approved_at %}<p class="status status--ok">Approved {{ membership.approved_at[:16] }}</p>
+  {% else %}<p class="status">Waiting for approval</p>{% endif %}
+  <form method="post" action="{{ url_for('admin.approve', user_id=user.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="year" value="{{ year }}">
+    {% if membership.approved_at %}
+    <input type="hidden" name="approve" value="0"><button class="btn btn-ghost" type="submit">Undo approval</button>
+    {% else %}
+    <input type="hidden" name="approve" value="1"><button class="btn btn-primary btn-big" type="submit">Approve</button>
+    {% endif %}
+  </form>
+</section>
+{% else %}
+<p class="status">Not registered for {{ year }}</p>
+{% endif %}
+
+<dl class="details">
+  <dt>Type</dt><dd>{{ membership.kind | capitalize if membership else '—' }}</dd>
+  {% if user.student_number %}<dt>Student number</dt><dd>{{ user.student_number }}</dd>{% endif %}
+  <dt>Phone</dt><dd>{{ user.phone }}</dd>
+  <dt>Level</dt><dd>{{ levels.get(user.level, '—') }}</dd>
+  <dt>Lead or follow</dt><dd>{{ roles.get(user.role, '—') }}</dd>
+  <dt>Email</dt><dd>{{ user.email }}{% if not user.email_verified_at %} <span class="muted">(not confirmed)</span>{% endif %}</dd>
+  <dt>Joined</dt><dd>{{ user.created_at[:10] }}</dd>
+</dl>
+
+{% if membership and membership.proof_type %}
+<section class="panel">
+  <h2>Proof of payment</h2>
+  {% set proof_url = url_for('admin.member_proof', user_id=user.id, year=year) %}
+  {% if membership.proof_type.startswith('image/') %}
+  <a href="{{ proof_url }}" target="_blank" rel="noopener"><img class="proof" src="{{ proof_url }}" alt="Proof of payment"></a>
+  {% else %}
+  <p><a href="{{ proof_url }}" target="_blank" rel="noopener">{{ membership.proof_name }}</a></p>
+  {% endif %}
+  <p class="muted">Uploaded {{ membership.proof_uploaded_at[:16] }}</p>
+</section>
+{% elif membership %}
+<p class="muted">No proof of payment uploaded.</p>
+{% endif %}
+
+<details class="panel">
+  <summary>More</summary>
+  <form class="form" method="post" action="{{ url_for('admin.set_competitive', user_id=user.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="competitive" value="{{ 0 if user.competitive else 1 }}">
+    <p>{{ 'Competitive dancer.' if user.competitive else 'Not marked as competitive.' }}
+      <button class="link-button" type="submit">{{ 'Unmark' if user.competitive else 'Mark as competitive' }}</button></p>
+  </form>
+  <form class="form form--inline" method="post" action="{{ url_for('admin.set_email', user_id=user.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label class="visually-hidden" for="email">Email</label>
+    <input id="email" name="email" type="email" value="{{ user.email }}" required>
+    <button class="btn btn-ghost" type="submit">Correct email</button>
+  </form>
+  <form method="post" action="{{ url_for('admin.logout_everywhere', user_id=user.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="link-button" type="submit">Log this member out on every device</button>
+  </form>
+</details>
+{% endblock %}

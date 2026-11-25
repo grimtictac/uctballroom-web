@@ -1,0 +1,84 @@
+# Decision log
+
+Short records of design decisions and why they were made, newest last. When revisiting one, add a
+new entry that supersedes it rather than editing history.
+
+---
+
+## 2026-11-25 · Member data lives in SQLite, not a spreadsheet
+
+**Context.** The committee is used to Google Forms and Sheets. A spreadsheet-first design would be
+an easier sell and would degrade gracefully if the website stopped being maintained.
+
+**Decision.** The site's SQLite database is the source of truth for members. The Google Form is
+dropped. A one-way copy to a Google Sheet for the committee is deferred, not ruled out.
+
+**Why.** We need one account per person and de-duplication by email and student number, which a
+form can't do. More importantly, upcoming features are inherently relational: partner matching for
+medal tests and intervarsity competitions would be painful to drive from a spreadsheet. If the
+spreadsheet route is ever revisited, the friction to expect is: edits made in a Sheet don't flow
+back, lookups at the front of class depend on Google being reachable, and matching logic would
+live in formulas or scripts outside the repo.
+
+## 2026-11-25 · Magic links and codes, no passwords, no OAuth (for now)
+
+**Decision.** Members log in by email. They get a one-time link and a 6-digit code in the same
+email. There are no passwords.
+
+**Why.** Passwords get reused and forgotten, and a "forgot password" email is the real security
+boundary anyway. The code exists because a magic link often opens in the email app's built-in
+browser rather than the one the member started in, and typing a code works on any device.
+
+Google sign-in was considered and left out. It adds app registration and consent screens, and it
+fails inside WhatsApp's and Instagram's built-in browsers, where our links are likely to be opened.
+Accounts are keyed by email, so it can be added later as a second way into the same account.
+
+## 2026-11-25 · Flask-Login plus our own glue, not an auth framework or hosted service
+
+**Decision.** Flask-Login keeps devices logged in, `itsdangerous` (bundled with Flask) signs the
+cookies, and Resend's HTTP API sends the emails. The magic-link and code logic is ours, in
+`app/accounts.py`.
+
+**Why.** Flask-Security-Too has passwordless login but needs an ORM and brings far more than we
+use, and we write SQL by hand. Hosted auth (Clerk, Stytch, Supabase Auth) means another third-party
+account, their scripts on our pages, and free tiers that change. The custom part is small: create
+or find the member, email a link and code, check them.
+
+## 2026-11-25 · Register first, confirm the email later
+
+**Decision.** Submitting the join form logs that device in immediately, with a cookie that lasts a
+year and renews while the device is used. Confirming the email happens afterwards.
+
+**Why.** New members sign up at the front of class. Waiting for an email in that queue is the
+step most likely to make people give up. Email only matters for logging in on another device.
+
+**Rule that makes this safe.** An email we already know never logs a *new* device in by itself.
+The site emails a link and code instead, so whoever controls the inbox gets the account. Committee
+members can correct a mistyped email and log an account out on every device.
+
+## 2026-11-25 · Membership is per year
+
+**Decision.** An account (`users`) is the person. A membership (`memberships`) is one paid year,
+approved in person. Next year's registration is a new membership on the same account.
+
+**Why.** Fees are paid every year, and the account carries over to members-only features (photos,
+feedback) that shouldn't vanish when a year ends.
+
+## 2026-11-25 · Proof of payment is stored in the database and kept
+
+**Decision.** PeopleSoft screenshots (students) and EFT proofs (non-students) are stored as BLOBs in
+the `proofs` table. Images are re-encoded on upload, which shrinks them and drops hidden metadata
+such as location. PDFs are stored as uploaded, up to 5 MB. Proofs are kept after approval.
+
+**Why.** The database is already backed up continuously (Litestream). Storing proofs there means
+no separate private bucket. A proof is saved in the same transaction as its registration and can
+never become a public URL. Proofs are kept so approvals can be checked later. A retention period is
+still open (see `membership.md`).
+
+## 2026-11-25 · Members-only photo features will need private originals
+
+**Context.** Accounts are also the foundation for members-only photo features: finding yourself,
+rating, curating, downloading. Highlights stay public and read-only.
+
+**Note for later.** Photo files are currently public on the CDN. Restricting downloads will mean
+making originals private and handing out short-lived signed URLs.

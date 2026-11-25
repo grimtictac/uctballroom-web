@@ -96,7 +96,7 @@ def test_album_page_back_arrow_goes_to_the_albums_page(app, storage, client):
 
 
 def test_removed_pages_are_gone(storage, client):
-    for path in ("/about", "/join", "/events"):
+    for path in ("/about", "/events"):
         assert client.get(path).status_code == 404
 
 

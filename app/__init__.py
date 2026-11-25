@@ -7,7 +7,8 @@ from dotenv import load_dotenv
 from flask import Flask
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import db
+from . import db, security
+from .accounts import login_manager
 from .importer import album_state_cmd, import_album_cmd, register_photos_cmd
 from .migrate import migrate
 
@@ -29,9 +30,23 @@ def create_app(test_config=None):
         SPACES_PREFIX=os.environ.get("SPACES_PREFIX", ""),
         # Hash of the single admin password (deploy/set-admin-password.sh). Unset = admin switched off.
         ADMIN_PASSWORD_HASH=os.environ.get("ADMIN_PASSWORD_HASH"),
+        # Login emails (Resend). With no RESEND_API_KEY (local dev) emails are printed to the console.
+        RESEND_API_KEY=os.environ.get("RESEND_API_KEY"),
+        MAIL_FROM=os.environ.get("MAIL_FROM"),
+        MAIL_REPLY_TO=os.environ.get("MAIL_REPLY_TO"),
+        # Links in emails use this, never the request's Host header.
+        BASE_URL=os.environ.get("BASE_URL")
+        or ("https://www.uctballroom.co.za" if os.environ.get("APP_ENV") == "production" else None),
+        # Shown to members once their membership is approved.
+        WHATSAPP_INVITE_URL=os.environ.get("WHATSAPP_INVITE_URL"),
+        MAX_CONTENT_LENGTH=12 * 1024 * 1024,  # proof-of-payment uploads
         SESSION_COOKIE_SECURE=os.environ.get("APP_ENV") == "production",
         SESSION_COOKIE_SAMESITE="Lax",
-        PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=12),  # the admin password session
+        # Member devices stay logged in for a year, renewed daily while used (Flask-Login remember cookie).
+        REMEMBER_COOKIE_SECURE=os.environ.get("APP_ENV") == "production",
+        REMEMBER_COOKIE_SAMESITE="Lax",
+        REMEMBER_COOKIE_DURATION=timedelta(days=365),
     )
     if test_config:
         app.config.update(test_config)
@@ -41,6 +56,7 @@ def create_app(test_config=None):
 
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)  # Caddy is the one proxy in front
     app.teardown_appcontext(db.close_db)
+    login_manager.init_app(app)
     for cmd in (import_album_cmd, album_state_cmd, register_photos_cmd):
         app.cli.add_command(cmd)
 
@@ -53,12 +69,17 @@ def create_app(test_config=None):
         click.echo(f"Applied: {applied}" if applied else "Up to date.")
 
     from .admin import bp as admin_bp
+    from .auth import bp as auth_bp
     from .gallery.routes import bp as gallery_bp
+    from .members import bp as members_bp
     from .pages import bp as pages_bp
 
     app.register_blueprint(admin_bp)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(members_bp)
     app.register_blueprint(pages_bp)
     app.register_blueprint(gallery_bp)
+    security.init_app(app)  # after the blueprints: the admin 404 guard must run first
 
     @app.get("/healthz")
     def healthz():

@@ -1,12 +1,11 @@
-"""Temporary single-password admin: reorder albums, choose and frame covers, delete photos.
+"""Temporary single-password admin: reorder albums, choose and frame covers, delete photos, approve
+members.
 
-Deliberately small so it can be swapped for real logins later (see the login-wip branch): the only
-auth check is `g.admin`. Everything here answers 404 to anyone who is not signed in.
+Deliberately small so it can be swapped for committee logins later: the only auth check is
+`g.admin`. Everything here answers 404 to anyone who is not signed in. CSRF is checked app-wide
+(app/security.py).
 """
 import logging
-import secrets
-import time
-from collections import defaultdict, deque
 
 from flask import (
     Blueprint,
@@ -22,27 +21,18 @@ from flask import (
 )
 from werkzeug.security import check_password_hash
 
-from . import people
+from . import accounts, people
 from .db import get_db
 from .gallery import queries
+from .members import LEVELS, ROLES, proof_response, this_year
+from .security import RateLimit
 from .storage import get_storage
 
 bp = Blueprint("admin", __name__)
 log = logging.getLogger(__name__)
 
-FAIL_LIMIT, FAIL_WINDOW = 6, 600  # wrong passwords allowed per address per 10 minutes (per worker)
+failures = RateLimit("admin-fails", limit=6, window=600)  # wrong passwords per address per 10 minutes
 MAX_DELETE = 500
-
-
-def csrf_token():
-    if "csrf" not in session:
-        session["csrf"] = secrets.token_urlsafe(24)
-    return session["csrf"]
-
-
-@bp.app_context_processor
-def admin_context():
-    return {"csrf_token": csrf_token}
 
 
 @bp.before_app_request
@@ -50,26 +40,11 @@ def load_admin():
     g.admin = bool(current_app.config.get("ADMIN_PASSWORD_HASH")) and session.get("admin") is True
 
 
-@bp.before_request
+@bp.before_app_request
 def guard():
-    if request.endpoint != "admin.login" and not g.admin:
+    # App-level (registered before the CSRF check), so signed-out visitors get a 404, not a 400.
+    if request.blueprint == "admin" and request.endpoint != "admin.login" and not g.admin:
         abort(404)  # don't reveal that these routes exist
-    if request.method == "POST":
-        sent = request.form.get("csrf") or request.headers.get("X-CSRF-Token") or ""
-        expected = session.get("csrf") or ""
-        if not expected or not secrets.compare_digest(sent, expected):  # an empty token never matches
-            abort(400)
-
-
-def too_many_failures(ip):
-    hits = current_app.extensions.setdefault("admin_fails", defaultdict(deque))[ip]
-    while hits and time.monotonic() - hits[0] > FAIL_WINDOW:
-        hits.popleft()
-    return len(hits) >= FAIL_LIMIT
-
-
-def note_failure(ip):
-    current_app.extensions.setdefault("admin_fails", defaultdict(deque))[ip].append(time.monotonic())
 
 
 @bp.route("/admin", methods=["GET", "POST"])
@@ -81,23 +56,109 @@ def login():
         return redirect(url_for("gallery.albums"))
     error, status = None, 200
     if request.method == "POST":
-        if too_many_failures(request.remote_addr):
+        if failures.exceeded(request.remote_addr):
             error, status = "Too many attempts. Try again in a few minutes.", 429
         elif check_password_hash(hashed, request.form.get("password", "")):
-            session.clear()  # fresh session on sign-in
+            session.pop("csrf", None)  # fresh token on sign-in; a member login on this device stays
             session["admin"] = True
             session.permanent = True
             return redirect(url_for("gallery.albums"))
         else:
-            note_failure(request.remote_addr)
+            failures.hit(request.remote_addr)
             error, status = "Wrong password.", 401
     return render_template("admin/login.html", error=error), status
 
 
 @bp.post("/admin/logout")
 def logout():
-    session.clear()
+    session.pop("admin", None)
     return redirect(url_for("pages.home"))
+
+
+# ---- Members (the tablet at the front of class) -------------------------------------------------
+@bp.get("/admin/members")
+def members():
+    year = request.args.get("year", type=int) or this_year()
+    rows = get_db().execute(
+        "SELECT u.id, u.full_name, m.approved_at FROM memberships m JOIN users u ON u.id = m.user_id "
+        "WHERE m.year = ? ORDER BY u.full_name COLLATE NOCASE", (year,)).fetchall()
+    return render_template("admin/members.html", rows=rows, year=year)
+
+
+def _member(user_id, year):
+    conn = get_db()
+    user = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone() or abort(404)
+    membership = conn.execute(
+        "SELECT m.*, p.content_type AS proof_type, p.filename AS proof_name, p.uploaded_at AS proof_uploaded_at "
+        "FROM memberships m LEFT JOIN proofs p ON p.membership_id = m.id WHERE m.user_id = ? AND m.year = ?",
+        (user_id, year)).fetchone()
+    return user, membership
+
+
+@bp.get("/admin/members/<int:user_id>")
+def member(user_id):
+    year = request.args.get("year", type=int) or this_year()
+    user, membership = _member(user_id, year)
+    return render_template("admin/member.html", user=user, membership=membership, year=year,
+                           levels=dict(LEVELS), roles=dict(ROLES), error=request.args.get("error"))
+
+
+@bp.get("/admin/members/<int:user_id>/proof")
+def member_proof(user_id):
+    year = request.args.get("year", type=int) or this_year()
+    _, membership = _member(user_id, year)
+    return proof_response(membership["id"] if membership else abort(404))
+
+
+@bp.post("/admin/members/<int:user_id>/approve")
+def approve(user_id):
+    year = request.form.get("year", type=int) or this_year()
+    _, membership = _member(user_id, year)
+    if not membership:
+        abort(404)
+    conn = get_db()
+    if request.form.get("approve") == "1":
+        conn.execute("UPDATE memberships SET approved_at = datetime('now'), approved_by = 'admin' "
+                     "WHERE id = ? AND approved_at IS NULL", (membership["id"],))
+    else:
+        conn.execute("UPDATE memberships SET approved_at = NULL, approved_by = NULL WHERE id = ?",
+                     (membership["id"],))
+    conn.commit()
+    return redirect(url_for("admin.member", user_id=user_id, year=year))
+
+
+@bp.post("/admin/members/<int:user_id>/competitive")
+def set_competitive(user_id):
+    _member(user_id, this_year())
+    conn = get_db()
+    conn.execute("UPDATE users SET competitive = ?, updated_at = datetime('now') WHERE id = ?",
+                 (1 if request.form.get("competitive") == "1" else 0, user_id))
+    conn.commit()
+    return redirect(url_for("admin.member", user_id=user_id))
+
+
+@bp.post("/admin/members/<int:user_id>/email")
+def set_email(user_id):
+    """Correct a mistyped email. The new address is unconfirmed until its owner logs in with it."""
+    _member(user_id, this_year())
+    email = accounts.normalise_email(request.form.get("email"))
+    conn = get_db()
+    if not email:
+        return redirect(url_for("admin.member", user_id=user_id, error="That isn't a valid email address."))
+    if conn.execute("SELECT 1 FROM users WHERE email = ? AND id != ?", (email, user_id)).fetchone():
+        return redirect(url_for("admin.member", user_id=user_id, error="Another account already uses that email."))
+    conn.execute("UPDATE users SET email = ?, email_verified_at = NULL, updated_at = datetime('now') "
+                 "WHERE id = ? AND email != ?", (email, user_id, email))
+    conn.commit()
+    return redirect(url_for("admin.member", user_id=user_id))
+
+
+@bp.post("/admin/members/<int:user_id>/logout-all")
+def logout_everywhere(user_id):
+    """For a disputed account: every device has to log in again by email."""
+    _member(user_id, this_year())
+    accounts.log_out_everywhere(user_id)
+    return redirect(url_for("admin.member", user_id=user_id))
 
 
 def payload():

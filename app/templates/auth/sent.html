@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Check your email · UCT Ballroom{% endblock %}
+{% block content %}
+<h1>Check your email</h1>
+{% if known %}<p>You've already joined with <strong>{{ email }}</strong>. To log in on this device, use the code or link we've emailed you.</p>
+{% else %}<p>If <strong>{{ email }}</strong> has joined, we've emailed it a code and a link.</p>{% endif %}
+<form class="form form--inline" method="post" action="{{ url_for('auth.code') }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="email" value="{{ email }}">
+  <label class="visually-hidden" for="code">Code</label>
+  <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required autofocus>
+  <button class="btn btn-primary" type="submit">Log in</button>
+</form>
+{% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+<p class="muted form-aside"><a href="{{ url_for('auth.login') }}">Use a different email</a></p>
+{% endblock %}
