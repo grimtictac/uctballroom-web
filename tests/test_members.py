@@ -49,7 +49,7 @@ def test_device_stays_logged_in_after_the_browser_session_ends(app, client, sent
 def test_known_email_on_a_new_device_is_not_logged_in(app, client, sent):
     join(client)
     other = app.test_client()
-    r = join(other, email="SAM@example.com", student_number="OTHER0001")
+    r = join(other, email="SAM@example.com", student_number="OTHERS001")
     assert r.status_code == 200 and "already joined" in r.text
     assert not logged_in(other)
     assert len(query(app, "SELECT id FROM users")) == 1
@@ -74,7 +74,8 @@ def test_non_students_need_no_student_number(app, client, sent):
 
 def test_invalid_choices_are_rejected(app, client, sent):
     for bad in ({"level": "champion"}, {"role": "leader"}, {"kind": "staff"}, {"phone": "12"},
-                {"full_name": " "}, {"email": "not-an-email"}, {"kind": "student", "student_number": ""}):
+                {"full_name": " "}, {"email": "not-an-email"}, {"kind": "student", "student_number": ""},
+                {"student_number": "ABC12345"}, {"student_number": "ABCDEFG01"}):
         r = join(app.test_client(), **bad)
         assert r.status_code == 400, bad
     assert query(app, "SELECT COUNT(*) FROM users")[0][0] == 0
@@ -101,7 +102,7 @@ def test_pdf_proofs_are_kept_and_capped(app, client, sent):
     assert join(client, proof=(io.BytesIO(pdf), "eft.pdf")).status_code == 302
     assert query(app, "SELECT data FROM proofs")[0][0] == pdf
     big = b"%PDF-1.4\n" + b"x" * (5 * 1024 * 1024)
-    r = join(app.test_client(), email="b@example.com", student_number="BBB001", proof=(io.BytesIO(big), "big.pdf"))
+    r = join(app.test_client(), email="b@example.com", student_number="BBBBBB001", proof=(io.BytesIO(big), "big.pdf"))
     assert r.status_code == 400 and "5 MB" in r.text
 
 

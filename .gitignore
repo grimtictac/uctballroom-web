@@ -7,5 +7,6 @@ data/*.db-*
 .pytest_cache/
 .ruff_cache/
 .idea/
-albums.tsv
+# Batch import lists (local folder paths); kept out of the public repo
+albums/
 import-batch.log

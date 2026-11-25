@@ -35,7 +35,7 @@ KINDS = [("student", "Student"), ("non-student", "Non-student")]
 MAX_NAME = 100
 MAX_PDF = 5 * 1024 * 1024
 PROOF_MAX_SIDE = 2000
-STUDENT_NUMBER_RE = re.compile(r"^[A-Z0-9]{3,20}$")
+STUDENT_NUMBER_RE = re.compile(r"^[A-Z]{6}[0-9]{3}$")  # UCT: 6 letters, 3 digits
 
 ip_joins = RateLimit("joins", limit=20, window=3600)  # registrations per address per hour
 
@@ -91,7 +91,7 @@ def read_details(form, with_email):
         errors["kind"] = "Choose student or non-student."
     if v["kind"] == "student":
         if not STUDENT_NUMBER_RE.match(v["student_number"]):
-            errors["student_number"] = "Enter your student number."
+            errors["student_number"] = "Student numbers are 6 letters and 3 digits."
     else:
         v["student_number"] = ""
     digits = re.sub(r"\D", "", v["phone"])
