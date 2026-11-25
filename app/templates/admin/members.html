@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Members · UCT Ballroom{% endblock %}
+{% block content %}
+<h1>Members {{ year }}</h1>
+<label class="visually-hidden" for="member-search">Search</label>
+<input class="member-search" id="member-search" type="search" placeholder="Search" autocomplete="off">
+<ul class="member-list" id="member-list">
+  {% for r in rows %}
+  <li><a href="{{ url_for('admin.member', user_id=r.id, year=year) }}">
+    <span>{{ r.full_name }}</span>{% if r.approved_at %}<span class="status status--ok">Approved</span>{% endif %}
+  </a></li>
+  {% endfor %}
+</ul>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('js/members-admin.js') }}"></script>{% endblock %}

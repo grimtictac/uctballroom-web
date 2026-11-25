@@ -1,0 +1,78 @@
+import re
+
+from members_helpers import join, png, query
+from test_admin import sign_in
+from werkzeug.security import generate_password_hash
+
+PASSWORD = "correct horse battery"
+
+
+def admin_client(app):
+    app.config["ADMIN_PASSWORD_HASH"] = generate_password_hash(PASSWORD)
+    c = app.test_client()
+    sign_in(c, PASSWORD)
+    return c
+
+
+def form_csrf(client, path):
+    return re.search(r'name="csrf" value="([^"]+)"', client.get(path).text).group(1)
+
+
+def test_member_pages_look_missing_without_the_admin_password(app, client, sent):
+    join(client, proof=png())
+    uid = query(app, "SELECT id FROM users")[0][0]
+    app.config["ADMIN_PASSWORD_HASH"] = generate_password_hash(PASSWORD)
+    for path in ("/admin/members", f"/admin/members/{uid}", f"/admin/members/{uid}/proof"):
+        assert client.get(path).status_code == 404  # a logged-in member is not an admin
+    assert client.post(f"/admin/members/{uid}/approve", data={"approve": "1"}).status_code == 404
+
+
+def test_tablet_list_shows_names_only(app, client, sent):
+    join(client, proof=png())
+    adm = admin_client(app)
+    html = adm.get("/admin/members").text
+    assert "Sam Dancer" in html
+    for private in ("sam@example.com", "DNCSAM001", "082 123 4567"):
+        assert private not in html
+
+
+def test_approving_shows_proof_and_unlocks_whatsapp(app, client, sent):
+    app.config["WHATSAPP_INVITE_URL"] = "https://chat.whatsapp.com/example"
+    join(client, proof=png())
+    uid = query(app, "SELECT id FROM users")[0][0]
+    adm = admin_client(app)
+    page = adm.get(f"/admin/members/{uid}").text
+    assert "DNCSAM001" in page and f"/admin/members/{uid}/proof" in page
+    assert adm.get(f"/admin/members/{uid}/proof").mimetype == "image/webp"
+    csrf = form_csrf(adm, f"/admin/members/{uid}")
+    assert adm.post(f"/admin/members/{uid}/approve", data={"approve": "1", "csrf": csrf}).status_code == 302
+    assert query(app, "SELECT approved_by FROM memberships")[0][0] == "admin"
+    assert "chat.whatsapp.com/example" in client.get("/me").text
+    adm.post(f"/admin/members/{uid}/approve", data={"approve": "0", "csrf": csrf})
+    assert query(app, "SELECT approved_at FROM memberships")[0][0] is None
+
+
+def test_competitive_flag_and_email_correction(app, client, sent):
+    join(client)
+    uid = query(app, "SELECT id FROM users")[0][0]
+    adm = admin_client(app)
+    csrf = form_csrf(adm, f"/admin/members/{uid}")
+    adm.post(f"/admin/members/{uid}/competitive", data={"competitive": "1", "csrf": csrf})
+    adm.post(f"/admin/members/{uid}/email", data={"email": "Sam.Real@Example.com", "csrf": csrf})
+    row = query(app, "SELECT competitive, email FROM users")[0]
+    assert tuple(row) == (1, "sam.real@example.com")
+
+
+def test_log_out_everywhere(app, client, sent):
+    join(client)
+    uid = query(app, "SELECT id FROM users")[0][0]
+    adm = admin_client(app)
+    adm.post(f"/admin/members/{uid}/logout-all", data={"csrf": form_csrf(adm, f"/admin/members/{uid}")})
+    assert client.get("/me").status_code == 302
+
+
+def test_admin_sign_in_keeps_a_member_login_on_the_same_device(app, client, sent):
+    join(client)
+    app.config["ADMIN_PASSWORD_HASH"] = generate_password_hash(PASSWORD)
+    sign_in(client, PASSWORD)
+    assert client.get("/me").status_code == 200 and client.get("/admin/members").status_code == 200

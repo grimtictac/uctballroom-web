@@ -65,6 +65,10 @@ SPACES_BUCKET=
 SPACES_REGION=
 SPACES_PUBLIC_BASE_URL=
 SPACES_PREFIX=
+RESEND_API_KEY=
+MAIL_FROM=UCT Ballroom <hello@uctballroom.co.za>
+MAIL_REPLY_TO=
+WHATSAPP_INVITE_URL=
 ENV
   chown root:root "$APP/.env"; chmod 600 "$APP/.env"
   echo ">>> Fill in the SPACES_* values in $APP/.env, then: systemctl restart uctballroom"

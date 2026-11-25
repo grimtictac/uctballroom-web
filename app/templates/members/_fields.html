@@ -1,0 +1,40 @@
+{# Registration details, shared by /join and /me. Needs: v (values), errors, kinds, levels, roles. #}
+{% macro error(name) %}{% if errors.get(name) %}<p class="form-error" id="{{ name }}-error" role="alert">{{ errors[name] }}</p>{% endif %}{% endmacro %}
+{% macro radios(name, legend, options) %}
+<fieldset class="field"{% if errors.get(name) %} aria-describedby="{{ name }}-error"{% endif %}>
+  <legend>{{ legend }}</legend>
+  <div class="choices">
+    {% for value, label in options %}
+    <label class="choice"><input type="radio" name="{{ name }}" value="{{ value }}" required
+      {% if v.get(name) == value %}checked{% endif %}{% if kind_locked and name == 'kind' %} disabled{% endif %}> {{ label }}</label>
+    {% endfor %}
+  </div>
+  {{ error(name) }}
+</fieldset>
+{% endmacro %}
+
+<div class="field">
+  <label for="full_name">Full name</label>
+  <input id="full_name" name="full_name" value="{{ v.get('full_name', '') }}" autocomplete="name" maxlength="100" required>
+  {{ error('full_name') }}
+</div>
+{{ radios('kind', 'Member type', kinds) }}
+<div class="field field-student">
+  <label for="student_number">Student number</label>
+  <input id="student_number" name="student_number" value="{{ v.get('student_number', '') }}" autocapitalize="characters"
+         autocomplete="off" spellcheck="false" maxlength="20">
+  {{ error('student_number') }}
+</div>
+<div class="field">
+  <label for="phone">Phone</label>
+  <input id="phone" name="phone" type="tel" value="{{ v.get('phone', '') }}" autocomplete="tel" required>
+  {{ error('phone') }}
+</div>
+{{ radios('level', 'Level', levels) }}
+{{ radios('role', 'Lead or follow', roles) }}
+<div class="field">
+  <label for="proof">Proof of payment</label>
+  <p class="field-hint" id="proof-hint">Students: a PeopleSoft screenshot. Non-students: your EFT proof.</p>
+  <input id="proof" name="proof" type="file" accept="image/*,application/pdf" aria-describedby="proof-hint">
+  {{ error('proof') }}
+</div>

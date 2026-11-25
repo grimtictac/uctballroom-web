@@ -26,3 +26,11 @@ def app(tmp_path):
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+
+@pytest.fixture
+def sent(app):
+    """Collects outgoing emails (to, subject, text) instead of sending them."""
+    outbox = []
+    app.extensions["mailer"] = lambda to, subject, text: outbox.append((to, subject, text))
+    return outbox

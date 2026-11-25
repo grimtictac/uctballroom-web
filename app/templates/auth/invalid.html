@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Link expired · UCT Ballroom{% endblock %}
+{% block content %}
+<p>That link has expired or was already used. <a href="{{ url_for('auth.login') }}">Get a new one.</a></p>
+{% endblock %}

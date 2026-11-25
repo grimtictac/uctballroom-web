@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Join · UCT Ballroom{% endblock %}
+{% block content %}
+<h1>Join</h1>
+<form class="form" method="post" action="{{ url_for('members.join') }}" enctype="multipart/form-data" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% if errors.get('form') %}<p class="form-error" role="alert">{{ errors['form'] }}</p>{% endif %}
+  <div class="field">
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" value="{{ v.get('email', '') }}" autocomplete="email" required>
+    {% if errors.get('email') %}<p class="form-error" role="alert">{{ errors['email'] }}</p>{% endif %}
+  </div>
+  {% include "members/_fields.html" %}
+  <button class="btn btn-primary" type="submit">Join</button>
+</form>
+<p class="muted form-aside">Already joined? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+{% endblock %}

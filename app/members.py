@@ -1,0 +1,261 @@
+"""Joining the society: register first (this device is logged in at once), confirm the email later,
+get approved in person. See docs/membership.md."""
+import io
+import re
+import sqlite3
+from datetime import date
+from pathlib import Path
+
+from flask import (
+    Blueprint,
+    Response,
+    abort,
+    current_app,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+from flask_login import current_user, login_required
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+from . import accounts
+from .db import get_db
+from .security import RateLimit
+
+bp = Blueprint("members", __name__)
+
+# In the order members see them. The stored value is the left-hand side.
+LEVELS = [("beginner", "Beginner"), ("intermediate", "Intermediate"), ("advanced", "Advanced"),
+          ("pre-bronze", "Pre-bronze"), ("bronze", "Bronze"), ("silver", "Silver"), ("gold", "Gold"),
+          ("novice", "Novice")]
+ROLES = [("lead", "Lead"), ("follow", "Follow"), ("both", "Both")]
+KINDS = [("student", "Student"), ("non-student", "Non-student")]
+
+MAX_NAME = 100
+MAX_PDF = 5 * 1024 * 1024
+PROOF_MAX_SIDE = 2000
+STUDENT_NUMBER_RE = re.compile(r"^[A-Z0-9]{3,20}$")
+
+ip_joins = RateLimit("joins", limit=20, window=3600)  # registrations per address per hour
+
+
+def this_year():
+    return date.today().year
+
+
+class BadProof(ValueError):
+    pass
+
+
+def process_proof(data, filename):
+    """Returns (content_type, filename, bytes). Images are re-encoded: smaller, and any hidden
+    metadata (such as location) is dropped. PDFs are kept as they are."""
+    stem = re.sub(r"[^\w.-]+", "_", Path(filename or "").stem, flags=re.ASCII).strip("._")[:80] or "proof"
+    if data.startswith(b"%PDF-"):
+        if len(data) > MAX_PDF:
+            raise BadProof("PDFs can be at most 5 MB.")
+        return "application/pdf", f"{stem}.pdf", data
+    try:
+        img = Image.open(io.BytesIO(data))
+        img.load()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        raise BadProof("Upload a screenshot, photo or PDF.") from None
+    img = ImageOps.exif_transpose(img).convert("RGB")
+    img.thumbnail((PROOF_MAX_SIDE, PROOF_MAX_SIDE))
+    out = io.BytesIO()
+    img.save(out, "WEBP", quality=80)
+    return "image/webp", f"{stem}.webp", out.getvalue()
+
+
+def read_details(form, with_email):
+    """Validate the registration fields. Returns (values, errors)."""
+    v = {
+        "full_name": " ".join((form.get("full_name") or "").split())[:MAX_NAME + 1],
+        "kind": form.get("kind") or "",
+        "student_number": re.sub(r"\s", "", form.get("student_number") or "").upper(),
+        "phone": " ".join((form.get("phone") or "").split()),
+        "level": form.get("level") or "",
+        "role": form.get("role") or "",
+    }
+    errors = {}
+    if with_email:
+        v["email"] = (form.get("email") or "").strip()
+        if not accounts.normalise_email(v["email"]):
+            errors["email"] = "Enter a valid email address."
+    if not v["full_name"]:
+        errors["full_name"] = "Enter your name."
+    elif len(v["full_name"]) > MAX_NAME:
+        errors["full_name"] = "That name is too long."
+    if v["kind"] not in dict(KINDS):
+        errors["kind"] = "Choose student or non-student."
+    if v["kind"] == "student":
+        if not STUDENT_NUMBER_RE.match(v["student_number"]):
+            errors["student_number"] = "Enter your student number."
+    else:
+        v["student_number"] = ""
+    digits = re.sub(r"\D", "", v["phone"])
+    if not 9 <= len(digits) <= 15 or not re.fullmatch(r"[+\d\s()-]+", v["phone"]):
+        errors["phone"] = "Enter a phone number."
+    if v["level"] not in dict(LEVELS):
+        errors["level"] = "Choose your level."
+    if v["role"] not in dict(ROLES):
+        errors["role"] = "Choose lead, follow or both."
+    return v, errors
+
+
+def read_proof(errors):
+    upload = request.files.get("proof")
+    if not upload or not upload.filename:
+        return None
+    try:
+        return process_proof(upload.read(), upload.filename)
+    except BadProof as e:
+        errors["proof"] = str(e)
+        return None
+
+
+def save_proof(conn, membership_id, proof):
+    content_type, filename, data = proof
+    conn.execute(
+        "INSERT INTO proofs (membership_id, content_type, filename, data) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT(membership_id) DO UPDATE SET content_type = excluded.content_type, "
+        "filename = excluded.filename, data = excluded.data, uploaded_at = datetime('now')",
+        (membership_id, content_type, filename, data))
+
+
+def student_number_taken(conn, number, user_id=None):
+    return number and conn.execute(
+        "SELECT 1 FROM users WHERE student_number = ? AND id IS NOT ?", (number, user_id)).fetchone()
+
+
+def form_context(**kw):
+    return {"levels": LEVELS, "roles": ROLES, "kinds": KINDS, **kw}
+
+
+@bp.route("/join", methods=["GET", "POST"])
+def join():
+    if current_user.is_authenticated:
+        return redirect(url_for("members.me"))
+    if request.method == "GET":
+        return render_template("members/join.html", **form_context(v={}, errors={}))
+
+    v, errors = read_details(request.form, with_email=True)
+    proof = read_proof(errors)
+    conn = get_db()
+    email = accounts.normalise_email(v.get("email"))
+    if email and not errors:
+        known = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        if known:
+            # Never log a new device in on an email alone: prove it's yours first.
+            accounts.send_login(known["id"], email)
+            return render_template("auth/sent.html", email=email, known=True)
+    if student_number_taken(conn, v["student_number"]):
+        errors["student_number"] = "This student number is already registered. Log in with the email you used."
+    if not errors and not ip_joins.allow(request.remote_addr):
+        errors["form"] = "Too many registrations from this connection. Try again later."
+    if errors:
+        return render_template("members/join.html", **form_context(v=v, errors=errors)), 400
+
+    try:
+        user_id = conn.execute(
+            "INSERT INTO users (email, full_name, phone, student_number, level, role) VALUES (?, ?, ?, ?, ?, ?)",
+            (email, v["full_name"], v["phone"], v["student_number"] or None, v["level"], v["role"])).lastrowid
+        membership_id = conn.execute(
+            "INSERT INTO memberships (user_id, year, kind) VALUES (?, ?, ?)",
+            (user_id, this_year(), v["kind"])).lastrowid
+        if proof:
+            save_proof(conn, membership_id, proof)
+        conn.commit()
+    except sqlite3.IntegrityError:  # someone registered the same email or number a moment ago
+        conn.rollback()
+        errors["form"] = "That email or student number was just registered. Try logging in."
+        return render_template("members/join.html", **form_context(v=v, errors=errors)), 400
+    accounts.log_in(user_id)
+    accounts.send_login(user_id, email, reason="verify")  # a failed email must not undo the registration
+    return redirect(url_for("members.me"))
+
+
+def current_membership(conn, user_id):
+    return conn.execute(
+        "SELECT m.*, p.content_type AS proof_type, p.uploaded_at AS proof_uploaded_at FROM memberships m "
+        "LEFT JOIN proofs p ON p.membership_id = m.id WHERE m.user_id = ? AND m.year = ?",
+        (user_id, this_year())).fetchone()
+
+
+def render_me(status=200, **kw):
+    conn = get_db()
+    user = conn.execute("SELECT * FROM users WHERE id = ?", (current_user.id,)).fetchone()
+    membership = current_membership(conn, current_user.id)
+    v = kw.pop("v", None) or {**dict(user), "kind": membership["kind"] if membership else "",
+                               "student_number": user["student_number"] or ""}
+    return render_template("members/me.html", **form_context(
+        user=user, membership=membership, year=this_year(), v=v, errors=kw.pop("errors", {}),
+        whatsapp=current_app.config.get("WHATSAPP_INVITE_URL"), **kw)), status
+
+
+@bp.get("/me")
+@login_required
+def me():
+    return render_me(sent=request.args.get("sent") == "1", saved=request.args.get("saved") == "1")
+
+
+@bp.post("/me")
+@login_required
+def save():
+    conn = get_db()
+    membership = current_membership(conn, current_user.id)
+    form = request.form.copy()
+    if membership and membership["approved_at"]:
+        form["kind"] = membership["kind"]  # fixed once approved: the fee depends on it
+    v, errors = read_details(form, with_email=False)
+    proof = read_proof(errors)
+    if student_number_taken(conn, v["student_number"], current_user.id):
+        errors["student_number"] = "This student number is registered to another account."
+    if errors:
+        return render_me(400, v=v, errors=errors)
+    conn.execute(
+        "UPDATE users SET full_name = ?, phone = ?, student_number = ?, level = ?, role = ?, "
+        "updated_at = datetime('now') WHERE id = ?",
+        (v["full_name"], v["phone"], v["student_number"] or None, v["level"], v["role"], current_user.id))
+    if membership:
+        conn.execute("UPDATE memberships SET kind = ? WHERE id = ?", (v["kind"], membership["id"]))
+        membership_id = membership["id"]
+    else:  # a member from an earlier year registering again
+        membership_id = conn.execute("INSERT INTO memberships (user_id, year, kind) VALUES (?, ?, ?)",
+                                     (current_user.id, this_year(), v["kind"])).lastrowid
+    if proof:
+        save_proof(conn, membership_id, proof)
+    conn.commit()
+    return redirect(url_for("members.me", saved=1))
+
+
+@bp.post("/me/verify")
+@login_required
+def verify():
+    if not accounts.redeem_code(current_user.id, request.form.get("code")):
+        return render_me(400, code_error="That code didn't work. Check it, or send a new one.")
+    return redirect(url_for("members.me"))
+
+
+@bp.post("/me/resend")
+@login_required
+def resend():
+    accounts.send_login(current_user.id, current_user["email"], reason="verify")
+    return redirect(url_for("members.me", sent=1))
+
+
+@bp.get("/me/proof")
+@login_required
+def own_proof():
+    membership = current_membership(get_db(), current_user.id) or abort(404)
+    return proof_response(membership["id"])
+
+
+def proof_response(membership_id):
+    row = get_db().execute("SELECT content_type, filename, data FROM proofs WHERE membership_id = ?",
+                           (membership_id,)).fetchone() or abort(404)
+    return Response(row["data"], mimetype=row["content_type"], headers={
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": f'inline; filename="{row["filename"]}"',
+    })

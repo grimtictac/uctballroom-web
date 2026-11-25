@@ -127,7 +127,8 @@ p { margin: 0 0 1em; }
 .hero-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .hero-inner { margin-top: 1rem; }
 .hero h1 { max-width: none; margin: 0; text-align: center; }
-.hero-cta { text-align: center; margin: 1.5rem 0 0; }
+.hero-cta { display: flex; gap: .8rem; justify-content: center; flex-wrap: wrap; margin: 1.5rem 0 0; }
+.hero-cta .btn-ghost { color: #fff; border-color: rgb(255 255 255 / .5); }  /* the hero stays dark in both themes */
 .actions { display: flex; gap: .8rem; flex-wrap: wrap; }
 .section { padding-block: clamp(2rem, 5vw, 4rem); }
 .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 1.5rem; }
@@ -200,6 +201,52 @@ p { margin: 0 0 1em; }
   .hero h1 { font-size: 6.2vw; }  /* keeps each line of the headline on one line */
 }
 
+
+/* ---- Forms (join, log in, your membership) --------------------------------------- */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.form { display: grid; gap: 1.2rem; max-width: 32rem; }
+.form--inline { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+.field { display: grid; gap: .35rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.field > label, .field legend { font-weight: 600; padding: 0; }
+.field-hint { margin: 0; font-size: .9rem; color: var(--muted); }
+.form input:not([type="radio"]):not([type="file"]), .member-search { font: inherit; padding: .7rem .9rem; color: var(--text);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); width: 100%; }
+.form.form--inline input:not([type="radio"]):not([type="file"]) { width: 9rem; }
+.form.form--inline input[type="email"] { width: auto; flex: 1 1 14rem; }
+.form input[type="file"] { font: inherit; color: var(--muted); }
+.form input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.choices { display: flex; flex-wrap: wrap; gap: .5rem; }
+.choice { display: inline-flex; align-items: center; gap: .45rem; padding: .55rem .9rem; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--surface); cursor: pointer; }
+.choice:has(input:checked) { border-color: var(--accent); }
+.choice:has(input:disabled) { opacity: .6; cursor: default; }
+.choice input { accent-color: var(--accent); margin: 0; }
+.form:has(input[name="kind"][value="non-student"]:checked) .field-student { display: none; }
+.form-error { color: #ff9a9a; margin: 0; font-size: .9rem; }
+:root[data-theme="light"] .form-error { color: #b42318; }
+.form-aside { margin-top: 1.5rem; }
+.link-button { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+.panel { border: 1px solid var(--line); border-radius: 12px; background: var(--bg-elev); padding: 1rem 1.2rem; margin: 0 0 1.5rem; }
+.panel > :last-child { margin-bottom: 0; }
+.panel summary { cursor: pointer; font-weight: 600; }
+.panel[open] summary { margin-bottom: 1rem; }
+.panel[open] > form { margin-bottom: 1rem; }
+.status { display: inline-block; margin: 0 0 .6rem; padding: .2rem .7rem; border-radius: 999px; font-size: .85rem;
+  font-weight: 600; background: var(--surface-2); }
+.status--ok { background: #1f6f43; color: #fff; }
+.btn-big { padding: 1rem 2.4rem; font-size: 1.1rem; }
+
+/* ---- Members tablet (admin) ---------------------------------------------------------- */
+.member-search { max-width: 32rem; margin-bottom: 1rem; font-size: 1.1rem; }
+.member-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; max-width: 40rem; }
+.member-list a { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .9rem 1.1rem;
+  font-size: 1.1rem; text-decoration: none; color: var(--text); background: var(--surface); border-radius: var(--radius); }
+.member-list a:hover { background: var(--surface-2); }
+.member-list .status { margin: 0; }
+.details { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.2rem; margin: 0 0 1.5rem; }
+.details dt { color: var(--muted); }
+.details dd { margin: 0; overflow-wrap: anywhere; }
+.proof { display: block; max-width: 100%; max-height: 70vh; border-radius: var(--radius); }
 
 /* ---- Admin (only rendered when signed in) -------------------------------------- */
 .admin-login { display: grid; gap: .8rem; max-width: 22rem; }

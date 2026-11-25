@@ -1,0 +1,166 @@
+import io
+from datetime import date
+
+from members_helpers import code_in, csrf_of, execute, join, logged_in, png, query
+from PIL import Image
+
+from app.members import LEVELS
+
+YEAR = date.today().year
+
+
+def test_join_page_lists_levels_in_the_societys_order(client):
+    html = client.get("/join").text
+    positions = [html.index(f'value="{value}"') for value, _ in LEVELS]
+    assert positions == sorted(positions)
+    assert [label for _, label in LEVELS] == ["Beginner", "Intermediate", "Advanced", "Pre-bronze", "Bronze",
+                                              "Silver", "Gold", "Novice"]
+    assert "competitive" not in html.lower()
+
+
+def test_joining_creates_an_account_and_logs_this_device_in(app, client, sent):
+    r = join(client)
+    assert r.status_code == 302 and r.headers["Location"].endswith("/me")
+    user = query(app, "SELECT * FROM users")[0]
+    assert (user["email"], user["full_name"], user["student_number"], user["level"], user["role"]) == \
+        ("sam@example.com", "Sam Dancer", "DNCSAM001", "beginner", "both")
+    assert user["email_verified_at"] is None
+    m = query(app, "SELECT * FROM memberships")[0]
+    assert (m["user_id"], m["year"], m["kind"], m["approved_at"]) == (user["id"], YEAR, "student", None)
+    assert logged_in(client)
+    assert [s[0] for s in sent] == ["sam@example.com"]  # the confirmation email
+    assert "Waiting for approval" in client.get("/me").text
+
+
+def test_failed_email_does_not_undo_the_registration(app, client):
+    def broken(*_):
+        raise OSError("mail is down")
+    app.extensions["mailer"] = broken
+    assert join(client).status_code == 302
+    assert logged_in(client) and len(query(app, "SELECT id FROM users")) == 1
+
+
+def test_device_stays_logged_in_after_the_browser_session_ends(app, client, sent):
+    join(client)
+    client.delete_cookie("session")  # browser closed: only the year-long remember cookie is left
+    assert logged_in(client)
+
+
+def test_known_email_on_a_new_device_is_not_logged_in(app, client, sent):
+    join(client)
+    other = app.test_client()
+    r = join(other, email="SAM@example.com", student_number="OTHER0001")
+    assert r.status_code == 200 and "already joined" in r.text
+    assert not logged_in(other)
+    assert len(query(app, "SELECT id FROM users")) == 1
+    assert len(sent) == 2 and sent[-1][0] == "sam@example.com"
+    # The emailed code logs the new device in.
+    page = other.post("/login/code", data={"email": "sam@example.com", "code": code_in(sent),
+                                           "csrf": csrf_of(other, "/login")})
+    assert page.status_code == 302 and logged_in(other)
+
+
+def test_student_number_can_only_be_registered_once(app, client, sent):
+    join(client)
+    r = join(app.test_client(), email="someone@example.com", student_number="DNC SAM 001")
+    assert r.status_code == 400 and "already registered" in r.text
+
+
+def test_non_students_need_no_student_number(app, client, sent):
+    assert join(client, kind="non-student", student_number="").status_code == 302
+    assert query(app, "SELECT student_number FROM users")[0][0] is None
+    assert query(app, "SELECT kind FROM memberships")[0][0] == "non-student"
+
+
+def test_invalid_choices_are_rejected(app, client, sent):
+    for bad in ({"level": "champion"}, {"role": "leader"}, {"kind": "staff"}, {"phone": "12"},
+                {"full_name": " "}, {"email": "not-an-email"}, {"kind": "student", "student_number": ""}):
+        r = join(app.test_client(), **bad)
+        assert r.status_code == 400, bad
+    assert query(app, "SELECT COUNT(*) FROM users")[0][0] == 0
+
+
+def test_join_needs_csrf(app, client):
+    client.get("/join")
+    r = client.post("/join", data={"email": "sam@example.com"})
+    assert r.status_code == 400
+
+
+def test_proof_images_are_reencoded_without_metadata(app, client, sent):
+    assert join(client, proof=png(exif_gps=True)).status_code == 302
+    row = query(app, "SELECT content_type, filename, data FROM proofs")[0]
+    assert row["content_type"] == "image/webp" and row["filename"] == "Screenshot_2026-11-25.webp"
+    img = Image.open(io.BytesIO(row["data"]))
+    assert img.format == "WEBP" and not img.getexif()
+    r = client.get("/me/proof")
+    assert r.status_code == 200 and r.mimetype == "image/webp" and "no-store" in r.headers["Cache-Control"]
+
+
+def test_pdf_proofs_are_kept_and_capped(app, client, sent):
+    pdf = b"%PDF-1.4\n" + b"x" * 100
+    assert join(client, proof=(io.BytesIO(pdf), "eft.pdf")).status_code == 302
+    assert query(app, "SELECT data FROM proofs")[0][0] == pdf
+    big = b"%PDF-1.4\n" + b"x" * (5 * 1024 * 1024)
+    r = join(app.test_client(), email="b@example.com", student_number="BBB001", proof=(io.BytesIO(big), "big.pdf"))
+    assert r.status_code == 400 and "5 MB" in r.text
+
+
+def test_other_files_are_rejected_as_proof(app, client, sent):
+    r = join(client, proof=(io.BytesIO(b"hello"), "notes.txt"))
+    assert r.status_code == 400 and query(app, "SELECT COUNT(*) FROM users")[0][0] == 0
+
+
+def test_me_needs_a_login(client):
+    r = client.get("/me")
+    assert r.status_code == 302 and "/login" in r.headers["Location"]
+
+
+def test_member_can_edit_details_and_replace_proof(app, client, sent):
+    join(client)
+    data = {"full_name": "Sam D", "kind": "student", "student_number": "DNCSAM001", "phone": "+27 82 000 0000",
+            "level": "bronze", "role": "lead", "csrf": csrf_of(client, "/me"), "proof": png()}
+    r = client.post("/me", data=data, content_type="multipart/form-data")
+    assert r.status_code == 302
+    user = query(app, "SELECT full_name, level, role, phone FROM users")[0]
+    assert tuple(user) == ("Sam D", "bronze", "lead", "+27 82 000 0000")
+    assert query(app, "SELECT COUNT(*) FROM proofs")[0][0] == 1
+
+
+def test_member_type_is_fixed_once_approved(app, client, sent):
+    join(client)
+    execute(app, "UPDATE memberships SET approved_at = datetime('now')")
+    data = {"full_name": "Sam", "kind": "non-student", "student_number": "DNCSAM001", "phone": "0821234567",
+            "level": "beginner", "role": "both", "csrf": csrf_of(client, "/me")}
+    assert client.post("/me", data=data).status_code == 302
+    assert query(app, "SELECT kind FROM memberships")[0][0] == "student"
+
+
+def test_confirming_the_email_with_the_code(app, client, sent):
+    join(client)
+    r = client.post("/me/verify", data={"code": code_in(sent), "csrf": csrf_of(client, "/me")})
+    assert r.status_code == 302
+    assert query(app, "SELECT email_verified_at FROM users")[0][0] is not None
+    assert len(query(app, "SELECT * FROM sessions")) == 1  # same device: no second session
+
+
+def test_returning_member_registers_for_the_new_year(app, client, sent):
+    join(client)
+    execute(app, "UPDATE memberships SET year = year - 1, approved_at = datetime('now')")
+    assert "Not registered for" in client.get("/me").text
+    data = {"full_name": "Sam", "kind": "student", "student_number": "DNCSAM001", "phone": "0821234567",
+            "level": "silver", "role": "both", "csrf": csrf_of(client, "/me")}
+    client.post("/me", data=data)
+    assert [tuple(r) for r in query(app, "SELECT year, approved_at IS NULL FROM memberships ORDER BY year")] == \
+        [(YEAR - 1, 0), (YEAR, 1)]
+
+
+def test_whatsapp_button_only_after_approval(app, client, sent):
+    app.config["WHATSAPP_INVITE_URL"] = "https://chat.whatsapp.com/example"
+    join(client)
+    assert "chat.whatsapp.com" not in client.get("/me").text
+    execute(app, "UPDATE memberships SET approved_at = datetime('now')")
+    assert "chat.whatsapp.com/example" in client.get("/me").text
+
+
+def test_home_page_links_to_join(client):
+    assert 'href="/join"' in client.get("/").text
