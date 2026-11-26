@@ -20,7 +20,7 @@ def test_join_page_lists_levels_in_the_societys_order(client):
 
 def test_joining_creates_an_account_and_logs_this_device_in(app, client, sent):
     r = join(client)
-    assert r.status_code == 302 and r.headers["Location"].endswith("/me")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/me/confirm")
     user = query(app, "SELECT * FROM users")[0]
     assert (user["email"], user["full_name"], user["student_number"], user["level"], user["role"]) == \
         ("sam@example.com", "Sam Dancer", "DNCSAM001", "beginner", "both")
@@ -29,7 +29,7 @@ def test_joining_creates_an_account_and_logs_this_device_in(app, client, sent):
     assert (m["user_id"], m["year"], m["kind"], m["approved_at"]) == (user["id"], YEAR, "student", None)
     assert logged_in(client)
     assert [s[0] for s in sent] == ["sam@example.com"]  # the confirmation email
-    assert "Waiting for approval" in client.get("/me").text
+    assert "Sam Dancer" in client.get("/me").text
 
 
 def test_failed_email_does_not_undo_the_registration(app, client):
@@ -127,15 +127,6 @@ def test_member_can_edit_details_and_replace_proof(app, client, sent):
     assert query(app, "SELECT COUNT(*) FROM proofs")[0][0] == 1
 
 
-def test_member_type_is_fixed_once_approved(app, client, sent):
-    join(client)
-    execute(app, "UPDATE memberships SET approved_at = datetime('now')")
-    data = {"full_name": "Sam", "kind": "non-student", "student_number": "DNCSAM001", "phone": "0821234567",
-            "level": "beginner", "role": "both", "csrf": csrf_of(client, "/me")}
-    assert client.post("/me", data=data).status_code == 302
-    assert query(app, "SELECT kind FROM memberships")[0][0] == "student"
-
-
 def test_confirming_the_email_with_the_code(app, client, sent):
     join(client)
     r = client.post("/me/verify", data={"code": code_in(sent), "csrf": csrf_of(client, "/me")})
@@ -155,13 +146,57 @@ def test_returning_member_registers_for_the_new_year(app, client, sent):
         [(YEAR - 1, 0), (YEAR, 1)]
 
 
-def test_whatsapp_button_only_after_approval(app, client, sent):
+def test_no_approval_status_or_whatsapp_on_the_member_page(app, client, sent):
     app.config["WHATSAPP_INVITE_URL"] = "https://chat.whatsapp.com/example"
     join(client)
-    assert "chat.whatsapp.com" not in client.get("/me").text
     execute(app, "UPDATE memberships SET approved_at = datetime('now')")
-    assert "chat.whatsapp.com/example" in client.get("/me").text
+    html = client.get("/me").text
+    assert "chat.whatsapp.com" not in html and "approv" not in html.lower()
 
 
-def test_home_page_links_to_join(client):
-    assert 'href="/join"' in client.get("/").text
+def test_home_page_does_not_link_to_join(client):
+    assert 'href="/join"' not in client.get("/").text
+
+
+def test_header_shows_the_profile_circle_and_nothing_when_logged_out(app, client, sent):
+    for path in ("/", "/join"):
+        html = client.get(path).text
+        assert 'href="/login"' not in html and "Your profile" not in html
+    join(client, full_name="Thandi van der Merwe")
+    html = client.get("/").text
+    assert 'href="/me" aria-label="Your profile">TM</a>' in html and ">Log in<" not in html
+
+
+def test_after_joining_the_check_your_inbox_page_can_be_skipped(app, client, sent):
+    join(client)
+    page = client.get("/me/confirm")
+    assert page.status_code == 200 and "sam@example.com" in page.text and 'href="/me">Do this later' in page.text
+    assert client.get("/me").status_code == 200  # nothing forces the code first
+    bad = client.post("/me/verify", data={"code": "999999" if code_in(sent) != "999999" else "111111",
+                                          "csrf": csrf_of(client, "/me")})
+    assert bad.status_code == 400 and "Check it, or send a new one" in bad.text
+    client.post("/me/verify", data={"code": code_in(sent), "csrf": csrf_of(client, "/me")})
+    assert client.get("/me/confirm").status_code == 302  # already confirmed: straight to the profile
+
+
+def test_reminders_banner(app, client, sent):
+    assert 'class="reminders"' not in client.get("/").text  # logged out: nothing
+    join(client)
+    home = client.get("/albums/").text
+    assert ">Confirm your email<" in home and ">Add your proof of payment<" in home
+    assert ">Confirm your email<" not in client.get("/me/confirm").text  # not on the page that does it
+    assert ">Add your proof of payment<" not in client.get("/me").text
+    client.post("/reminders/dismiss", data={"csrf": csrf_of(client, "/me"), "next": "/albums/"})
+    assert 'class="reminders"' not in client.get("/albums/").text  # dismissed for this browser session
+
+
+def test_reminders_go_once_done(app, client, sent):
+    join(client, proof=png())
+    client.post("/me/verify", data={"code": code_in(sent), "csrf": csrf_of(client, "/me")})
+    assert 'class="reminders"' not in client.get("/albums/").text
+
+
+def test_dismiss_only_redirects_within_the_site(app, client, sent):
+    join(client)
+    r = client.post("/reminders/dismiss", data={"csrf": csrf_of(client, "/me"), "next": "//evil.example/"})
+    assert r.headers["Location"] == "/"

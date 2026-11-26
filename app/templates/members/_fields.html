@@ -6,7 +6,7 @@
   <div class="choices">
     {% for value, label in options %}
     <label class="choice"><input type="radio" name="{{ name }}" value="{{ value }}" required
-      {% if v.get(name) == value %}checked{% endif %}{% if kind_locked and name == 'kind' %} disabled{% endif %}> {{ label }}</label>
+      {% if v.get(name) == value %}checked{% endif %}> {{ label }}</label>
     {% endfor %}
   </div>
   {{ error(name) }}
@@ -18,6 +18,11 @@
   <input id="full_name" name="full_name" value="{{ v.get('full_name', '') }}" autocomplete="name" maxlength="100" required>
   {{ error('full_name') }}
 </div>
+<div class="field">
+  <label for="phone">Phone</label>
+  <input id="phone" name="phone" type="tel" value="{{ v.get('phone', '') }}" autocomplete="tel" required>
+  {{ error('phone') }}
+</div>
 {{ radios('kind', 'Member type', kinds) }}
 <div class="field field-student">
   <label for="student_number">Student number</label>
@@ -26,12 +31,15 @@
   {{ error('student_number') }}
 </div>
 <div class="field">
-  <label for="phone">Phone</label>
-  <input id="phone" name="phone" type="tel" value="{{ v.get('phone', '') }}" autocomplete="tel" required>
-  {{ error('phone') }}
+  <label for="level">Level</label>
+  <select id="level" name="level" required{% if errors.get('level') %} aria-describedby="level-error"{% endif %}>
+    <option value=""></option>
+    {% for value, label in levels %}<option value="{{ value }}"{% if v.get('level') == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  {{ error('level') }}
 </div>
-{{ radios('level', 'Level', levels) }}
-{{ radios('role', 'Lead or follow', roles) }}
+{{ radios('role', 'Role', roles) }}
 <div class="field">
   <label for="proof">Proof of payment</label>
   <p class="field-hint" id="proof-hint">Students: a PeopleSoft screenshot. Non-students: your EFT proof.</p>

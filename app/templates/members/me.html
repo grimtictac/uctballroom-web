@@ -3,42 +3,19 @@
 {% block content %}
 <h1>{{ user.full_name or 'Your membership' }}</h1>
 
+{% if not membership %}
 <section class="panel" aria-label="Membership {{ year }}">
-  {% if membership and membership.approved_at %}
-    <p class="status status--ok">Member for {{ year }}</p>
-    {% if whatsapp %}<p><a class="btn btn-primary" href="{{ whatsapp }}" rel="noopener">Join the members WhatsApp group</a></p>{% endif %}
-  {% elif membership %}
-    <p class="status">Waiting for approval</p>
-    <p class="muted">Come to the front of class with your student card{% if membership.kind == 'non-student' %} or ID{% endif %}.</p>
-  {% else %}
-    <p class="status">Not registered for {{ year }}</p>
-    <p class="muted">Check your details below and save to register for {{ year }}.</p>
-  {% endif %}
-</section>
-
-{% if not user.email_verified_at %}
-<section class="panel" aria-label="Confirm your email">
-  <p>We emailed a code to <strong>{{ user.email }}</strong>. Enter it to confirm your email.</p>
-  <form class="form form--inline" method="post" action="{{ url_for('members.verify') }}">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <label class="visually-hidden" for="code">Code</label>
-    <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
-    <button class="btn btn-primary" type="submit">Confirm</button>
-  </form>
-  {% if code_error %}<p class="form-error" role="alert">{{ code_error }}</p>{% endif %}
-  <form method="post" action="{{ url_for('members.resend') }}">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <button class="link-button" type="submit">Send a new code</button>{% if sent %} <span class="muted">Sent.</span>{% endif %}
-  </form>
+  <p class="status">Not registered for {{ year }}</p>
+  <p class="muted">Check your details below and save to register for {{ year }}.</p>
 </section>
 {% endif %}
+
 
 <h2>Your details</h2>
 {% if saved %}<p class="status status--ok" role="status">Saved.</p>{% endif %}
 <form class="form" method="post" action="{{ url_for('members.save') }}" enctype="multipart/form-data" novalidate>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <p class="muted">{{ user.email }}</p>
-  {% set kind_locked = membership and membership.approved_at %}
   {% include "members/_fields.html" %}
   {% if membership and membership.proof_type %}
   <p class="muted">Proof uploaded {{ membership.proof_uploaded_at[:10] }}. <a href="{{ url_for('members.own_proof') }}" target="_blank" rel="noopener">View</a></p>
@@ -51,3 +28,4 @@
   <button class="link-button" type="submit">Log out</button>
 </form>
 {% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('js/members-form.js') }}"></script>{% endblock %}

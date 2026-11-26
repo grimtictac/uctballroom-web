@@ -1,5 +1,5 @@
-"""Joining the society: register first (this device is logged in at once), confirm the email later,
-get approved in person. See docs/membership.md."""
+"""Joining the society: register first (this device is logged in at once), confirm the email later.
+See docs/membership.md."""
 import io
 import re
 import sqlite3
@@ -10,10 +10,10 @@ from flask import (
     Blueprint,
     Response,
     abort,
-    current_app,
     redirect,
     render_template,
     request,
+    session,
     url_for,
 )
 from flask_login import current_user, login_required
@@ -38,6 +38,36 @@ PROOF_MAX_SIDE = 2000
 STUDENT_NUMBER_RE = re.compile(r"^[A-Z]{6}[0-9]{3}$")  # UCT: 6 letters, 3 digits
 
 ip_joins = RateLimit("joins", limit=20, window=3600)  # registrations per address per hour
+
+
+@bp.app_context_processor
+def reminders():
+    """What a logged-in member still has to do, for the banner under the header. Each item is left
+    out on the page where it's done, and the banner can be dismissed for the browser session."""
+    if not current_user.is_authenticated or session.get("reminders_dismissed"):
+        return {"reminders": []}
+    items = []
+    if not current_user["email_verified_at"] and request.endpoint != "members.confirm":
+        items.append(("Confirm your email", url_for("members.confirm")))
+    if request.endpoint != "members.me":
+        membership = current_membership(get_db(), current_user.id)
+        if membership and not membership["proof_type"]:
+            items.append(("Add your proof of payment", url_for("members.me") + "#proof"))
+    return {"reminders": items}
+
+
+@bp.post("/reminders/dismiss")
+def dismiss_reminders():
+    session["reminders_dismissed"] = True
+    back = request.form.get("next") or "/"
+    return redirect(back if back.startswith("/") and not back.startswith("//") else "/")
+
+
+@bp.app_template_filter("initials")
+def initials(name):
+    """'Thandi Nkosi' -> 'TN', 'Sam' -> 'S'. Shown in the header's profile circle."""
+    words = (name or "").split()
+    return ((words[0][0] + (words[-1][0] if len(words) > 1 else "")) if words else "?").upper()
 
 
 def this_year():
@@ -173,7 +203,7 @@ def join():
         return render_template("members/join.html", **form_context(v=v, errors=errors)), 400
     accounts.log_in(user_id)
     accounts.send_login(user_id, email, reason="verify")  # a failed email must not undo the registration
-    return redirect(url_for("members.me"))
+    return redirect(url_for("members.confirm"))
 
 
 def current_membership(conn, user_id):
@@ -190,14 +220,13 @@ def render_me(status=200, **kw):
     v = kw.pop("v", None) or {**dict(user), "kind": membership["kind"] if membership else "",
                                "student_number": user["student_number"] or ""}
     return render_template("members/me.html", **form_context(
-        user=user, membership=membership, year=this_year(), v=v, errors=kw.pop("errors", {}),
-        whatsapp=current_app.config.get("WHATSAPP_INVITE_URL"), **kw)), status
+        user=user, membership=membership, year=this_year(), v=v, errors=kw.pop("errors", {}), **kw)), status
 
 
 @bp.get("/me")
 @login_required
 def me():
-    return render_me(sent=request.args.get("sent") == "1", saved=request.args.get("saved") == "1")
+    return render_me(saved=request.args.get("saved") == "1")
 
 
 @bp.post("/me")
@@ -205,10 +234,7 @@ def me():
 def save():
     conn = get_db()
     membership = current_membership(conn, current_user.id)
-    form = request.form.copy()
-    if membership and membership["approved_at"]:
-        form["kind"] = membership["kind"]  # fixed once approved: the fee depends on it
-    v, errors = read_details(form, with_email=False)
+    v, errors = read_details(request.form, with_email=False)
     proof = read_proof(errors)
     if student_number_taken(conn, v["student_number"], current_user.id):
         errors["student_number"] = "This student number is registered to another account."
@@ -234,15 +260,25 @@ def save():
 @login_required
 def verify():
     if not accounts.redeem_code(current_user.id, request.form.get("code")):
-        return render_me(400, code_error="That code didn't work. Check it, or send a new one.")
+        return render_template("members/confirm.html", email=current_user["email"],
+                               error="That code didn't work. Check it, or send a new one."), 400
     return redirect(url_for("members.me"))
+
+
+@bp.get("/me/confirm")
+@login_required
+def confirm():
+    """Straight after joining: check your inbox. Skippable; the banner keeps reminding."""
+    if current_user["email_verified_at"]:
+        return redirect(url_for("members.me"))
+    return render_template("members/confirm.html", email=current_user["email"], sent=request.args.get("sent") == "1")
 
 
 @bp.post("/me/resend")
 @login_required
 def resend():
     accounts.send_login(current_user.id, current_user["email"], reason="verify")
-    return redirect(url_for("members.me", sent=1))
+    return redirect(url_for("members.confirm", sent=1))
 
 
 @bp.get("/me/proof")
