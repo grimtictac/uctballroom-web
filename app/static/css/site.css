@@ -87,6 +87,14 @@ p { margin: 0 0 1em; }
 .account--avatar { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%;
   background: var(--surface-2); color: var(--text); font-weight: 600; font-size: .9rem; letter-spacing: .02em; }
 .account--avatar:hover { background: var(--accent); color: var(--accent-ink); }
+.reminders { background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: .9rem; }
+.reminders-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .45rem; }
+.reminders p { margin: 0; }
+.reminders a { color: var(--text); }
+.reminders form { margin: 0; }
+.reminders button { font: inherit; font-size: 1.3rem; line-height: 1; color: var(--muted); background: none; border: 0;
+  padding: .1rem .3rem; cursor: pointer; }
+.reminders button:hover { color: var(--text); }
 .brand { display: inline-flex; align-items: center; gap: .6rem; text-decoration: none; color: var(--text); }
 /* The logo is a single-colour alpha shape, drawn as a mask so it takes the theme's text colour. */
 .logo-mark { display: none; flex: none; height: 3.4rem; aspect-ratio: 121 / 128; background-color: currentColor; }

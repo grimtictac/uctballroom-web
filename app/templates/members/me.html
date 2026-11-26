@@ -10,9 +10,6 @@
 </section>
 {% endif %}
 
-{% if not user.email_verified_at %}
-<p><a href="{{ url_for('members.confirm') }}">Confirm your email</a></p>
-{% endif %}
 
 <h2>Your details</h2>
 {% if saved %}<p class="status status--ok" role="status">Saved.</p>{% endif %}

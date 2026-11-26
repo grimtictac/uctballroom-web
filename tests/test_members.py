@@ -176,3 +176,26 @@ def test_after_joining_the_check_your_inbox_page_can_be_skipped(app, client, sen
     assert bad.status_code == 400 and "Check it, or send a new one" in bad.text
     client.post("/me/verify", data={"code": code_in(sent), "csrf": csrf_of(client, "/me")})
     assert client.get("/me/confirm").status_code == 302  # already confirmed: straight to the profile
+
+
+def test_reminders_banner(app, client, sent):
+    assert 'class="reminders"' not in client.get("/").text  # logged out: nothing
+    join(client)
+    home = client.get("/albums/").text
+    assert ">Confirm your email<" in home and ">Add your proof of payment<" in home
+    assert ">Confirm your email<" not in client.get("/me/confirm").text  # not on the page that does it
+    assert ">Add your proof of payment<" not in client.get("/me").text
+    client.post("/reminders/dismiss", data={"csrf": csrf_of(client, "/me"), "next": "/albums/"})
+    assert 'class="reminders"' not in client.get("/albums/").text  # dismissed for this browser session
+
+
+def test_reminders_go_once_done(app, client, sent):
+    join(client, proof=png())
+    client.post("/me/verify", data={"code": code_in(sent), "csrf": csrf_of(client, "/me")})
+    assert 'class="reminders"' not in client.get("/albums/").text
+
+
+def test_dismiss_only_redirects_within_the_site(app, client, sent):
+    join(client)
+    r = client.post("/reminders/dismiss", data={"csrf": csrf_of(client, "/me"), "next": "//evil.example/"})
+    assert r.headers["Location"] == "/"

@@ -18,7 +18,9 @@ scan a QR code for the WhatsApp group, and collect a sticker.
 1. **Register at `/join`.** Fields: email, full name, phone, member type (student or
    non-student), student number (students only; 6 letters and 3 digits), level, role
    (lead, follow or both), and optionally a proof of payment. Submitting logs that device in
-   straight away and emails a confirmation link and code.
+   straight away, emails a confirmation link and code, and shows a "Check your inbox" page that
+   can be skipped. Until the email is confirmed and a proof is uploaded, a slim banner under the
+   header reminds the member, with links to do each. It can be dismissed for the browser session.
 2. **Approval and the WhatsApp group are not designed yet** (see open questions). Members see
    nothing about approval. The admin pages (`/admin/members`, a names-only list, and a detail page
    per member) list sign-ups and still carry an Approve button from the first version.

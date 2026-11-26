@@ -13,6 +13,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    session,
     url_for,
 )
 from flask_login import current_user, login_required
@@ -37,6 +38,29 @@ PROOF_MAX_SIDE = 2000
 STUDENT_NUMBER_RE = re.compile(r"^[A-Z]{6}[0-9]{3}$")  # UCT: 6 letters, 3 digits
 
 ip_joins = RateLimit("joins", limit=20, window=3600)  # registrations per address per hour
+
+
+@bp.app_context_processor
+def reminders():
+    """What a logged-in member still has to do, for the banner under the header. Each item is left
+    out on the page where it's done, and the banner can be dismissed for the browser session."""
+    if not current_user.is_authenticated or session.get("reminders_dismissed"):
+        return {"reminders": []}
+    items = []
+    if not current_user["email_verified_at"] and request.endpoint != "members.confirm":
+        items.append(("Confirm your email", url_for("members.confirm")))
+    if request.endpoint != "members.me":
+        membership = current_membership(get_db(), current_user.id)
+        if membership and not membership["proof_type"]:
+            items.append(("Add your proof of payment", url_for("members.me") + "#proof"))
+    return {"reminders": items}
+
+
+@bp.post("/reminders/dismiss")
+def dismiss_reminders():
+    session["reminders_dismissed"] = True
+    back = request.form.get("next") or "/"
+    return redirect(back if back.startswith("/") and not back.startswith("//") else "/")
 
 
 @bp.app_template_filter("initials")
