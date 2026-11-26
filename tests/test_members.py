@@ -163,5 +163,5 @@ def test_whatsapp_button_only_after_approval(app, client, sent):
     assert "chat.whatsapp.com/example" in client.get("/me").text
 
 
-def test_home_page_links_to_join(client):
-    assert 'href="/join"' in client.get("/").text
+def test_home_page_does_not_link_to_join(client):
+    assert 'href="/join"' not in client.get("/").text
