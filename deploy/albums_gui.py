@@ -79,7 +79,7 @@ def save():
         if not title.get().strip():
             messagebox.showerror("Missing title", f"Give {folder.name} a title.")
             return
-    path = filedialog.asksaveasfilename(title="Save TSV", defaultextension=".tsv", initialfile="albums.tsv")
+    path = filedialog.asksaveasfilename(title="Save TSV", defaultextension=".tsv", initialfile="albums.tsv", initialdir="albums")
     if not path:
         return
     lines = [f'{slug.get()}\t"{title.get().strip()}"\t{folder}\n' for folder, slug, title, _ in rows]

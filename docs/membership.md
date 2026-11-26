@@ -16,7 +16,7 @@ scan a QR code for the WhatsApp group, and collect a sticker.
 ## The flow
 
 1. **Register at `/join`** (linked from the home page). Fields: email, full name, member type
-   (student or non-student), student number (students only), phone, level, lead/follow/both, and
+   (student or non-student), student number (students only; 6 letters and 3 digits), phone, level, lead/follow/both, and
    optionally a proof of payment. Submitting logs that device in straight away and emails a
    confirmation link and code.
 2. **Come to the front of class.** A committee member searches the tablet list at

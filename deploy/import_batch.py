@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Import many albums into the LIVE site, processing on THIS machine, with one progress meter.
 
-    uv run python deploy/import_batch.py albums.tsv [--only slug,slug] [--workers N] [--yes] [--log FILE]
+    uv run python deploy/import_batch.py albums/albums.tsv [--only slug,slug] [--workers N] [--yes] [--log FILE]
 
 albums.tsv has one album per line: slug, "title", folder (any whitespace between; quote the title;
 # starts a comment).

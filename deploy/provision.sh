@@ -66,7 +66,7 @@ SPACES_REGION=
 SPACES_PUBLIC_BASE_URL=
 SPACES_PREFIX=
 RESEND_API_KEY=
-MAIL_FROM=UCT Ballroom <hello@uctballroom.co.za>
+MAIL_FROM=UCT Ballroom <login@mail.uctballroom.co.za>
 MAIL_REPLY_TO=
 WHATSAPP_INVITE_URL=
 ENV
