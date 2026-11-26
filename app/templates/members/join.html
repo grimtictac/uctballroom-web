@@ -15,3 +15,4 @@
 </form>
 <p class="muted form-aside">Already joined? <a href="{{ url_for('auth.login') }}">Log in</a></p>
 {% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('js/members-form.js') }}"></script>{% endblock %}

@@ -218,7 +218,7 @@ p { margin: 0 0 1em; }
 .choices { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; }
 .choice { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; }
 .choice input { accent-color: var(--accent); margin: 0; width: 1.1rem; height: 1.1rem; }
-.form:has(input[name="kind"][value="non-student"]:checked) .field-student { display: none; }
+.form input:disabled { opacity: .45; cursor: not-allowed; }
 .form-error { color: #ff9a9a; margin: 0; font-size: .9rem; }
 :root[data-theme="light"] .form-error { color: #b42318; }
 .form-aside { margin-top: 1.5rem; }
