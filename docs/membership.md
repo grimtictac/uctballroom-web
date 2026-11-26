@@ -15,15 +15,13 @@ scan a QR code for the WhatsApp group, and collect a sticker.
 
 ## The flow
 
-1. **Register at `/join`** (linked from the home page). Fields: email, full name, member type
-   (student or non-student), student number (students only; 6 letters and 3 digits), phone, level, lead/follow/both, and
-   optionally a proof of payment. Submitting logs that device in straight away and emails a
-   confirmation link and code.
-2. **Come to the front of class.** A committee member searches the tablet list at
-   `/admin/members`, which shows names only. They tap the name, check the student card against
-   the details and proof, and tap **Approve**. The sticker is handed over.
-3. **Join the WhatsApp group.** Once approved, the member's own `/me` page shows a
-   "Join the members WhatsApp group" button.
+1. **Register at `/join`.** Fields: email, full name, phone, member type (student or
+   non-student), student number (students only; 6 letters and 3 digits), level, role
+   (lead, follow or both), and optionally a proof of payment. Submitting logs that device in
+   straight away and emails a confirmation link and code.
+2. **Approval and the WhatsApp group are not designed yet** (see open questions). Members see
+   nothing about approval. The admin pages (`/admin/members`, a names-only list, and a detail page
+   per member) list sign-ups and still carry an Approve button from the first version.
 
 Members can return to `/me` at any time to update their details, add or replace their proof, or
 confirm their email. On a new device they log in at `/login` with their email and the emailed code
@@ -53,7 +51,7 @@ links and codes), and the member pages in `app/admin.py`.
 | `RESEND_API_KEY` | Sends login and confirmation emails. If unset (local development), emails are printed to the console. |
 | `MAIL_FROM`, `MAIL_REPLY_TO` | Sender and reply address. The sending domain needs Resend's SPF and DKIM DNS records. |
 | `BASE_URL` | Address used in emailed links. Defaults to the production site when `APP_ENV=production`. |
-| `WHATSAPP_INVITE_URL` | The members group invite link, shown only to approved members. Turn on WhatsApp's "approve new members" setting as a backstop, since the link can be forwarded. |
+| `WHATSAPP_INVITE_URL` | Not used at the moment (it was shown to approved members in the first version). |
 
 Resend's free tier allows 100 emails a day. Registration never waits for email, so hitting the
 limit only delays confirmations.
@@ -67,6 +65,7 @@ limit only delays confirmations.
 - **Google Sheet mirror.** A one-way copy of members for the committee.
 - **Lead and follow.** Some people dance both. Revisit as separate checkboxes when partner matching
   for medal tests is built.
-- **Automatic WhatsApp adding.** There's no supported way to add people to a group from a normal
-  account. The button after approval is the current answer.
+- **Approval and the WhatsApp group.** How payment is checked, and how paid members get into the
+  members group. There's no supported way to add people to a group automatically from a normal
+  account.
 - **Continuous feedback** from members, now that they have accounts.

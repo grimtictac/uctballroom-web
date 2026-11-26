@@ -36,8 +36,7 @@ def test_tablet_list_shows_names_only(app, client, sent):
         assert private not in html
 
 
-def test_approving_shows_proof_and_unlocks_whatsapp(app, client, sent):
-    app.config["WHATSAPP_INVITE_URL"] = "https://chat.whatsapp.com/example"
+def test_approving_shows_proof(app, client, sent):
     join(client, proof=png())
     uid = query(app, "SELECT id FROM users")[0][0]
     adm = admin_client(app)
@@ -47,7 +46,6 @@ def test_approving_shows_proof_and_unlocks_whatsapp(app, client, sent):
     csrf = form_csrf(adm, f"/admin/members/{uid}")
     assert adm.post(f"/admin/members/{uid}/approve", data={"approve": "1", "csrf": csrf}).status_code == 302
     assert query(app, "SELECT approved_by FROM memberships")[0][0] == "admin"
-    assert "chat.whatsapp.com/example" in client.get("/me").text
     adm.post(f"/admin/members/{uid}/approve", data={"approve": "0", "csrf": csrf})
     assert query(app, "SELECT approved_at FROM memberships")[0][0] is None
 

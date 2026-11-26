@@ -3,18 +3,12 @@
 {% block content %}
 <h1>{{ user.full_name or 'Your membership' }}</h1>
 
+{% if not membership %}
 <section class="panel" aria-label="Membership {{ year }}">
-  {% if membership and membership.approved_at %}
-    <p class="status status--ok">Member for {{ year }}</p>
-    {% if whatsapp %}<p><a class="btn btn-primary" href="{{ whatsapp }}" rel="noopener">Join the members WhatsApp group</a></p>{% endif %}
-  {% elif membership %}
-    <p class="status">Waiting for approval</p>
-    <p class="muted">Come to the front of class with your student card{% if membership.kind == 'non-student' %} or ID{% endif %}.</p>
-  {% else %}
-    <p class="status">Not registered for {{ year }}</p>
-    <p class="muted">Check your details below and save to register for {{ year }}.</p>
-  {% endif %}
+  <p class="status">Not registered for {{ year }}</p>
+  <p class="muted">Check your details below and save to register for {{ year }}.</p>
 </section>
+{% endif %}
 
 {% if not user.email_verified_at %}
 <section class="panel" aria-label="Confirm your email">
@@ -38,7 +32,6 @@
 <form class="form" method="post" action="{{ url_for('members.save') }}" enctype="multipart/form-data" novalidate>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <p class="muted">{{ user.email }}</p>
-  {% set kind_locked = membership and membership.approved_at %}
   {% include "members/_fields.html" %}
   {% if membership and membership.proof_type %}
   <p class="muted">Proof uploaded {{ membership.proof_uploaded_at[:10] }}. <a href="{{ url_for('members.own_proof') }}" target="_blank" rel="noopener">View</a></p>

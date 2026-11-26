@@ -1,5 +1,5 @@
-"""Joining the society: register first (this device is logged in at once), confirm the email later,
-get approved in person. See docs/membership.md."""
+"""Joining the society: register first (this device is logged in at once), confirm the email later.
+See docs/membership.md."""
 import io
 import re
 import sqlite3
@@ -10,7 +10,6 @@ from flask import (
     Blueprint,
     Response,
     abort,
-    current_app,
     redirect,
     render_template,
     request,
@@ -190,8 +189,7 @@ def render_me(status=200, **kw):
     v = kw.pop("v", None) or {**dict(user), "kind": membership["kind"] if membership else "",
                                "student_number": user["student_number"] or ""}
     return render_template("members/me.html", **form_context(
-        user=user, membership=membership, year=this_year(), v=v, errors=kw.pop("errors", {}),
-        whatsapp=current_app.config.get("WHATSAPP_INVITE_URL"), **kw)), status
+        user=user, membership=membership, year=this_year(), v=v, errors=kw.pop("errors", {}), **kw)), status
 
 
 @bp.get("/me")
@@ -205,10 +203,7 @@ def me():
 def save():
     conn = get_db()
     membership = current_membership(conn, current_user.id)
-    form = request.form.copy()
-    if membership and membership["approved_at"]:
-        form["kind"] = membership["kind"]  # fixed once approved: the fee depends on it
-    v, errors = read_details(form, with_email=False)
+    v, errors = read_details(request.form, with_email=False)
     proof = read_proof(errors)
     if student_number_taken(conn, v["student_number"], current_user.id):
         errors["student_number"] = "This student number is registered to another account."

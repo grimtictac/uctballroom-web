@@ -29,7 +29,7 @@ def test_joining_creates_an_account_and_logs_this_device_in(app, client, sent):
     assert (m["user_id"], m["year"], m["kind"], m["approved_at"]) == (user["id"], YEAR, "student", None)
     assert logged_in(client)
     assert [s[0] for s in sent] == ["sam@example.com"]  # the confirmation email
-    assert "Waiting for approval" in client.get("/me").text
+    assert "Sam Dancer" in client.get("/me").text
 
 
 def test_failed_email_does_not_undo_the_registration(app, client):
@@ -127,15 +127,6 @@ def test_member_can_edit_details_and_replace_proof(app, client, sent):
     assert query(app, "SELECT COUNT(*) FROM proofs")[0][0] == 1
 
 
-def test_member_type_is_fixed_once_approved(app, client, sent):
-    join(client)
-    execute(app, "UPDATE memberships SET approved_at = datetime('now')")
-    data = {"full_name": "Sam", "kind": "non-student", "student_number": "DNCSAM001", "phone": "0821234567",
-            "level": "beginner", "role": "both", "csrf": csrf_of(client, "/me")}
-    assert client.post("/me", data=data).status_code == 302
-    assert query(app, "SELECT kind FROM memberships")[0][0] == "student"
-
-
 def test_confirming_the_email_with_the_code(app, client, sent):
     join(client)
     r = client.post("/me/verify", data={"code": code_in(sent), "csrf": csrf_of(client, "/me")})
@@ -155,12 +146,12 @@ def test_returning_member_registers_for_the_new_year(app, client, sent):
         [(YEAR - 1, 0), (YEAR, 1)]
 
 
-def test_whatsapp_button_only_after_approval(app, client, sent):
+def test_no_approval_status_or_whatsapp_on_the_member_page(app, client, sent):
     app.config["WHATSAPP_INVITE_URL"] = "https://chat.whatsapp.com/example"
     join(client)
-    assert "chat.whatsapp.com" not in client.get("/me").text
     execute(app, "UPDATE memberships SET approved_at = datetime('now')")
-    assert "chat.whatsapp.com/example" in client.get("/me").text
+    html = client.get("/me").text
+    assert "chat.whatsapp.com" not in html and "approv" not in html.lower()
 
 
 def test_home_page_does_not_link_to_join(client):

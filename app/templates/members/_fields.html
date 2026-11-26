@@ -6,7 +6,7 @@
   <div class="choices">
     {% for value, label in options %}
     <label class="choice"><input type="radio" name="{{ name }}" value="{{ value }}" required
-      {% if v.get(name) == value %}checked{% endif %}{% if kind_locked and name == 'kind' %} disabled{% endif %}> {{ label }}</label>
+      {% if v.get(name) == value %}checked{% endif %}> {{ label }}</label>
     {% endfor %}
   </div>
   {{ error(name) }}
