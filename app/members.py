@@ -39,6 +39,13 @@ STUDENT_NUMBER_RE = re.compile(r"^[A-Z]{6}[0-9]{3}$")  # UCT: 6 letters, 3 digit
 ip_joins = RateLimit("joins", limit=20, window=3600)  # registrations per address per hour
 
 
+@bp.app_template_filter("initials")
+def initials(name):
+    """'Thandi Nkosi' -> 'TN', 'Sam' -> 'S'. Shown in the header's profile circle."""
+    words = (name or "").split()
+    return ((words[0][0] + (words[-1][0] if len(words) > 1 else "")) if words else "?").upper()
+
+
 def this_year():
     return date.today().year
 

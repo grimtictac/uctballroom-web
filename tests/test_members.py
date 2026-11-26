@@ -156,3 +156,11 @@ def test_no_approval_status_or_whatsapp_on_the_member_page(app, client, sent):
 
 def test_home_page_does_not_link_to_join(client):
     assert 'href="/join"' not in client.get("/").text
+
+
+def test_header_shows_log_in_or_the_profile_circle(app, client, sent):
+    html = client.get("/").text
+    assert 'href="/login">Log in</a>' in html and "Your profile" not in html
+    join(client, full_name="Thandi van der Merwe")
+    html = client.get("/").text
+    assert 'href="/me" aria-label="Your profile">TM</a>' in html and ">Log in<" not in html

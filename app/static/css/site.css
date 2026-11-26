@@ -82,6 +82,11 @@ p { margin: 0 0 1em; }
 .site-header { position: sticky; top: 0; z-index: 50; background: var(--bg);
   box-shadow: 0 0 1.25rem .75rem var(--bg); }  /* soft fade into the page instead of a hard edge */
 .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding-block: 1rem; }
+.account { margin-left: auto; color: var(--muted); text-decoration: none; font-size: .95rem; }
+.account:hover { color: var(--text); }
+.account--avatar { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%;
+  background: var(--surface-2); color: var(--text); font-weight: 600; font-size: .9rem; letter-spacing: .02em; }
+.account--avatar:hover { background: var(--accent); color: var(--accent-ink); }
 .brand { display: inline-flex; align-items: center; gap: .6rem; text-decoration: none; color: var(--text); }
 /* The logo is a single-colour alpha shape, drawn as a mask so it takes the theme's text colour. */
 .logo-mark { display: none; flex: none; height: 3.4rem; aspect-ratio: 121 / 128; background-color: currentColor; }
@@ -196,7 +201,8 @@ p { margin: 0 0 1em; }
 }
 
 @media (max-width: 560px) {
-  .header-inner { justify-content: center; }
+  .header-inner { justify-content: center; position: relative; }
+  .account { position: absolute; right: var(--gutter); top: 50%; transform: translateY(-50%); }
   .nav { width: 100%; justify-content: space-between; gap: .5rem; font-size: .9rem; }
   .hero h1 { font-size: 6.2vw; }  /* keeps each line of the headline on one line */
 }

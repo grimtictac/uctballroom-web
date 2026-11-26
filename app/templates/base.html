@@ -21,6 +21,11 @@
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="{{ url_for('pages.home') }}" aria-label="UCT Ballroom and Latin Dancing Society home">{% include "_logo.html" %}</a>
+      {% if current_user.is_authenticated %}
+      <a class="account account--avatar" href="{{ url_for('members.me') }}" aria-label="Your profile">{{ current_user['full_name'] | initials }}</a>
+      {% else %}
+      <a class="account" href="{{ url_for('auth.login') }}">Log in</a>
+      {% endif %}
     </div>
   </header>
   <main id="main">
