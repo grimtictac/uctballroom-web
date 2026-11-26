@@ -158,9 +158,10 @@ def test_home_page_does_not_link_to_join(client):
     assert 'href="/join"' not in client.get("/").text
 
 
-def test_header_shows_log_in_or_the_profile_circle(app, client, sent):
-    html = client.get("/").text
-    assert 'href="/login">Log in</a>' in html and "Your profile" not in html
+def test_header_shows_the_profile_circle_and_nothing_when_logged_out(app, client, sent):
+    for path in ("/", "/join"):
+        html = client.get(path).text
+        assert 'href="/login"' not in html and "Your profile" not in html
     join(client, full_name="Thandi van der Merwe")
     html = client.get("/").text
     assert 'href="/me" aria-label="Your profile">TM</a>' in html and ">Log in<" not in html
