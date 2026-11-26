@@ -20,7 +20,7 @@ def test_join_page_lists_levels_in_the_societys_order(client):
 
 def test_joining_creates_an_account_and_logs_this_device_in(app, client, sent):
     r = join(client)
-    assert r.status_code == 302 and r.headers["Location"].endswith("/me")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/me/confirm")
     user = query(app, "SELECT * FROM users")[0]
     assert (user["email"], user["full_name"], user["student_number"], user["level"], user["role"]) == \
         ("sam@example.com", "Sam Dancer", "DNCSAM001", "beginner", "both")
@@ -164,3 +164,15 @@ def test_header_shows_log_in_or_the_profile_circle(app, client, sent):
     join(client, full_name="Thandi van der Merwe")
     html = client.get("/").text
     assert 'href="/me" aria-label="Your profile">TM</a>' in html and ">Log in<" not in html
+
+
+def test_after_joining_the_check_your_inbox_page_can_be_skipped(app, client, sent):
+    join(client)
+    page = client.get("/me/confirm")
+    assert page.status_code == 200 and "sam@example.com" in page.text and 'href="/me">Do this later' in page.text
+    assert client.get("/me").status_code == 200  # nothing forces the code first
+    bad = client.post("/me/verify", data={"code": "999999" if code_in(sent) != "999999" else "111111",
+                                          "csrf": csrf_of(client, "/me")})
+    assert bad.status_code == 400 and "Check it, or send a new one" in bad.text
+    client.post("/me/verify", data={"code": code_in(sent), "csrf": csrf_of(client, "/me")})
+    assert client.get("/me/confirm").status_code == 302  # already confirmed: straight to the profile

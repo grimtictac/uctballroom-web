@@ -179,7 +179,7 @@ def join():
         return render_template("members/join.html", **form_context(v=v, errors=errors)), 400
     accounts.log_in(user_id)
     accounts.send_login(user_id, email, reason="verify")  # a failed email must not undo the registration
-    return redirect(url_for("members.me"))
+    return redirect(url_for("members.confirm"))
 
 
 def current_membership(conn, user_id):
@@ -202,7 +202,7 @@ def render_me(status=200, **kw):
 @bp.get("/me")
 @login_required
 def me():
-    return render_me(sent=request.args.get("sent") == "1", saved=request.args.get("saved") == "1")
+    return render_me(saved=request.args.get("saved") == "1")
 
 
 @bp.post("/me")
@@ -236,15 +236,25 @@ def save():
 @login_required
 def verify():
     if not accounts.redeem_code(current_user.id, request.form.get("code")):
-        return render_me(400, code_error="That code didn't work. Check it, or send a new one.")
+        return render_template("members/confirm.html", email=current_user["email"],
+                               error="That code didn't work. Check it, or send a new one."), 400
     return redirect(url_for("members.me"))
+
+
+@bp.get("/me/confirm")
+@login_required
+def confirm():
+    """Straight after joining: check your inbox. Skippable; the banner keeps reminding."""
+    if current_user["email_verified_at"]:
+        return redirect(url_for("members.me"))
+    return render_template("members/confirm.html", email=current_user["email"], sent=request.args.get("sent") == "1")
 
 
 @bp.post("/me/resend")
 @login_required
 def resend():
     accounts.send_login(current_user.id, current_user["email"], reason="verify")
-    return redirect(url_for("members.me", sent=1))
+    return redirect(url_for("members.confirm", sent=1))
 
 
 @bp.get("/me/proof")
