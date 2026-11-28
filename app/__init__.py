@@ -28,8 +28,6 @@ def create_app(test_config=None):
         SPACES_REGION=os.environ.get("SPACES_REGION"),
         SPACES_PUBLIC_BASE_URL=os.environ.get("SPACES_PUBLIC_BASE_URL"),
         SPACES_PREFIX=os.environ.get("SPACES_PREFIX", ""),
-        # Hash of the single admin password (deploy/set-admin-password.sh). Unset = admin switched off.
-        ADMIN_PASSWORD_HASH=os.environ.get("ADMIN_PASSWORD_HASH"),
         # Login emails (Resend). With no RESEND_API_KEY (local dev) emails are printed to the console.
         RESEND_API_KEY=os.environ.get("RESEND_API_KEY"),
         MAIL_FROM=os.environ.get("MAIL_FROM"),
@@ -57,9 +55,8 @@ def create_app(test_config=None):
     # App logs (the `app` logger and every `app.*` module logger) go to stderr in Flask's default format:
     # the dev server's terminal locally, the systemd journal on the server. Info shows every action.
     app.logger.setLevel(os.environ.get("LOG_LEVEL", "INFO").upper())
-    app.logger.info("Starting: email %s, admin %s, database %s",
-                    "on" if app.config.get("RESEND_API_KEY") else "printed to console",
-                    "on" if app.config.get("ADMIN_PASSWORD_HASH") else "off", app.config["DATABASE"])
+    app.logger.info("Starting: email %s, database %s",
+                    "on" if app.config.get("RESEND_API_KEY") else "printed to console", app.config["DATABASE"])
 
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)  # Caddy is the one proxy in front
     app.teardown_appcontext(db.close_db)

@@ -1,82 +1,50 @@
-"""Temporary single-password admin: reorder albums, choose and frame covers, delete photos, approve
-members.
+"""Admin: reorder albums, choose and frame covers, delete photos, approve members.
 
-Deliberately small so it can be swapped for committee logins later: the only auth check is
-`g.admin`. Everything here answers 404 to anyone who is not signed in. CSRF is checked app-wide
-(app/security.py).
+Admins are members with `users.admin` set ('admin', or the one 'super'; see migration 007). There is
+no separate login. The only auth check is `g.admin`, and everything here answers 404 to anyone who
+is not an admin. CSRF is checked app-wide (app/security.py).
 """
 import logging
 
 from flask import (
     Blueprint,
     abort,
-    current_app,
     g,
     jsonify,
     redirect,
     render_template,
     request,
-    session,
     url_for,
 )
-from werkzeug.security import check_password_hash
+from flask_login import current_user
 
 from . import accounts, people
 from .db import get_db
 from .gallery import queries
 from .members import LEVELS, ROLES, proof_response, this_year
-from .security import RateLimit
 from .storage import get_storage
 
 bp = Blueprint("admin", __name__)
 log = logging.getLogger(__name__)
 
-failures = RateLimit("admin-fails", limit=6, window=600)  # wrong passwords per address per 10 minutes
 MAX_DELETE = 500
 
 
 @bp.before_app_request
 def load_admin():
-    g.admin = bool(current_app.config.get("ADMIN_PASSWORD_HASH")) and session.get("admin") is True
+    g.admin = current_user.is_authenticated and current_user["admin"] in ("admin", "super")
 
 
 @bp.before_app_request
 def guard():
-    # App-level (registered before the CSRF check), so signed-out visitors get a 404, not a 400.
-    if request.blueprint == "admin" and request.endpoint != "admin.login" and not g.admin:
+    # App-level (registered before the CSRF check), so everyone else gets a 404, not a 400.
+    if request.blueprint == "admin" and not g.admin:
         abort(404)  # don't reveal that these routes exist
 
 
-@bp.route("/admin", methods=["GET", "POST"])
-def login():
-    hashed = current_app.config.get("ADMIN_PASSWORD_HASH")
-    if not hashed:
-        abort(404)
-    if g.admin:
-        return redirect(url_for("gallery.albums"))
-    error, status = None, 200
-    if request.method == "POST":
-        if failures.exceeded(request.remote_addr):
-            log.info("Admin sign-in refused: too many wrong passwords from %s", request.remote_addr)
-            error, status = "Too many attempts. Try again in a few minutes.", 429
-        elif check_password_hash(hashed, request.form.get("password", "")):
-            session.pop("csrf", None)  # fresh token on sign-in; a member login on this device stays
-            session["admin"] = True
-            session.permanent = True
-            log.info("Admin signed in from %s", request.remote_addr)
-            return redirect(url_for("gallery.albums"))
-        else:
-            log.info("Admin sign-in: wrong password from %s", request.remote_addr)
-            failures.hit(request.remote_addr)
-            error, status = "Wrong password.", 401
-    return render_template("admin/login.html", error=error), status
-
-
-@bp.post("/admin/logout")
-def logout():
-    session.pop("admin", None)
-    log.info("Admin signed out (%s)", request.remote_addr)
-    return redirect(url_for("pages.home"))
+def alog(message, *args):
+    """Log an admin action with who did it."""
+    log.info("Admin %s " + message, current_user.id, *args)
 
 
 # ---- Members (the tablet at the front of class) -------------------------------------------------
@@ -113,7 +81,7 @@ def member_proof(user_id):
     _, membership = _member(user_id, year)
     if not membership:
         abort(404)
-    log.info("Admin viewed the %s proof of user %s", year, user_id)
+    alog("viewed the %s proof of user %s", year, user_id)
     return proof_response(membership["id"])
 
 
@@ -125,14 +93,14 @@ def approve(user_id):
         abort(404)
     conn = get_db()
     if request.form.get("approve") == "1":
-        conn.execute("UPDATE memberships SET approved_at = datetime('now'), approved_by = 'admin' "
-                     "WHERE id = ? AND approved_at IS NULL", (membership["id"],))
+        conn.execute("UPDATE memberships SET approved_at = datetime('now'), approved_by = ? "
+                     "WHERE id = ? AND approved_at IS NULL", (str(current_user.id), membership["id"]))
     else:
         conn.execute("UPDATE memberships SET approved_at = NULL, approved_by = NULL WHERE id = ?",
                      (membership["id"],))
     conn.commit()
-    log.info("Admin %s the %s membership of user %s",
-             "approved" if request.form.get("approve") == "1" else "undid approval of", year, user_id)
+    alog("%s the %s membership of user %s",
+         "approved" if request.form.get("approve") == "1" else "undid approval of", year, user_id)
     return redirect(url_for("admin.member", user_id=user_id, year=year))
 
 
@@ -143,7 +111,7 @@ def set_competitive(user_id):
     conn.execute("UPDATE users SET competitive = ?, updated_at = datetime('now') WHERE id = ?",
                  (1 if request.form.get("competitive") == "1" else 0, user_id))
     conn.commit()
-    log.info("Admin %s user %s as competitive", "marked" if request.form.get("competitive") == "1" else "unmarked",
+    alog("%s user %s as competitive", "marked" if request.form.get("competitive") == "1" else "unmarked",
              user_id)
     return redirect(url_for("admin.member", user_id=user_id))
 
@@ -161,7 +129,7 @@ def set_email(user_id):
     conn.execute("UPDATE users SET email = ?, email_verified_at = NULL, updated_at = datetime('now') "
                  "WHERE id = ? AND email != ?", (email, user_id, email))
     conn.commit()
-    log.info("Admin changed the email of user %s to %s", user_id, email)
+    alog("changed the email of user %s to %s", user_id, email)
     return redirect(url_for("admin.member", user_id=user_id))
 
 
@@ -169,7 +137,7 @@ def set_email(user_id):
 def logout_everywhere(user_id):
     """For a disputed account: every device has to log in again by email."""
     _member(user_id, this_year())
-    log.info("Admin logged user %s out on every device", user_id)
+    alog("logged user %s out on every device", user_id)
     accounts.log_out_everywhere(user_id)
     return redirect(url_for("admin.member", user_id=user_id))
 
@@ -187,7 +155,7 @@ def order_albums():
     for position, slug in enumerate(slugs, 1):
         conn.execute("UPDATE albums SET sort_order = ? WHERE slug = ?", (position, slug))
     conn.commit()
-    log.info("Admin reordered albums: %s", ", ".join(slugs))
+    alog("reordered albums: %s", ", ".join(slugs))
     return jsonify(ok=True)
 
 
@@ -229,7 +197,7 @@ def edit_highlights(slug):
         conn.execute("INSERT INTO album_highlights (album_id, photo_id, position) VALUES (?, ?, ?)",
                      (album["id"], pid, position))
     conn.commit()
-    log.info("Admin changed highlights of %s: added %s, removed %s", slug, new or "none", remove or "none")
+    alog("changed highlights of %s: added %s, removed %s", slug, new or "none", remove or "none")
     ids = [r[0] for r in conn.execute(
         "SELECT photo_id FROM album_highlights WHERE album_id = ? ORDER BY position", (album["id"],))]
     return jsonify(ok=True, highlights=ids)
@@ -268,7 +236,7 @@ def set_crop(slug):
                      (_percent(data.get("x")), _percent(data.get("y")), album["id"]))
     conn.execute("UPDATE albums SET cover_fit = ? WHERE id = ?", (fit, album["id"]))
     conn.commit()
-    log.info("Admin reframed the highlights of %s (%s)", slug, fit)
+    alog("reframed the highlights of %s (%s)", slug, fit)
     return jsonify(ok=True)
 
 
@@ -305,7 +273,7 @@ def save_settings():
         conn.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
                      "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
     conn.commit()
-    log.info("Admin changed settings: %s", ", ".join(f"{k}={v}" for k, v in values))
+    alog("changed settings: %s", ", ".join(f"{k}={v}" for k, v in values))
     return jsonify(ok=True)
 
 
@@ -322,7 +290,7 @@ def add_group(slug):
     conn.commit()
     row = conn.execute("SELECT id FROM photo_groups WHERE album_id = ? AND start_photo_id = ?",
                        (album["id"], start)).fetchone()
-    log.info("Admin started group %s in %s at photo %s", row["id"], slug, start)
+    alog("started group %s in %s at photo %s", row["id"], slug, start)
     return jsonify(ok=True, group=row["id"])
 
 
@@ -343,7 +311,7 @@ def set_people(group_id):
     conn = get_db()
     people.set_group_people(conn, group_id, names)
     conn.commit()
-    log.info("Admin named the dancers of group %s: %s", group_id, " & ".join(names) or "none")
+    alog("named the dancers of group %s: %s", group_id, " & ".join(names) or "none")
     return jsonify(ok=True)
 
 
@@ -354,7 +322,7 @@ def delete_group(group_id):
     conn = get_db()
     conn.execute("DELETE FROM photo_groups WHERE id = ?", (group_id,))
     conn.commit()
-    log.info("Admin removed group %s", group_id)
+    alog("removed group %s", group_id)
     return jsonify(ok=True)
 
 
@@ -407,5 +375,5 @@ def delete_photos():
     except Exception:
         log.exception("Deleted %s photo rows but could not delete their files", len(rows))
         leftover = True
-    log.info("Admin deleted %s photos: %s", len(rows), [r["id"] for r in rows])
+    alog("deleted %s photos: %s", len(rows), [r["id"] for r in rows])
     return jsonify(deleted=len(rows), files_left_behind=leftover)

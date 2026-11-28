@@ -97,3 +97,17 @@ confirmed the first time it is used to log in.
 anyway, and the society doesn't email members. "Check your inbox" straight after joining read as if
 the member wasn't in yet. The proof of payment is what the committee needs in class. Typos are
 caught by showing the address on the welcome step, and committee members can correct them.
+
+## 2026-11-29 · Admins are members; no shared admin password
+
+**Supersedes** the temporary single admin password.
+
+**Decision.** A member is an admin when `users.admin` is `'admin'`. One member is the super admin
+(`'super'`), set only by `flask set-super-admin` on the server and enforced as unique by the
+database. The super admin appoints admins (page to follow) and is otherwise a normal admin. The
+`/admin` password page, `ADMIN_PASSWORD_HASH` and `deploy/set-admin-password.sh` are gone.
+
+**Why.** Members have accounts now, so a shared password is redundant, can't say who did what, and
+can't be withdrawn from one person. A column on `users` is enough: there is one kind of admin and
+one appointer, and the log records when each change happened. A separate table would only add
+history we don't need.
