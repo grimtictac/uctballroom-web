@@ -54,6 +54,13 @@ def create_app(test_config=None):
         raise RuntimeError("SECRET_KEY must be set to a real secret when APP_ENV=production")
     Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
 
+    # App logs (the `app` logger and every `app.*` module logger) go to stderr in Flask's default format:
+    # the dev server's terminal locally, the systemd journal on the server. Info shows every action.
+    app.logger.setLevel(os.environ.get("LOG_LEVEL", "INFO").upper())
+    app.logger.info("Starting: email %s, admin %s, database %s",
+                    "on" if app.config.get("RESEND_API_KEY") else "printed to console",
+                    "on" if app.config.get("ADMIN_PASSWORD_HASH") else "off", app.config["DATABASE"])
+
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)  # Caddy is the one proxy in front
     app.teardown_appcontext(db.close_db)
     login_manager.init_app(app)
