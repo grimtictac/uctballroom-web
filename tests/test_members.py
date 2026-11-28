@@ -230,3 +230,17 @@ def test_join_and_profile_actions_are_logged(app, client, sent, caplog):
                  "User 1 saved their profile: changed full_name, phone, level; no proof"):
         assert line in text, line
     assert "082 123 4567" not in text  # phone numbers stay out of the logs
+
+
+def test_logout_everywhere_command(app, client, sent):
+    join(client)
+    other = app.test_client()
+    join(other, email="b@example.com", student_number="BBBBBB001")
+    runner = app.test_cli_runner()
+    assert "No member" in runner.invoke(args=["logout-everywhere", "nobody@example.com"]).output
+    assert "Give an email" in runner.invoke(args=["logout-everywhere"]).output
+    r = runner.invoke(args=["logout-everywhere", "SAM@example.com"])
+    assert r.exit_code == 0 and "1 sessions" in r.output
+    assert not logged_in(client) and logged_in(other)  # only that member
+    assert runner.invoke(args=["logout-everywhere", "--all"]).exit_code == 0
+    assert not logged_in(other)

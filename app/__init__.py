@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 from flask import Flask
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import db, security
+from . import accounts, db, security
 from .accounts import login_manager
 from .importer import album_state_cmd, import_album_cmd, register_photos_cmd
 from .migrate import migrate
@@ -74,6 +74,32 @@ def create_app(test_config=None):
         applied = migrate(conn, app.config["MIGRATIONS_DIR"])
         conn.close()
         click.echo(f"Applied: {applied}" if applied else "Up to date.")
+
+    @app.cli.command("logout-everywhere")
+    @click.argument("email", required=False)
+    @click.option("--all", "everyone", is_flag=True, help="Log every member out on every device.")
+    def logout_everywhere_cmd(email, everyone):
+        """Log a member (EMAIL) or everyone (--all) out on every device. They log in again by email."""
+        if bool(email) == everyone:
+            raise click.UsageError("Give an email address, or --all.")
+        conn = db.connect(app.config["DATABASE"])
+        try:
+            if everyone:
+                removed = conn.execute("DELETE FROM sessions").rowcount
+                conn.commit()
+                app.logger.info("Everyone logged out on every device (%s sessions)", removed)
+                click.echo(f"Logged everyone out ({removed} sessions).")
+                return
+            user = conn.execute("SELECT id FROM users WHERE email = ?",
+                                (accounts.normalise_email(email) or "",)).fetchone()
+            if not user:
+                raise click.ClickException("No member with that email address.")
+            removed = conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],)).rowcount
+            conn.commit()
+            app.logger.info("User %s logged out on every device (%s sessions)", user["id"], removed)
+            click.echo(f"Logged out ({removed} sessions).")
+        finally:
+            conn.close()
 
     from .admin import bp as admin_bp
     from .auth import bp as auth_bp
