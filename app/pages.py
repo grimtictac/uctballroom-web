@@ -4,7 +4,7 @@ from datetime import date
 from functools import cache
 from pathlib import Path
 
-from flask import Blueprint, current_app, render_template, url_for
+from flask import Blueprint, Response, current_app, render_template, url_for
 
 from .db import get_db
 from .gallery import queries
@@ -32,6 +32,19 @@ def asset(filename):
 @bp.app_context_processor
 def site_context():
     return {"current_year": date.today().year, "asset": asset}
+
+
+# No crawling or indexing by anyone: well-behaved bots read robots.txt; the header also covers pages a
+# search engine finds through a link elsewhere without crawling (robots.txt alone doesn't stop indexing).
+@bp.get("/robots.txt")
+def robots():
+    return Response("User-agent: *\nDisallow: /\n", mimetype="text/plain")
+
+
+@bp.after_app_request
+def no_index(response):
+    response.headers["X-Robots-Tag"] = "noindex, nofollow, noimageindex"
+    return response
 
 
 @bp.get("/")
