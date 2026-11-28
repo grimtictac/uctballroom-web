@@ -86,16 +86,23 @@ def test_dancers_are_stored_as_reusable_person_tags(adm, client):
     assert people.all_people(db.connect(adm.config["DATABASE"])) == ["Alice Smith", "Bob Jones", "Cara Lee"]
 
 
-def test_everyone_sees_group_names_above_the_group(adm, client):
+def test_only_admins_see_group_names(adm, client):
     make_album(adm, "a", 6)
     sign_in(client)
     start_group(client, "a", 1, ["Alice Smith", "Bob Jones"])
     start_group(client, "a", 4, ["Cara Lee", "Dan Wu"])
+    post(client, "/admin/albums/a/highlights", {"add": [2, 5]})
+    admin_html = client.get("/albums/a").text
+    assert names(admin_html) == ["Alice Smith &amp; Bob Jones", "Cara Lee &amp; Dan Wu"]
+    assert (admin_html.index('group-names">Alice Smith') < admin_html.index("albums/a/k0/")
+            and admin_html.index('group-names">Cara Lee') > admin_html.index("albums/a/k2/"))
     public = adm.test_client().get("/albums/a").text
-    assert names(public) == ["Alice Smith &amp; Bob Jones", "Cara Lee &amp; Dan Wu"]
-    assert public.index("Alice Smith") < public.index("albums/a/k0/") and public.index("Cara Lee") > public.index("albums/a/k2/")
-    assert public.count('class="grid-break"') == 1  # the first group needs no break above it
+    for name in ("Alice Smith", "Bob Jones", "Cara Lee", "Dan Wu"):  # not in headings, the index, or any data attribute
+        assert name not in public, name
+    assert public.count('class="grid-break"') == 1  # the groups still break the grid; the first needs no break
     assert "group-edit" not in public and "people-list" not in public
+    for path in ("/albums/a/photos?offset=0", "/albums/a?at=3"):
+        assert "Cara Lee" not in adm.test_client().get(path).text
 
 
 def test_an_unnamed_group_breaks_the_row_but_only_the_admin_sees_a_heading(adm, client):
@@ -112,8 +119,8 @@ def test_photos_before_the_first_marker_have_no_heading(adm, client):
     make_album(adm, "a", 3)
     sign_in(client)
     start_group(client, "a", 3, ["Alice Smith"])
-    html = adm.test_client().get("/albums/a").text
-    assert html.index("albums/a/k0/") < html.index("Alice Smith") < html.index("albums/a/k2/")
+    html = client.get("/albums/a").text
+    assert html.index("albums/a/k0/") < html.index('group-names">Alice Smith') < html.index("albums/a/k2/")
 
 
 def test_the_jump_starts_the_album_at_that_photo_with_its_group_heading_and_a_way_back(adm, client):
@@ -126,7 +133,7 @@ def test_the_jump_starts_the_album_at_that_photo_with_its_group_heading_and_a_wa
     assert "Back to the start" not in start and start.count('class="tile"') == 6
     jumped = pub.get("/albums/a?at=3").text  # photo 3 is mid-group
     assert jumped.count('class="tile"') == 4 and "albums/a/k0/" not in jumped and "albums/a/k1/" not in jumped
-    assert "Alice Smith" in jumped  # the group's heading still shows, so you know whose photos these are
+    assert names(client.get("/albums/a?at=3").text) == ["Alice Smith &amp; Bob Jones", "Cara Lee &amp; Dan Wu"]  # admin: heading kept
     assert 'href="/albums/a">&larr; Back to the start' in jumped and "back-fab" in jumped
     assert pub.get("/albums/a?at=999").text.count('class="tile"') == 6  # unknown photo: just the start
     assert pub.get("/albums/a?at=abc").status_code == 200
@@ -138,7 +145,7 @@ def test_paging_continues_after_a_jump_and_keeps_group_headings_right(adm, clien
     sign_in(client)
     start_group(client, "a", 1, ["Alice Smith"])
     start_group(client, "a", 4, ["Cara Lee"])
-    pub = adm.test_client()
+    pub = client  # an admin, who sees the group headings
     first = pub.get("/albums/a?at=2").text
     assert 'hx-get="/albums/a/photos?offset=3"' in first  # photo 2 is position 1; the next page starts after 2 photos
     frag = pub.get("/albums/a/photos?offset=3").text  # photos 4,5: a new group starts at 4 (a page boundary)
@@ -153,13 +160,14 @@ def test_the_home_page_grid_is_unaffected(adm, client):
     assert html.count('class="tile"') == 3 and "grid-break" not in html and "group-head" not in html
 
 
-def test_the_index_is_the_highlights_in_album_order_with_dancer_names(adm, client):
+def test_the_index_is_the_highlights_in_album_order_with_dancer_names_for_admins(adm, client):
     make_album(adm, "a", 8)
     sign_in(client)
     start_group(client, "a", 1, ["Alice Smith", "Bob Jones"])
     start_group(client, "a", 5, ["Cara Lee", "Dan Wu"])
     post(client, "/admin/albums/a/highlights", {"add": [7, 2, 5]})  # added out of order
-    html = adm.test_client().get("/albums/a").text
+    assert re.findall(r'class="index-names">', adm.test_client().get("/albums/a").text) == []  # public: no names
+    html = client.get("/albums/a").text
     links = re.findall(r'class="index-card" href="([^"]+)"', html)
     assert links == ["/albums/a?at=2#grid", "/albums/a?at=5#grid", "/albums/a?at=7#grid"]
     captions = re.findall(r'class="index-names">([^<]*)<', html)

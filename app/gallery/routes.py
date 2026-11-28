@@ -88,15 +88,24 @@ def page_of(album, offset):
     return photos, (offset + size if has_more else None)
 
 
+def visible_groups(groups):
+    """Dancer names are for sorting albums internally, never for the public: only admins get them."""
+    if g.get("admin"):
+        return groups
+    return {gid: {**info, "people": []} for gid, info in groups.items()}
+
+
 def group_context(layout, offset):
     """What the tile template needs to draw group headings for a page that starts at `offset`."""
     ids, group_of, groups = layout
+    groups = visible_groups(groups)
     return {"gmap": group_of, "ginfo": groups, "prev_gid": group_of.get(ids[offset - 1]) if 0 < offset <= len(ids) else None}
 
 
 def album_index(conn, album, layout):
     """The highlights as an index of the album, in album order, each captioned with its group's dancers."""
     ids, group_of, groups = layout
+    groups = visible_groups(groups)
     slides, fallback = queries.album_slides(conn, album)
     if fallback:
         return []
