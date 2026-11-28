@@ -271,6 +271,10 @@ p { margin: 0 0 1em; }
   font-size: 1.1rem; text-decoration: none; color: var(--text); background: var(--surface); border-radius: var(--radius); }
 .member-list a:hover { background: var(--surface-2); }
 .member-list .status { margin: 0; }
+.member-list .admin-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem 1.1rem;
+  background: var(--surface); border-radius: var(--radius); }
+.member-list .admin-row form { margin: 0; }
+.member-list + h2 { margin-top: 2rem; }
 .details { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.2rem; margin: 0 0 1.5rem; }
 .details dt { color: var(--muted); }
 .details dd { margin: 0; overflow-wrap: anywhere; }

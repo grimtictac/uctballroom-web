@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Admins · UCT Ballroom{% endblock %}
+{% block content %}
+<h1>Admins</h1>
+{% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+<ul class="member-list">
+  {% for a in admins %}
+  <li class="admin-row">
+    <span>{{ a.full_name }} <span class="muted">{{ a.email }}</span></span>
+    {% if a.admin == 'super' %}<span class="status">Super admin</span>
+    {% else %}
+    <form method="post" action="{{ url_for('admin.remove_admin', user_id=a.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn btn-ghost" type="submit">Remove</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+
+<h2>Appoint an admin</h2>
+<form class="form form--inline" method="post" action="{{ url_for('admin.appoint') }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label class="visually-hidden" for="email">Member's email</label>
+  <input id="email" name="email" type="email" list="members" placeholder="Name or email" autocomplete="off" required>
+  <datalist id="members">{% for o in others %}<option value="{{ o.email }}">{{ o.full_name }}</option>{% endfor %}</datalist>
+  <button class="btn btn-primary" type="submit">Make admin</button>
+</form>
+{% endblock %}

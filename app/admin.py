@@ -5,6 +5,7 @@ no separate login. The only auth check is `g.admin`, and everything here answers
 is not an admin. CSRF is checked app-wide (app/security.py).
 """
 import logging
+from functools import wraps
 
 from flask import (
     Blueprint,
@@ -33,6 +34,7 @@ MAX_DELETE = 500
 @bp.before_app_request
 def load_admin():
     g.admin = current_user.is_authenticated and current_user["admin"] in ("admin", "super")
+    g.super = g.admin and current_user["admin"] == "super"
 
 
 @bp.before_app_request
@@ -42,9 +44,58 @@ def guard():
         abort(404)  # don't reveal that these routes exist
 
 
+def super_only(view):
+    """The super admin's pages. Plain admins get the same 404 as everyone else."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not g.super:
+            abort(404)
+        return view(*args, **kwargs)
+    return wrapped
+
+
 def alog(message, *args):
     """Log an admin action with who did it."""
     log.info("Admin %s " + message, current_user.id, *args)
+
+
+# ---- Admins (the super admin appoints them; 'super' itself is only ever set from the server) ------
+@bp.get("/admin/admins")
+@super_only
+def admins():
+    conn = get_db()
+    admins = conn.execute("SELECT id, full_name, email, admin FROM users WHERE admin IS NOT NULL "
+                          "ORDER BY admin = 'super' DESC, full_name COLLATE NOCASE").fetchall()
+    others = conn.execute("SELECT full_name, email FROM users WHERE admin IS NULL "
+                          "ORDER BY full_name COLLATE NOCASE").fetchall()
+    return render_template("admin/admins.html", admins=admins, others=others, error=request.args.get("error"))
+
+
+@bp.post("/admin/admins")
+@super_only
+def appoint():
+    email = accounts.normalise_email(request.form.get("email")) or ""
+    conn = get_db()
+    user = conn.execute("SELECT id, admin FROM users WHERE email = ?", (email,)).fetchone()
+    if not user:
+        return redirect(url_for("admin.admins", error="No member has that email address."))
+    if user["admin"] is None:  # the WHERE keeps 'super' (and existing admins) untouched
+        conn.execute("UPDATE users SET admin = 'admin', updated_at = datetime('now') "
+                     "WHERE id = ? AND admin IS NULL", (user["id"],))
+        conn.commit()
+        alog("made user %s an admin", user["id"])
+    return redirect(url_for("admin.admins"))
+
+
+@bp.post("/admin/admins/<int:user_id>/remove")
+@super_only
+def remove_admin(user_id):
+    conn = get_db()
+    if conn.execute("UPDATE users SET admin = NULL, updated_at = datetime('now') "
+                    "WHERE id = ? AND admin = 'admin'", (user_id,)).rowcount:
+        conn.commit()
+        alog("removed user %s as an admin", user_id)
+    return redirect(url_for("admin.admins"))
 
 
 # ---- Members (the tablet at the front of class) -------------------------------------------------

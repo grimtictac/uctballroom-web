@@ -88,3 +88,40 @@ def test_set_super_admin_command(app, client, sent):
     runner.invoke(args=["set-super-admin", "b@example.com"])  # replaces, never two
     assert [r[0] for r in query(app, "SELECT email FROM users WHERE admin = 'super'")] == ["b@example.com"]
     assert query(app, "SELECT admin FROM users WHERE email = 'sam@example.com'")[0][0] is None
+
+
+def test_only_the_super_admin_sees_the_admins_page(app, client, sent):
+    join(client)
+    plain = admin_client(app)  # an ordinary admin
+    for c in (client, plain):
+        assert c.get("/admin/admins").status_code == 404
+        assert c.post("/admin/admins", data={"email": "sam@example.com"}).status_code in (400, 404)
+    assert "/admin/admins" not in plain.get("/albums/").text
+    boss = app.test_client()
+    sign_in(boss, email="boss@example.com", level="super")
+    assert boss.get("/admin/admins").status_code == 200 and "/admin/admins" in boss.get("/albums/").text
+
+
+def test_super_admin_appoints_and_removes_admins(app, client, sent, caplog):
+    caplog.set_level("INFO", logger="app")
+    join(client)
+    boss = app.test_client()
+    sign_in(boss, email="boss@example.com", level="super")
+    page = boss.get("/admin/admins")
+    assert 'value="sam@example.com"' in page.text and "Super admin" in page.text
+    csrf = form_csrf(boss, "/admin/admins")
+    assert "No member has that email" in boss.get(boss.post("/admin/admins", data={
+        "email": "nobody@example.com", "csrf": csrf}).headers["Location"]).text
+    boss.post("/admin/admins", data={"email": "SAM@example.com", "csrf": csrf})
+    assert query(app, "SELECT admin FROM users WHERE email = 'sam@example.com'")[0][0] == "admin"
+    assert client.get("/admin/members").status_code == 200  # in effect at once
+    assert "made user 1 an admin" in caplog.text
+    boss.post("/admin/admins", data={"email": "boss@example.com", "csrf": csrf})  # never touches 'super'
+    assert query(app, "SELECT admin FROM users WHERE email = 'boss@example.com'")[0][0] == "super"
+    boss_id = query(app, "SELECT id FROM users WHERE email = 'boss@example.com'")[0][0]
+    boss.post(f"/admin/admins/{boss_id}/remove", data={"csrf": csrf})  # nor can it be removed here
+    assert query(app, "SELECT admin FROM users WHERE id = ?", boss_id)[0][0] == "super"
+    boss.post("/admin/admins/1/remove", data={"csrf": csrf})
+    assert query(app, "SELECT admin FROM users WHERE id = 1")[0][0] is None
+    assert client.get("/admin/members").status_code == 404
+    assert "removed user 1 as an admin" in caplog.text
