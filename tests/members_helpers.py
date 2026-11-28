@@ -15,10 +15,15 @@ def csrf_of(client, path="/join"):
 
 
 def join(client, email="sam@example.com", proof=None, ip="1.2.3.4", **changes):
+    """Join; with a proof, also answer "Yes" on the welcome step and return that response."""
     data = {**DETAILS, "email": email, **changes, "csrf": csrf_of(client)}
-    if proof is not None:
-        data["proof"] = proof
-    return client.post("/join", data=data, content_type="multipart/form-data", headers={"X-Forwarded-For": ip})
+    r = client.post("/join", data=data, headers={"X-Forwarded-For": ip})
+    return add_proof(client, proof) if proof is not None and r.status_code == 302 else r
+
+
+def add_proof(client, proof):
+    return client.post("/welcome", data={"paid": "yes", "proof": proof, "csrf": csrf_of(client, "/welcome")},
+                       content_type="multipart/form-data")
 
 
 def png(exif_gps=False):

@@ -19,7 +19,7 @@ def finish_login(user_id):
     """Log this device in, unless it already is (e.g. confirming the email on the device that joined)."""
     if not (current_user.is_authenticated and current_user.id == user_id):
         accounts.log_in(user_id)
-    return redirect(url_for("members.me"))
+    return redirect(url_for("pages.home"))
 
 
 @bp.route("/login", methods=["GET", "POST"])

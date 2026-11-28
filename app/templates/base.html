@@ -25,19 +25,19 @@
       <a class="account account--avatar" href="{{ url_for('members.me') }}" aria-label="Your profile">{{ current_user['full_name'] | initials }}</a>
       {% endif %}
     </div>
-  </header>
-  {% if reminders %}
-  <div class="reminders" role="status">
-    <div class="container reminders-inner">
-      <p>{% for label, href in reminders %}<a href="{{ href }}">{{ label }}</a>{% if not loop.last %}<span aria-hidden="true"> · </span>{% endif %}{% endfor %}</p>
-      <form method="post" action="{{ url_for('members.dismiss_reminders') }}">
-        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-        <input type="hidden" name="next" value="{{ request.full_path }}">
-        <button type="submit" aria-label="Dismiss">&times;</button>
-      </form>
+    {% if reminders %}
+    <div class="reminders" role="status">
+      <div class="container reminders-inner">
+        <p>{% for label, href in reminders %}<a href="{{ href }}">{{ label }}</a>{% if not loop.last %}<span aria-hidden="true"> · </span>{% endif %}{% endfor %}</p>
+        <form method="post" action="{{ url_for('members.dismiss_reminders') }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <button type="submit" aria-label="Dismiss">&times;</button>
+        </form>
+      </div>
     </div>
-  </div>
-  {% endif %}
+    {% endif %}
+  </header>
   <main id="main">
     {% block hero %}{% endblock %}
     {% block full %}{% endblock %}

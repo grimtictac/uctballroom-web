@@ -1,0 +1,6 @@
+{# Where the new member is in joining: /join is step 1, /welcome step 2. Needs: step. #}
+{% set step = step | default(1) %}
+<ol class="steps" aria-label="Joining">
+  <li{% if step == 1 %} aria-current="step"{% else %} class="done"{% endif %}>Your details</li>
+  <li{% if step == 2 %} aria-current="step"{% endif %}>Payment</li>
+</ol>

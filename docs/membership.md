@@ -16,18 +16,21 @@ scan a QR code for the WhatsApp group, and collect a sticker.
 ## The flow
 
 1. **Register at `/join`.** Fields: email, full name, phone, member type (student or
-   non-student), student number (students only; 6 letters and 3 digits), level, role
-   (lead, follow or both), and optionally a proof of payment. Submitting logs that device in
-   straight away, emails a confirmation link and code, and shows a "Check your inbox" page that
-   can be skipped. Until the email is confirmed and a proof is uploaded, a slim banner under the
-   header reminds the member, with links to do each. It can be dismissed for the browser session.
-2. **Approval and the WhatsApp group are not designed yet** (see open questions). Members see
+   non-student), student number (students only; 6 letters and 3 digits), level and role
+   (lead, follow or both). Submitting logs that device in straight away and sends a welcome email
+   that explains how to log in on another device. Nothing in it expires.
+2. **Welcome step at `/welcome`.** "Welcome, Thandi", and the address the welcome email went to.
+   It asks "Have you paid on PeopleSoft?" (students) or "Have
+   you paid by EFT?" (non-students). Yes: upload the proof. Not yet: carry on. Both go to the home
+   page. Until a proof is uploaded, a slim banner under the header links to it. It can be dismissed
+   for the browser session.
+3. **Approval and the WhatsApp group are not designed yet** (see open questions). Members see
    nothing about approval. The admin pages (`/admin/members`, a names-only list, and a detail page
    per member) list sign-ups and still carry an Approve button from the first version.
 
-Members can return to `/me` at any time to update their details, add or replace their proof, or
-confirm their email. On a new device they log in at `/login` with their email and the emailed code
-or link.
+Members can return to `/me` at any time to update their details or add or replace their proof. On
+a new device they log in at `/login` with their email and the emailed code or link, and land on the
+home page. Their email counts as confirmed once they have logged in that way.
 
 Levels, in the order shown: Beginner, Intermediate, Advanced, Pre-bronze, Bronze, Silver, Gold,
 Novice. The whole society is social, so members aren't asked whether they compete. The committee
