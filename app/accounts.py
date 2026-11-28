@@ -7,6 +7,7 @@ leaked database copy contains no working sessions.
 """
 import hashlib
 import hmac
+import logging
 import re
 import secrets
 from datetime import timedelta
@@ -22,6 +23,8 @@ CODE_ATTEMPTS = 5  # wrong codes allowed per email before that link-and-code sto
 EMAILS_PER_HOUR = 5  # sign-in emails per account per hour
 REMEMBER = timedelta(days=365)
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+log = logging.getLogger(__name__)
 
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
@@ -49,6 +52,12 @@ def hash_code(token_hash, code):
     """Codes are short, so they are keyed with the app secret and tied to their link."""
     key = current_app.config["SECRET_KEY"].encode()
     return hmac.new(key, f"{token_hash}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
+def mask_email(email):
+    """For logs: 's.silson+x@gmail.com' -> 's.s…@gmail.com'. Logs travel further than the database."""
+    local, _, domain = (email or "").partition("@")
+    return f"{local[:3]}…@{domain}" if domain else "?"
 
 
 def normalise_email(value):
@@ -80,17 +89,21 @@ def log_in(user_id):
     conn.commit()
     row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
     login_user(User(row, token), remember=True, duration=REMEMBER)
+    log.info("User %s logged in on a new device (%s)", user_id, request.remote_addr)
 
 
 def log_out(user):
+    user_id = user.id  # read before logout_user(): `user` may be the current_user proxy
     get_db().execute("DELETE FROM sessions WHERE token_hash = ?", (hash_secret(user.session_token),))
     get_db().commit()
     logout_user()
+    log.info("User %s logged out on this device", user_id)
 
 
 def log_out_everywhere(user_id):
-    get_db().execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+    removed = get_db().execute("DELETE FROM sessions WHERE user_id = ?", (user_id,)).rowcount
     get_db().commit()
+    log.info("User %s logged out on every device (%s sessions)", user_id, removed)
 
 
 def base_url():
@@ -107,6 +120,8 @@ def send_login(user_id, email, reason="login"):
         "SELECT COUNT(*) FROM login_tokens WHERE user_id = ? AND created_at > datetime('now', '-1 hour')",
         (user_id,)).fetchone()[0]
     if recent >= EMAILS_PER_HOUR:
+        log.info("Not sending %s email to user %s (%s): hourly cap of %s reached",
+                 reason, user_id, mask_email(email), EMAILS_PER_HOUR)
         return False
     token = secrets.token_urlsafe(32)
     code = f"{secrets.randbelow(10**6):06d}"
@@ -125,8 +140,9 @@ def send_login(user_id, email, reason="login"):
     try:
         mailer()(email, subject, text)
     except Exception:
-        current_app.logger.exception("Could not send a login email")
+        log.exception("Could not send %s email to user %s (%s)", reason, user_id, mask_email(email))
         return False
+    log.info("Sent %s email to user %s (%s)", reason, user_id, mask_email(email))
     return True
 
 
@@ -144,9 +160,11 @@ def _claim(conn, token_hash):
 
 
 def _verified(conn, user_id):
-    conn.execute("UPDATE users SET email_verified_at = datetime('now') "
-                 "WHERE id = ? AND email_verified_at IS NULL", (user_id,))
+    first = conn.execute("UPDATE users SET email_verified_at = datetime('now') "
+                         "WHERE id = ? AND email_verified_at IS NULL", (user_id,)).rowcount
     conn.commit()
+    if first:
+        log.info("User %s confirmed their email", user_id)
     return user_id
 
 
@@ -156,7 +174,9 @@ def redeem_link(token):
     user_id = _claim(conn, hash_secret(token))
     if user_id is None:
         conn.rollback()
+        log.info("Login link rejected: expired, already used or unknown")
         return None
+    log.info("User %s used a login link", user_id)
     return _verified(conn, user_id)
 
 
@@ -168,13 +188,20 @@ def redeem_code(user_id, code):
         "AND expires_at > datetime('now') AND attempts < ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
         (user_id, CODE_ATTEMPTS)).fetchone()
     code = re.sub(r"\D", "", code or "")
-    if row is None or len(code) != 6:
+    if row is None:
+        log.info("Code rejected for user %s: no active code (expired, used, or too many wrong tries)", user_id)
+        return None
+    if len(code) != 6:
+        log.info("Code rejected for user %s: not 6 digits", user_id)
         return None
     if not hmac.compare_digest(hash_code(row["token_hash"], code), row["code_hash"]):
-        conn.execute("UPDATE login_tokens SET attempts = attempts + 1 WHERE token_hash = ?", (row["token_hash"],))
+        attempts = conn.execute("UPDATE login_tokens SET attempts = attempts + 1 WHERE token_hash = ? "
+                                "RETURNING attempts", (row["token_hash"],)).fetchone()[0]
         conn.commit()
+        log.info("Wrong code for user %s (try %s of %s)", user_id, attempts, CODE_ATTEMPTS)
         return None
     if _claim(conn, row["token_hash"]) is None:
         conn.rollback()
         return None
+    log.info("User %s entered a correct code", user_id)
     return _verified(conn, user_id)

@@ -102,3 +102,21 @@ def test_links_use_the_configured_address_not_the_host_header(app, client, sent)
     client.get("/join", headers={"Host": "evil.example"})
     join(client)
     assert "https://www.uctballroom.co.za/login/" in sent[-1][2]
+
+
+def test_login_actions_are_logged_without_full_emails(app, client, sent, caplog):
+    caplog.set_level("INFO", logger="app")
+    join(client)
+    other = new_device(app)
+    request_login(other, "nobody@example.com")
+    request_login(other, "sam@example.com")
+    other.post("/login/code", data={"email": "sam@example.com", "code": "000000" if code_in(sent) != "000000"
+                                    else "111111", "csrf": csrf_of(other, "/login")})
+    other.post("/login/code", data={"email": "sam@example.com", "code": code_in(sent),
+                                    "csrf": csrf_of(other, "/login")})
+    text = caplog.text
+    for line in ("unknown email (nob…@example.com)", "Login asked for user 1 (sam…@example.com)",
+                 "Sent login email to user 1", "Wrong code for user 1 (try 1 of 5)",
+                 "User 1 entered a correct code", "User 1 confirmed their email", "User 1 logged in on a new device"):
+        assert line in text, line
+    assert "sam@example.com" not in text and "nobody@example.com" not in text
