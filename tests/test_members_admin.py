@@ -87,3 +87,15 @@ def test_admin_actions_are_logged(app, client, sent, caplog):
     for line in ("Admin signed in from", "Admin viewed the", f"proof of user {uid}",
                  "Admin approved the", f"membership of user {uid}"):
         assert line in caplog.text, line
+
+
+def test_set_super_admin_command(app, client, sent):
+    join(client)
+    join(app.test_client(), email="b@example.com", student_number="BBBBBB001")
+    runner = app.test_cli_runner()
+    assert "No member" in runner.invoke(args=["set-super-admin", "nobody@example.com"]).output
+    assert runner.invoke(args=["set-super-admin", "SAM@example.com"]).exit_code == 0
+    assert query(app, "SELECT email FROM users WHERE admin = 'super'")[0][0] == "sam@example.com"
+    runner.invoke(args=["set-super-admin", "b@example.com"])  # replaces, never two
+    assert [r[0] for r in query(app, "SELECT email FROM users WHERE admin = 'super'")] == ["b@example.com"]
+    assert query(app, "SELECT admin FROM users WHERE email = 'sam@example.com'")[0][0] is None

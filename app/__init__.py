@@ -101,6 +101,26 @@ def create_app(test_config=None):
         finally:
             conn.close()
 
+    @app.cli.command("set-super-admin")
+    @click.argument("email")
+    def set_super_admin_cmd(email):
+        """Make the member with EMAIL the super admin (they must have joined). Replaces any other."""
+        conn = db.connect(app.config["DATABASE"])
+        try:
+            user = conn.execute("SELECT id FROM users WHERE email = ?",
+                                (accounts.normalise_email(email) or "",)).fetchone()
+            if not user:
+                raise click.ClickException("No member with that email address. Join the site first.")
+            # One statement, so the one-super-admin index is never violated half way.
+            conn.execute("UPDATE users SET admin = CASE WHEN id = ? THEN 'super' "
+                         "WHEN admin = 'super' THEN NULL ELSE admin END WHERE id = ? OR admin = 'super'",
+                         (user["id"], user["id"]))
+            conn.commit()
+            app.logger.info("User %s is now the super admin", user["id"])
+            click.echo("Done: that member is now the super admin.")
+        finally:
+            conn.close()
+
     from .admin import bp as admin_bp
     from .auth import bp as auth_bp
     from .gallery.routes import bp as gallery_bp
