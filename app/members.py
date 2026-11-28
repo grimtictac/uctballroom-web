@@ -46,10 +46,11 @@ ip_joins = RateLimit("joins", limit=20, window=3600)  # registrations per addres
 def reminders():
     """What a logged-in member still has to do, for the banner under the header. Each item is left
     out on the page where it's done, and the banner can be dismissed for the browser session."""
-    if not current_user.is_authenticated or session.get("reminders_dismissed"):
+    if (not current_user.is_authenticated or session.get("reminders_dismissed")
+            or request.endpoint in ("members.confirm", "members.verify")):  # just joined: one thing at a time
         return {"reminders": []}
     items = []
-    if not current_user["email_verified_at"] and request.endpoint != "members.confirm":
+    if not current_user["email_verified_at"]:
         items.append(("Confirm your email", url_for("members.confirm")))
     if request.endpoint != "members.me":
         membership = current_membership(get_db(), current_user.id)
