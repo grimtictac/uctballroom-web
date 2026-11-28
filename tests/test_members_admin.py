@@ -74,3 +74,16 @@ def test_admin_sign_in_keeps_a_member_login_on_the_same_device(app, client, sent
     app.config["ADMIN_PASSWORD_HASH"] = generate_password_hash(PASSWORD)
     sign_in(client, PASSWORD)
     assert client.get("/me").status_code == 200 and client.get("/admin/members").status_code == 200
+
+
+def test_admin_actions_are_logged(app, client, sent, caplog):
+    caplog.set_level("INFO", logger="app")
+    join(client, proof=png())
+    uid = query(app, "SELECT id FROM users")[0][0]
+    adm = admin_client(app)
+    csrf = form_csrf(adm, f"/admin/members/{uid}")
+    adm.get(f"/admin/members/{uid}/proof")
+    adm.post(f"/admin/members/{uid}/approve", data={"approve": "1", "csrf": csrf})
+    for line in ("Admin signed in from", "Admin viewed the", f"proof of user {uid}",
+                 "Admin approved the", f"membership of user {uid}"):
+        assert line in caplog.text, line
