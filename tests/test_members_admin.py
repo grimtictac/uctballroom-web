@@ -1,7 +1,10 @@
 import re
+from datetime import date
 
 from members_helpers import execute, join, png, query
 from test_admin import sign_in
+
+YEAR = date.today().year
 
 
 def admin_client(app):
@@ -47,6 +50,23 @@ def test_list_groups_members_by_what_needs_doing(app, client, sent):
     assert "Proof uploaded" in html and "Student" in html
     for private in ("old@example.com", "OLDOLD001", "082 123 4567"):
         assert private not in html
+
+
+def test_approving_moves_on_to_the_next_person_waiting(app, client, sent):
+    join(client, email="a@example.com", full_name="First", student_number="AAAAAA001", proof=png())
+    join(app.test_client(), email="b@example.com", full_name="Second", student_number="BBBBBB001", proof=png())
+    join(app.test_client(), email="c@example.com", full_name="NoProof", student_number="CCCCCC001")
+    execute(app, "UPDATE proofs SET uploaded_at = '2026-01-01 09:00:00' WHERE membership_id = 2")  # Second is older
+    adm = admin_client(app)
+    csrf = form_csrf(adm, "/admin/members")
+
+    def approve(uid, flag="1"):
+        return adm.post(f"/admin/members/{uid}/approve", data={"approve": flag, "csrf": csrf}).headers["Location"]
+
+    assert approve(1) == f"/admin/members/2?year={YEAR}"  # the other person with a proof, not "NoProof"
+    assert approve(2) == f"/admin/members?year={YEAR}"  # no one left waiting: back to the list
+    assert approve(2, "0") == f"/admin/members/2?year={YEAR}"  # undoing stays on that member
+    assert approve(3) == f"/admin/members/2?year={YEAR}"  # approving without a proof still moves on to who's waiting
 
 
 def test_approving_shows_proof(app, client, sent):

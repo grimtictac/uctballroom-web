@@ -158,6 +158,14 @@ def approve(user_id):
     conn.commit()
     alog("%s the %s membership of user %s",
          "approved" if request.form.get("approve") == "1" else "undid approval of", year, user_id)
+    if request.form.get("approve") == "1":  # on to the next person in the queue, or back to the list
+        nxt = conn.execute(
+            "SELECT m.user_id FROM memberships m JOIN proofs p ON p.membership_id = m.id "
+            "WHERE m.year = ? AND m.approved_at IS NULL AND m.user_id != ? "
+            "ORDER BY p.uploaded_at, m.id LIMIT 1", (year, user_id)).fetchone()
+        if nxt:
+            return redirect(url_for("admin.member", user_id=nxt["user_id"], year=year))
+        return redirect(url_for("admin.members", year=year))
     return redirect(url_for("admin.member", user_id=user_id, year=year))
 
 
