@@ -1,6 +1,6 @@
 import re
 
-from members_helpers import join, png, query
+from members_helpers import execute, join, png, query
 from test_admin import sign_in
 
 
@@ -28,6 +28,24 @@ def test_tablet_list_shows_names_only(app, client, sent):
     html = adm.get("/admin/members").text
     assert "Sam Dancer" in html
     for private in ("sam@example.com", "DNCSAM001", "082 123 4567"):
+        assert private not in html
+
+
+def test_list_groups_members_by_what_needs_doing(app, client, sent):
+    join(client, email="old@example.com", full_name="Old Proof", student_number="OLDOLD001", proof=png())
+    join(app.test_client(), email="new@example.com", full_name="New Proof", student_number="NEWNEW001", proof=png())
+    join(app.test_client(), email="none@example.com", full_name="Aaron NoProof", student_number="NONONO001")
+    join(app.test_client(), email="done@example.com", full_name="Done Deal", student_number="DONDON001", proof=png())
+    execute(app, "UPDATE proofs SET uploaded_at = '2026-01-01 10:00:00' WHERE membership_id = 1")
+    execute(app, "UPDATE proofs SET uploaded_at = '2026-01-01 09:00:00' WHERE membership_id = 2")  # earlier
+    execute(app, "UPDATE memberships SET approved_at = datetime('now') WHERE user_id = 4")
+    html = admin_client(app).get("/admin/members").text
+    # (the admin who is looking is a member too, with no proof: hence 2 under "No proof yet")
+    assert "Waiting for approval (2)" in html and "No proof yet (2)" in html and "Approved (1)" in html
+    order = [html.index(n) for n in ("New Proof", "Old Proof", "Aaron NoProof", "Done Deal")]
+    assert order == sorted(order)  # oldest proof first; then no proof; then approved
+    assert "Proof uploaded" in html and "Student" in html
+    for private in ("old@example.com", "OLDOLD001", "082 123 4567"):
         assert private not in html
 
 
