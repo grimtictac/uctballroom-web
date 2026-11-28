@@ -87,6 +87,7 @@ p { margin: 0 0 1em; }
 .account--avatar { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%;
   background: var(--surface-2); color: var(--text); font-weight: 600; font-size: .9rem; letter-spacing: .02em; }
 .account--avatar:hover { background: var(--accent); color: var(--accent-ink); }
+/* Inside the sticky header, so the header's fade falls below the banner rather than over it. */
 .reminders { background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: .9rem; }
 .reminders-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .45rem; }
 .reminders p { margin: 0; }
