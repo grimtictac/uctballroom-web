@@ -54,12 +54,6 @@ def hash_code(token_hash, code):
     return hmac.new(key, f"{token_hash}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
-def mask_email(email):
-    """For logs: 's.silson+x@gmail.com' -> 's.s…@gmail.com'. Logs travel further than the database."""
-    local, _, domain = (email or "").partition("@")
-    return f"{local[:3]}…@{domain}" if domain else "?"
-
-
 def normalise_email(value):
     email = (value or "").strip().lower()
     return email if len(email) <= 254 and EMAIL_RE.match(email) else None
@@ -121,7 +115,7 @@ def send_login(user_id, email, reason="login"):
         (user_id,)).fetchone()[0]
     if recent >= EMAILS_PER_HOUR:
         log.info("Not sending %s email to user %s (%s): hourly cap of %s reached",
-                 reason, user_id, mask_email(email), EMAILS_PER_HOUR)
+                 reason, user_id, email, EMAILS_PER_HOUR)
         return False
     token = secrets.token_urlsafe(32)
     code = f"{secrets.randbelow(10**6):06d}"
@@ -140,9 +134,9 @@ def send_login(user_id, email, reason="login"):
     try:
         mailer()(email, subject, text)
     except Exception:
-        log.exception("Could not send %s email to user %s (%s)", reason, user_id, mask_email(email))
+        log.exception("Could not send %s email to user %s (%s)", reason, user_id, email)
         return False
-    log.info("Sent %s email to user %s (%s)", reason, user_id, mask_email(email))
+    log.info("Sent %s email to user %s (%s)", reason, user_id, email)
     return True
 
 

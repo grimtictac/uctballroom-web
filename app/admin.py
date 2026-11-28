@@ -161,7 +161,7 @@ def set_email(user_id):
     conn.execute("UPDATE users SET email = ?, email_verified_at = NULL, updated_at = datetime('now') "
                  "WHERE id = ? AND email != ?", (email, user_id, email))
     conn.commit()
-    log.info("Admin changed the email of user %s to %s", user_id, accounts.mask_email(email))
+    log.info("Admin changed the email of user %s to %s", user_id, email)
     return redirect(url_for("admin.member", user_id=user_id))
 
 

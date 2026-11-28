@@ -35,10 +35,10 @@ def login():
     if ip_emails.allow(request.remote_addr):
         user = get_db().execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
         if user:
-            log.info("Login asked for user %s (%s)", user["id"], accounts.mask_email(email))
+            log.info("Login asked for user %s (%s)", user["id"], email)
             accounts.send_login(user["id"], email)
         else:
-            log.info("Login asked for an unknown email (%s): nothing sent", accounts.mask_email(email))
+            log.info("Login asked for an unknown email (%s): nothing sent", email)
     else:
         log.info("Login email not sent: %s asked for too many in the last hour", request.remote_addr)
     # The same answer for known and unknown addresses.
@@ -54,7 +54,7 @@ def code():
     if ip_codes.allow(request.remote_addr):
         user = get_db().execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
         if not user:
-            log.info("Code entered for an unknown email (%s)", accounts.mask_email(email))
+            log.info("Code entered for an unknown email (%s)", email)
         user_id = user and accounts.redeem_code(user["id"], request.form.get("code"))
     else:
         log.info("Code not checked: %s tried too many codes in the last 10 minutes", request.remote_addr)

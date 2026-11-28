@@ -187,7 +187,7 @@ def join():
         if known:
             # Never log a new device in on an email alone: prove it's yours first.
             log.info("Join with the email of user %s (%s): sending a login code instead",
-                     known["id"], accounts.mask_email(email))
+                     known["id"], email)
             accounts.send_login(known["id"], email)
             return render_template("auth/sent.html", email=email, known=True)
     if student_number_taken(conn, v["student_number"]):
@@ -195,7 +195,7 @@ def join():
     if not errors and not ip_joins.allow(request.remote_addr):
         errors["form"] = "Too many registrations from this connection. Try again later."
     if errors:
-        log.info("Join rejected (%s): %s", accounts.mask_email(email or v.get("email")),
+        log.info("Join rejected (%s): %s", email or v.get("email"),
                  ", ".join(f"{k}: {msg}" for k, msg in errors.items()))
         return render_template("members/join.html", **form_context(v=v, errors=errors)), 400
 
@@ -211,10 +211,10 @@ def join():
         conn.commit()
     except sqlite3.IntegrityError:  # someone registered the same email or number a moment ago
         conn.rollback()
-        log.info("Join lost a race: %s or its student number was registered a moment ago", accounts.mask_email(email))
+        log.info("Join lost a race: %s or its student number was registered a moment ago", email)
         errors["form"] = "That email or student number was just registered. Try logging in."
         return render_template("members/join.html", **form_context(v=v, errors=errors)), 400
-    log.info("User %s joined (%s): %s, level %s, role %s, %s", user_id, accounts.mask_email(email), v["kind"],
+    log.info("User %s joined (%s): %s, level %s, role %s, %s", user_id, email, v["kind"],
              v["level"], v["role"], describe_proof(proof))
     accounts.log_in(user_id)
     accounts.send_login(user_id, email, reason="verify")  # a failed email must not undo the registration

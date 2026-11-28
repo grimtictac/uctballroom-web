@@ -210,8 +210,8 @@ def test_join_and_profile_actions_are_logged(app, client, sent, caplog):
             "level": "bronze", "role": "both", "csrf": csrf_of(client, "/me")}
     client.post("/me", data=data)
     text = caplog.text
-    for line in ("Join rejected (sam…@example.com): phone: Enter a phone number.",
-                 "User 1 joined (sam…@example.com): student, level beginner, role both, proof image/webp",
+    for line in ("Join rejected (sam@example.com): phone: Enter a phone number.",
+                 "User 1 joined (sam@example.com): student, level beginner, role both, proof image/webp",
                  "User 1 saved their profile: changed full_name, phone, level; no proof"):
         assert line in text, line
-    assert "sam@example.com" not in text and "082 123 4567" not in text
+    assert "082 123 4567" not in text  # phone numbers stay out of the logs
