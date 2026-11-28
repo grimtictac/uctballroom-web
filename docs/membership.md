@@ -61,12 +61,26 @@ links and codes), and the member pages in `app/admin.py`.
 Resend's free tier allows 100 emails a day. Registration never waits for email, so hitting the
 limit only delays confirmations.
 
+## Admins
+
+Admins are ordinary members with `users.admin` set: `'admin'`, or `'super'` for the one super admin.
+They log in by email like everyone else and the admin pages simply appear for them. Anyone else
+gets "Not Found" on `/admin/...`. There is no admin password.
+
+The super admin is set only from the server, never from the site, and the database allows just
+one:
+
+```
+flask set-super-admin you@example.com   # that member must have joined the site first
+flask logout-everywhere you@example.com # log one member out on every device; --all for everyone
+```
+
+Admin actions are logged with the admin's user id, and an approval records who approved it.
+
 ## Open questions
 
 - **Retention of proofs and member data.** How long to keep proofs and lapsed members' details,
   and stating that on the join page (POPIA).
-- **Committee logins.** The tablet sits behind the temporary shared admin password. It should move
-  to per-person committee accounts, probably the same email login with an allow-list.
 - **Google Sheet mirror.** A one-way copy of members for the committee.
 - **Lead and follow.** Some people dance both. Revisit as separate checkboxes when partner matching
   for medal tests is built.

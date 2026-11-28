@@ -3,8 +3,7 @@ import re
 
 import pytest
 from fakes import FakeClient
-from test_admin import PASSWORD, make_album, post, query, sign_in
-from werkzeug.security import generate_password_hash
+from test_admin import make_album, post, query, sign_in
 
 from app import db, people
 from app.storage import Storage
@@ -13,7 +12,6 @@ from app.storage import Storage
 @pytest.fixture
 def adm(app):
     app.extensions["storage"] = Storage(FakeClient(), "b", "https://cdn.example")
-    app.config["ADMIN_PASSWORD_HASH"] = generate_password_hash(PASSWORD)
     return app
 
 

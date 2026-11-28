@@ -2,15 +2,11 @@ import re
 
 from members_helpers import join, png, query
 from test_admin import sign_in
-from werkzeug.security import generate_password_hash
-
-PASSWORD = "correct horse battery"
 
 
 def admin_client(app):
-    app.config["ADMIN_PASSWORD_HASH"] = generate_password_hash(PASSWORD)
     c = app.test_client()
-    sign_in(c, PASSWORD)
+    sign_in(c)
     return c
 
 
@@ -18,10 +14,9 @@ def form_csrf(client, path):
     return re.search(r'name="csrf" value="([^"]+)"', client.get(path).text).group(1)
 
 
-def test_member_pages_look_missing_without_the_admin_password(app, client, sent):
+def test_member_pages_look_missing_to_a_plain_member(app, client, sent):
     join(client, proof=png())
     uid = query(app, "SELECT id FROM users")[0][0]
-    app.config["ADMIN_PASSWORD_HASH"] = generate_password_hash(PASSWORD)
     for path in ("/admin/members", f"/admin/members/{uid}", f"/admin/members/{uid}/proof"):
         assert client.get(path).status_code == 404  # a logged-in member is not an admin
     assert client.post(f"/admin/members/{uid}/approve", data={"approve": "1"}).status_code == 404
@@ -45,7 +40,7 @@ def test_approving_shows_proof(app, client, sent):
     assert adm.get(f"/admin/members/{uid}/proof").mimetype == "image/webp"
     csrf = form_csrf(adm, f"/admin/members/{uid}")
     assert adm.post(f"/admin/members/{uid}/approve", data={"approve": "1", "csrf": csrf}).status_code == 302
-    assert query(app, "SELECT approved_by FROM memberships")[0][0] == "admin"
+    assert query(app, "SELECT approved_by FROM memberships")[0][0] == str(query(app, "SELECT id FROM users WHERE admin IS NOT NULL")[0][0])
     adm.post(f"/admin/members/{uid}/approve", data={"approve": "0", "csrf": csrf})
     assert query(app, "SELECT approved_at FROM memberships")[0][0] is None
 
@@ -69,13 +64,6 @@ def test_log_out_everywhere(app, client, sent):
     assert client.get("/me").status_code == 302
 
 
-def test_admin_sign_in_keeps_a_member_login_on_the_same_device(app, client, sent):
-    join(client)
-    app.config["ADMIN_PASSWORD_HASH"] = generate_password_hash(PASSWORD)
-    sign_in(client, PASSWORD)
-    assert client.get("/me").status_code == 200 and client.get("/admin/members").status_code == 200
-
-
 def test_admin_actions_are_logged(app, client, sent, caplog):
     caplog.set_level("INFO", logger="app")
     join(client, proof=png())
@@ -84,6 +72,19 @@ def test_admin_actions_are_logged(app, client, sent, caplog):
     csrf = form_csrf(adm, f"/admin/members/{uid}")
     adm.get(f"/admin/members/{uid}/proof")
     adm.post(f"/admin/members/{uid}/approve", data={"approve": "1", "csrf": csrf})
-    for line in ("Admin signed in from", "Admin viewed the", f"proof of user {uid}",
-                 "Admin approved the", f"membership of user {uid}"):
+    admin_id = query(app, "SELECT id FROM users WHERE admin IS NOT NULL")[0][0]
+    for line in (f"Admin {admin_id} viewed the", f"proof of user {uid}",
+                 f"Admin {admin_id} approved the", f"membership of user {uid}"):
         assert line in caplog.text, line
+
+
+def test_set_super_admin_command(app, client, sent):
+    join(client)
+    join(app.test_client(), email="b@example.com", student_number="BBBBBB001")
+    runner = app.test_cli_runner()
+    assert "No member" in runner.invoke(args=["set-super-admin", "nobody@example.com"]).output
+    assert runner.invoke(args=["set-super-admin", "SAM@example.com"]).exit_code == 0
+    assert query(app, "SELECT email FROM users WHERE admin = 'super'")[0][0] == "sam@example.com"
+    runner.invoke(args=["set-super-admin", "b@example.com"])  # replaces, never two
+    assert [r[0] for r in query(app, "SELECT email FROM users WHERE admin = 'super'")] == ["b@example.com"]
+    assert query(app, "SELECT admin FROM users WHERE email = 'sam@example.com'")[0][0] is None

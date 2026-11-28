@@ -2,13 +2,11 @@ import re
 
 import pytest
 from fakes import FakeClient
-from werkzeug.security import generate_password_hash
+from members_helpers import execute, join
 
 from app import db
 from app.gallery import queries
 from app.storage import Storage
-
-PASSWORD = "correct horse battery"
 
 
 @pytest.fixture
@@ -20,7 +18,6 @@ def client_fake(app):
 
 @pytest.fixture
 def adm(app, client_fake):
-    app.config["ADMIN_PASSWORD_HASH"] = generate_password_hash(PASSWORD)
     return app
 
 
@@ -45,10 +42,12 @@ def query(app, sql, *args):
         conn.close()
 
 
-def sign_in(client, password=PASSWORD, ip="1.2.3.4"):
-    page = client.get("/admin", headers={"X-Forwarded-For": ip})
-    csrf = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)
-    return client.post("/admin", data={"password": password, "csrf": csrf}, headers={"X-Forwarded-For": ip})
+def sign_in(client, email="admin@example.com", level="admin"):
+    """Join as a member on this client and make that member an admin (or the super admin)."""
+    app = client.application
+    app.extensions["mailer"] = lambda *_: None
+    join(client, email=email, kind="non-student", student_number="")
+    execute(app, "UPDATE users SET admin = ? WHERE email = ?", level, email)
 
 
 def token(client):
@@ -59,29 +58,18 @@ def post(client, url, body):
     return client.post(url, json=body, headers={"X-CSRF-Token": token(client)})
 
 
-def test_admin_is_off_without_a_password(app, client_fake, client):
-    assert client.get("/admin").status_code == 404
-
-
-def test_wrong_then_right_password(adm, client):
-    assert sign_in(client, "nope").status_code == 401
-    assert "Admin" not in client.get("/albums/").text
-    r = sign_in(client)
-    assert r.status_code == 302
+def test_only_admin_members_get_the_admin_bits(adm, client):
+    assert client.get("/admin").status_code == 404  # there is no admin login page
+    client.application.extensions["mailer"] = lambda *_: None
+    join(client, kind="non-student", student_number="")  # a plain member
+    assert "admin-bar" not in client.get("/albums/").text
+    assert client.get("/admin/members").status_code == 404
+    execute(adm, "UPDATE users SET admin = 'admin'")
     html = client.get("/albums/").text
     assert 'id="admin-bar"' in html and "data-admin" in html and "js/admin.js" in html
-
-
-def test_repeated_wrong_passwords_are_throttled_per_address(adm, client):
-    for _ in range(6):
-        assert sign_in(client, "nope").status_code == 401
-    assert sign_in(client).status_code == 429  # even the right password is refused for a while
-    assert sign_in(client, ip="9.9.9.9").status_code == 302  # another visitor is unaffected
-
-
-def test_login_needs_the_csrf_token(adm, client):
-    client.get("/admin")
-    assert client.post("/admin", data={"password": PASSWORD}).status_code == 400
+    assert client.get("/admin/members").status_code == 200
+    execute(adm, "UPDATE users SET admin = NULL")  # appointment withdrawn: effective at once
+    assert "admin-bar" not in client.get("/albums/").text
 
 
 def test_admin_endpoints_look_missing_when_signed_out(adm, client):
@@ -336,15 +324,11 @@ def test_album_page_offers_framing_data_only_to_the_admin(adm, client):
     assert 'draggable="true" data-slug="a"' in client.get("/albums/").text
 
 
-def test_logout(adm, client):
-    sign_in(client)
-    client.post("/admin/logout", data={"csrf": token(client)})
-    assert "admin-bar" not in client.get("/albums/").text
 
 
 def test_a_missing_token_never_matches_a_missing_session_token(adm, client):
     make_album(adm, "a", 1)
-    sign_in(client)  # sign-in clears the session, so no CSRF token exists yet
+    sign_in(client)  # the requests below send no token
     assert client.post("/admin/photos/delete", json={"ids": [1]}).status_code == 400
     assert client.post("/admin/photos/delete", json={"ids": [1]}, headers={"X-CSRF-Token": ""}).status_code == 400
     assert query(adm, "SELECT COUNT(*) FROM photos")[0][0] == 1

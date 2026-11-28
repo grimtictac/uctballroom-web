@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 from flask import Flask
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import db, security
+from . import accounts, db, security
 from .accounts import login_manager
 from .importer import album_state_cmd, import_album_cmd, register_photos_cmd
 from .migrate import migrate
@@ -28,8 +28,6 @@ def create_app(test_config=None):
         SPACES_REGION=os.environ.get("SPACES_REGION"),
         SPACES_PUBLIC_BASE_URL=os.environ.get("SPACES_PUBLIC_BASE_URL"),
         SPACES_PREFIX=os.environ.get("SPACES_PREFIX", ""),
-        # Hash of the single admin password (deploy/set-admin-password.sh). Unset = admin switched off.
-        ADMIN_PASSWORD_HASH=os.environ.get("ADMIN_PASSWORD_HASH"),
         # Login emails (Resend). With no RESEND_API_KEY (local dev) emails are printed to the console.
         RESEND_API_KEY=os.environ.get("RESEND_API_KEY"),
         MAIL_FROM=os.environ.get("MAIL_FROM"),
@@ -57,9 +55,8 @@ def create_app(test_config=None):
     # App logs (the `app` logger and every `app.*` module logger) go to stderr in Flask's default format:
     # the dev server's terminal locally, the systemd journal on the server. Info shows every action.
     app.logger.setLevel(os.environ.get("LOG_LEVEL", "INFO").upper())
-    app.logger.info("Starting: email %s, admin %s, database %s",
-                    "on" if app.config.get("RESEND_API_KEY") else "printed to console",
-                    "on" if app.config.get("ADMIN_PASSWORD_HASH") else "off", app.config["DATABASE"])
+    app.logger.info("Starting: email %s, database %s",
+                    "on" if app.config.get("RESEND_API_KEY") else "printed to console", app.config["DATABASE"])
 
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)  # Caddy is the one proxy in front
     app.teardown_appcontext(db.close_db)
@@ -74,6 +71,52 @@ def create_app(test_config=None):
         applied = migrate(conn, app.config["MIGRATIONS_DIR"])
         conn.close()
         click.echo(f"Applied: {applied}" if applied else "Up to date.")
+
+    @app.cli.command("logout-everywhere")
+    @click.argument("email", required=False)
+    @click.option("--all", "everyone", is_flag=True, help="Log every member out on every device.")
+    def logout_everywhere_cmd(email, everyone):
+        """Log a member (EMAIL) or everyone (--all) out on every device. They log in again by email."""
+        if bool(email) == everyone:
+            raise click.UsageError("Give an email address, or --all.")
+        conn = db.connect(app.config["DATABASE"])
+        try:
+            if everyone:
+                removed = conn.execute("DELETE FROM sessions").rowcount
+                conn.commit()
+                app.logger.info("Everyone logged out on every device (%s sessions)", removed)
+                click.echo(f"Logged everyone out ({removed} sessions).")
+                return
+            user = conn.execute("SELECT id FROM users WHERE email = ?",
+                                (accounts.normalise_email(email) or "",)).fetchone()
+            if not user:
+                raise click.ClickException("No member with that email address.")
+            removed = conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],)).rowcount
+            conn.commit()
+            app.logger.info("User %s logged out on every device (%s sessions)", user["id"], removed)
+            click.echo(f"Logged out ({removed} sessions).")
+        finally:
+            conn.close()
+
+    @app.cli.command("set-super-admin")
+    @click.argument("email")
+    def set_super_admin_cmd(email):
+        """Make the member with EMAIL the super admin (they must have joined). Replaces any other."""
+        conn = db.connect(app.config["DATABASE"])
+        try:
+            user = conn.execute("SELECT id FROM users WHERE email = ?",
+                                (accounts.normalise_email(email) or "",)).fetchone()
+            if not user:
+                raise click.ClickException("No member with that email address. Join the site first.")
+            # One statement, so the one-super-admin index is never violated half way.
+            conn.execute("UPDATE users SET admin = CASE WHEN id = ? THEN 'super' "
+                         "WHEN admin = 'super' THEN NULL ELSE admin END WHERE id = ? OR admin = 'super'",
+                         (user["id"], user["id"]))
+            conn.commit()
+            app.logger.info("User %s is now the super admin", user["id"])
+            click.echo("Done: that member is now the super admin.")
+        finally:
+            conn.close()
 
     from .admin import bp as admin_bp
     from .auth import bp as auth_bp
