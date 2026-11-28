@@ -233,6 +233,21 @@ p { margin: 0 0 1em; }
 .choices { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; }
 .choice { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; }
 .choice input { accent-color: var(--accent); margin: 0; width: 1.1rem; height: 1.1rem; }
+
+/* Joining: "1 Your details  2 Payment" above the heading. */
+.steps { display: flex; gap: 1.5rem; margin: 0 0 1.5rem; padding: 0; list-style: none; counter-reset: step;
+  font-size: .9rem; color: var(--muted); }
+.steps li { display: inline-flex; align-items: center; gap: .5rem; counter-increment: step; }
+.steps li::before { content: counter(step); display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem;
+  border-radius: 50%; border: 1px solid var(--line); font-weight: 600; }
+.steps li.done::before { content: "\2713"; }
+.steps li[aria-current="step"] { color: var(--text); font-weight: 600; }
+.steps li[aria-current="step"]::before { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+/* The welcome step shows the upload or "later" part once "Have you paid?" is answered. */
+.wizard-yes, .wizard-no { display: none; gap: 1.2rem; }
+.wizard-no p { margin: 0; }
+.wizard:has(input[name="paid"][value="yes"]:checked) .wizard-yes,
+.wizard:has(input[name="paid"][value="no"]:checked) .wizard-no { display: grid; justify-items: start; }
 .form input:disabled { opacity: .45; cursor: not-allowed; }
 .form-error { color: #ff9a9a; margin: 0; font-size: .9rem; }
 :root[data-theme="light"] .form-error { color: #b42318; }

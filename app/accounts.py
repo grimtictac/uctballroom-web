@@ -106,7 +106,21 @@ def base_url():
     return (current_app.config.get("BASE_URL") or request.host_url).rstrip("/")
 
 
-def send_login(user_id, email, reason="login"):
+def send_welcome(user_id, email):
+    """Sent on joining. Nothing in it expires: it says how logging in on another device works."""
+    text = ("Welcome to the UCT Ballroom and Latin Dancing Society.\n\n"
+            "You're logged in on the device you joined on. To log in on another device, go to "
+            f"{base_url()}{url_for('auth.login')} and enter this email address. We'll email you a code.\n")
+    try:
+        mailer()(email, "Welcome to UCT Ballroom", text)
+    except Exception:
+        log.exception("Could not send welcome email to user %s (%s)", user_id, email)
+        return False
+    log.info("Sent welcome email to user %s (%s)", user_id, email)
+    return True
+
+
+def send_login(user_id, email):
     """Email a one-time link and a 6-digit code. Returns False when the hourly allowance is used up
     or the email could not be sent."""
     conn = get_db()
@@ -114,8 +128,8 @@ def send_login(user_id, email, reason="login"):
         "SELECT COUNT(*) FROM login_tokens WHERE user_id = ? AND created_at > datetime('now', '-1 hour')",
         (user_id,)).fetchone()[0]
     if recent >= EMAILS_PER_HOUR:
-        log.info("Not sending %s email to user %s (%s): hourly cap of %s reached",
-                 reason, user_id, email, EMAILS_PER_HOUR)
+        log.info("Not sending login email to user %s (%s): hourly cap of %s reached",
+                 user_id, email, EMAILS_PER_HOUR)
         return False
     token = secrets.token_urlsafe(32)
     code = f"{secrets.randbelow(10**6):06d}"
@@ -126,17 +140,16 @@ def send_login(user_id, email, reason="login"):
         (token_hash, hash_code(token_hash, code), user_id, f"+{LOGIN_MINUTES} minutes"))
     conn.commit()
     link = base_url() + url_for("auth.confirm", token=token)
-    first = "Confirm your email for UCT Ballroom" if reason == "verify" else "Log in to UCT Ballroom"
-    text = (f"{first} with this link:\n\n{link}\n\n"
+    text = (f"Log in to UCT Ballroom with this link:\n\n{link}\n\n"
             f"Or enter this code on the site: {code}\n\n"
             f"The link and code work once and expire in {LOGIN_MINUTES} minutes.\n")
     subject = f"{code} is your UCT Ballroom code"  # the code shows in the notification, no need to open it
     try:
         mailer()(email, subject, text)
     except Exception:
-        log.exception("Could not send %s email to user %s (%s)", reason, user_id, email)
+        log.exception("Could not send login email to user %s (%s)", user_id, email)
         return False
-    log.info("Sent %s email to user %s (%s)", reason, user_id, email)
+    log.info("Sent login email to user %s (%s)", user_id, email)
     return True
 
 

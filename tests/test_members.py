@@ -20,7 +20,7 @@ def test_join_page_lists_levels_in_the_societys_order(client):
 
 def test_joining_creates_an_account_and_logs_this_device_in(app, client, sent):
     r = join(client)
-    assert r.status_code == 302 and r.headers["Location"].endswith("/me/confirm")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/welcome")
     user = query(app, "SELECT * FROM users")[0]
     assert (user["email"], user["full_name"], user["student_number"], user["level"], user["role"]) == \
         ("sam@example.com", "Sam Dancer", "DNCSAM001", "beginner", "both")
@@ -28,7 +28,8 @@ def test_joining_creates_an_account_and_logs_this_device_in(app, client, sent):
     m = query(app, "SELECT * FROM memberships")[0]
     assert (m["user_id"], m["year"], m["kind"], m["approved_at"]) == (user["id"], YEAR, "student", None)
     assert logged_in(client)
-    assert [s[0] for s in sent] == ["sam@example.com"]  # the confirmation email
+    assert [s[0] for s in sent] == ["sam@example.com"]  # the welcome email
+    assert "/login" in sent[0][2] and "code" not in sent[0][1]  # explains logging in; nothing that expires
     assert "Sam Dancer" in client.get("/me").text
 
 
@@ -108,7 +109,41 @@ def test_pdf_proofs_are_kept_and_capped(app, client, sent):
 
 def test_other_files_are_rejected_as_proof(app, client, sent):
     r = join(client, proof=(io.BytesIO(b"hello"), "notes.txt"))
-    assert r.status_code == 400 and query(app, "SELECT COUNT(*) FROM users")[0][0] == 0
+    assert r.status_code == 400 and query(app, "SELECT COUNT(*) FROM proofs")[0][0] == 0
+    assert 'value="yes" checked' in r.text  # the upload stays open to try again
+
+
+def test_welcome_step_asks_whether_they_have_paid(app, client, sent):
+    join(client, full_name="Thandi van der Merwe")
+    page = client.get("/welcome").text
+    assert "Thanks for joining, Thandi" in page and "logged in on this device" in page
+    assert "sam@example.com" in page and "Have you paid on PeopleSoft?" in page
+    assert 'class="reminders"' not in page  # one thing at a time
+    r = client.post("/welcome", data={"paid": "no", "csrf": csrf_of(client, "/welcome")})
+    assert r.headers["Location"] == "/"
+    assert ">Add your proof of payment<" in client.get("/").text  # the banner takes over
+
+
+def test_welcome_step_for_non_students_asks_about_eft(app, client, sent):
+    join(client, kind="non-student", student_number="")
+    assert "Have you paid by EFT?" in client.get("/welcome").text
+
+
+def test_welcome_step_upload_goes_home_and_is_not_shown_again(app, client, sent):
+    r = join(client, proof=png())
+    assert r.headers["Location"] == "/"
+    assert query(app, "SELECT COUNT(*) FROM proofs")[0][0] == 1
+    assert client.get("/welcome").headers["Location"] == "/"
+
+
+def test_welcome_step_needs_a_file_for_yes(app, client, sent):
+    join(client)
+    r = client.post("/welcome", data={"paid": "yes", "csrf": csrf_of(client, "/welcome")})
+    assert r.status_code == 400 and "Choose your screenshot or PDF" in r.text
+
+
+def test_join_form_has_no_proof_field(client):
+    assert 'name="proof"' not in client.get("/join").text
 
 
 def test_me_needs_a_login(client):
@@ -125,14 +160,6 @@ def test_member_can_edit_details_and_replace_proof(app, client, sent):
     user = query(app, "SELECT full_name, level, role, phone FROM users")[0]
     assert tuple(user) == ("Sam D", "bronze", "lead", "+27 82 000 0000")
     assert query(app, "SELECT COUNT(*) FROM proofs")[0][0] == 1
-
-
-def test_confirming_the_email_with_the_code(app, client, sent):
-    join(client)
-    r = client.post("/me/verify", data={"code": code_in(sent), "csrf": csrf_of(client, "/me")})
-    assert r.status_code == 302
-    assert query(app, "SELECT email_verified_at FROM users")[0][0] is not None
-    assert len(query(app, "SELECT * FROM sessions")) == 1  # same device: no second session
 
 
 def test_returning_member_registers_for_the_new_year(app, client, sent):
@@ -167,24 +194,11 @@ def test_header_shows_the_profile_circle_and_nothing_when_logged_out(app, client
     assert 'href="/me" aria-label="Your profile">TM</a>' in html and ">Log in<" not in html
 
 
-def test_after_joining_the_check_your_inbox_page_can_be_skipped(app, client, sent):
-    join(client)
-    page = client.get("/me/confirm")
-    assert page.status_code == 200 and "sam@example.com" in page.text and 'href="/me">Do this later' in page.text
-    assert client.get("/me").status_code == 200  # nothing forces the code first
-    bad = client.post("/me/verify", data={"code": "999999" if code_in(sent) != "999999" else "111111",
-                                          "csrf": csrf_of(client, "/me")})
-    assert bad.status_code == 400 and "Check it, or send a new one" in bad.text
-    client.post("/me/verify", data={"code": code_in(sent), "csrf": csrf_of(client, "/me")})
-    assert client.get("/me/confirm").status_code == 302  # already confirmed: straight to the profile
-
-
 def test_reminders_banner(app, client, sent):
     assert 'class="reminders"' not in client.get("/").text  # logged out: nothing
     join(client)
     home = client.get("/albums/").text
-    assert ">Confirm your email<" in home and ">Add your proof of payment<" in home
-    assert ">Confirm your email<" not in client.get("/me/confirm").text  # not on the page that does it
+    assert ">Add your proof of payment<" in home and "Confirm your email" not in home
     assert ">Add your proof of payment<" not in client.get("/me").text
     client.post("/reminders/dismiss", data={"csrf": csrf_of(client, "/me"), "next": "/albums/"})
     assert 'class="reminders"' not in client.get("/albums/").text  # dismissed for this browser session
@@ -192,7 +206,6 @@ def test_reminders_banner(app, client, sent):
 
 def test_reminders_go_once_done(app, client, sent):
     join(client, proof=png())
-    client.post("/me/verify", data={"code": code_in(sent), "csrf": csrf_of(client, "/me")})
     assert 'class="reminders"' not in client.get("/albums/").text
 
 
@@ -211,7 +224,9 @@ def test_join_and_profile_actions_are_logged(app, client, sent, caplog):
     client.post("/me", data=data)
     text = caplog.text
     for line in ("Join rejected (sam@example.com): phone: Enter a phone number.",
-                 "User 1 joined (sam@example.com): student, level beginner, role both, proof image/webp",
+                 "User 1 joined (sam@example.com): student, level beginner, role both",
+                 "Sent welcome email to user 1 (sam@example.com)",
+                 "User 1 added their proof after joining: proof image/webp",
                  "User 1 saved their profile: changed full_name, phone, level; no proof"):
         assert line in text, line
     assert "082 123 4567" not in text  # phone numbers stay out of the logs

@@ -22,6 +22,7 @@ def test_known_and_unknown_emails_get_the_same_answer(app, client, sent):
 
 def test_only_hashes_are_stored(app, client, sent):
     join(client)
+    request_login(new_device(app))
     token = link_in(sent)
     rows = query(app, "SELECT token_hash, code_hash FROM login_tokens")
     assert rows[0]["token_hash"] == hash_secret(token)
@@ -44,10 +45,13 @@ def test_link_get_does_not_consume_and_post_logs_in_once(app, client, sent):
     assert third.post(f"/login/{token}", data={"csrf": csrf_of(third, "/login")}).status_code == 400
 
 
-def test_following_the_link_confirms_the_email(app, client, sent):
+def test_logging_in_elsewhere_confirms_the_email(app, client, sent):
     join(client)
-    token = link_in(sent)
-    client.post(f"/login/{token}", data={"csrf": csrf_of(client, "/me")})
+    assert query(app, "SELECT email_verified_at FROM users")[0][0] is None
+    other = new_device(app)
+    request_login(other)
+    r = other.post(f"/login/{link_in(sent)}", data={"csrf": csrf_of(other, "/login")})
+    assert r.headers["Location"] == "/"  # logged in: to the home page
     assert query(app, "SELECT email_verified_at FROM users")[0][0] is not None
 
 
@@ -79,11 +83,11 @@ def test_wrong_codes_lock_that_code_after_a_few_tries(app, client, sent):
 
 
 def test_login_emails_are_capped_per_hour(app, client, sent):
-    join(client)  # sends one
+    join(client)  # the welcome email doesn't count
     other = new_device(app)
     for _ in range(6):
         request_login(other)
-    assert len(sent) == 5
+    assert len(sent) == 1 + 5
 
 
 def test_logout_ends_only_this_device(app, client, sent):
@@ -101,6 +105,8 @@ def test_links_use_the_configured_address_not_the_host_header(app, client, sent)
     app.config["BASE_URL"] = "https://www.uctballroom.co.za"
     client.get("/join", headers={"Host": "evil.example"})
     join(client)
+    assert "https://www.uctballroom.co.za/login" in sent[-1][2]  # the welcome email
+    request_login(new_device(app))
     assert "https://www.uctballroom.co.za/login/" in sent[-1][2]
 
 

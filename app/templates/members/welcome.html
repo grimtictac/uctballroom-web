@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Welcome · UCT Ballroom{% endblock %}
+{% block content %}
+{% set step = 2 %}
+{% include "members/_steps.html" %}
+{% set student = membership.kind == 'student' %}
+<h1>Thanks for joining, {{ first_name }}</h1>
+<p>You're now logged in on this device. We've sent a welcome email to <strong>{{ current_user['email'] }}</strong>
+  explaining how to log in on another device.</p>
+<form class="form wizard" method="post" action="{{ url_for('members.welcome') }}" enctype="multipart/form-data" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <fieldset class="field">
+    <legend>{{ "Have you paid on PeopleSoft?" if student else "Have you paid by EFT?" }}</legend>
+    <div class="choices">
+      <label class="choice"><input type="radio" name="paid" value="yes"{% if errors %} checked{% endif %}> Yes</label>
+      <label class="choice"><input type="radio" name="paid" value="no"> Not yet</label>
+    </div>
+  </fieldset>
+  <div class="wizard-yes">
+    <div class="field">
+      <label for="proof">{{ "Your PeopleSoft screenshot" if student else "Your EFT proof" }}</label>
+      <input id="proof" name="proof" type="file" accept="image/*,application/pdf"
+             {% if errors.get('proof') %} aria-describedby="proof-error"{% endif %}>
+      {% if errors.get('proof') %}<p class="form-error" id="proof-error" role="alert">{{ errors['proof'] }}</p>{% endif %}
+    </div>
+    <button class="btn btn-primary" type="submit">Upload</button>
+  </div>
+  <div class="wizard-no">
+    <p>No problem. Come back and add it whenever you're ready.</p>
+    <button class="btn btn-primary" type="submit">Continue</button>
+  </div>
+</form>
+{% endblock %}

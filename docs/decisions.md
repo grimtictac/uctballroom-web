@@ -82,3 +82,18 @@ rating, curating, downloading. Highlights stay public and read-only.
 
 **Note for later.** Photo files are currently public on the CDN. Restricting downloads will mean
 making originals private and handing out short-lived signed URLs.
+
+## 2026-11-28 · No email confirmation step; ask for the proof straight after joining
+
+**Supersedes** the "confirm the email later" part of *Register first* (2026-11-25). Registering
+first stays.
+
+**Decision.** Joining sends a welcome email that explains how to log in on another device, with no
+link or code in it. There is no "Check your inbox" page and no reminder to confirm. The step after
+joining asks whether the member has paid and takes the proof, now or later. An email counts as
+confirmed the first time it is used to log in.
+
+**Why.** Nothing needs a confirmed email: logging in on another device proves the address works
+anyway, and the society doesn't email members. "Check your inbox" straight after joining read as if
+the member wasn't in yet. The proof of payment is what the committee needs in class. Typos are
+caught by showing the address on the welcome step, and committee members can correct them.

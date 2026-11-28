@@ -1,5 +1,5 @@
-"""Joining the society: register first (this device is logged in at once), confirm the email later.
-See docs/membership.md."""
+"""Joining the society: register (this device is logged in at once), then add a proof of payment
+now or later. See docs/membership.md."""
 import io
 import logging
 import re
@@ -47,15 +47,12 @@ def reminders():
     """What a logged-in member still has to do, for the banner under the header. Each item is left
     out on the page where it's done, and the banner can be dismissed for the browser session."""
     if (not current_user.is_authenticated or session.get("reminders_dismissed")
-            or request.endpoint in ("members.confirm", "members.verify")):  # just joined: one thing at a time
+            or request.endpoint in ("members.me", "members.welcome")):  # pages that ask for it already
         return {"reminders": []}
     items = []
-    if not current_user["email_verified_at"]:
-        items.append(("Confirm your email", url_for("members.confirm")))
-    if request.endpoint != "members.me":
-        membership = current_membership(get_db(), current_user.id)
-        if membership and not membership["proof_type"]:
-            items.append(("Add your proof of payment", url_for("members.me") + "#proof"))
+    membership = current_membership(get_db(), current_user.id)
+    if membership and not membership["proof_type"]:
+        items.append(("Add your proof of payment", url_for("members.me") + "#proof"))
     return {"reminders": items}
 
 
@@ -180,7 +177,6 @@ def join():
         return render_template("members/join.html", **form_context(v={}, errors={}))
 
     v, errors = read_details(request.form, with_email=True)
-    proof = read_proof(errors)
     conn = get_db()
     email = accounts.normalise_email(v.get("email"))
     if email and not errors:
@@ -204,22 +200,42 @@ def join():
         user_id = conn.execute(
             "INSERT INTO users (email, full_name, phone, student_number, level, role) VALUES (?, ?, ?, ?, ?, ?)",
             (email, v["full_name"], v["phone"], v["student_number"] or None, v["level"], v["role"])).lastrowid
-        membership_id = conn.execute(
-            "INSERT INTO memberships (user_id, year, kind) VALUES (?, ?, ?)",
-            (user_id, this_year(), v["kind"])).lastrowid
-        if proof:
-            save_proof(conn, membership_id, proof)
+        conn.execute("INSERT INTO memberships (user_id, year, kind) VALUES (?, ?, ?)",
+                     (user_id, this_year(), v["kind"]))
         conn.commit()
     except sqlite3.IntegrityError:  # someone registered the same email or number a moment ago
         conn.rollback()
         log.info("Join lost a race: %s or its student number was registered a moment ago", email)
         errors["form"] = "That email or student number was just registered. Try logging in."
         return render_template("members/join.html", **form_context(v=v, errors=errors)), 400
-    log.info("User %s joined (%s): %s, level %s, role %s, %s", user_id, email, v["kind"],
-             v["level"], v["role"], describe_proof(proof))
+    log.info("User %s joined (%s): %s, level %s, role %s", user_id, email, v["kind"], v["level"], v["role"])
     accounts.log_in(user_id)
-    accounts.send_login(user_id, email, reason="verify")  # a failed email must not undo the registration
-    return redirect(url_for("members.confirm"))
+    accounts.send_welcome(user_id, email)  # a failed email must not undo the registration
+    return redirect(url_for("members.welcome"))
+
+
+@bp.route("/welcome", methods=["GET", "POST"])
+@login_required
+def welcome():
+    """Straight after joining: you're logged in; have you paid? Upload the proof now, or later."""
+    conn = get_db()
+    membership = current_membership(conn, current_user.id)
+    if not membership or membership["proof_type"]:
+        return redirect(url_for("pages.home"))
+    errors = {}
+    if request.method == "POST":
+        if request.form.get("paid") != "yes":
+            log.info("User %s will add their proof later", current_user.id)
+            return redirect(url_for("pages.home"))
+        proof = read_proof(errors)
+        if proof:
+            save_proof(conn, membership["id"], proof)
+            conn.commit()
+            log.info("User %s added their proof after joining: %s", current_user.id, describe_proof(proof))
+            return redirect(url_for("pages.home"))
+        errors.setdefault("proof", "Choose your screenshot or PDF.")
+    return render_template("members/welcome.html", membership=membership, errors=errors,
+                           first_name=(current_user["full_name"] or "").split()[0]), 400 if errors else 200
 
 
 def current_membership(conn, user_id):
@@ -281,32 +297,6 @@ def save():
              "changed " + ", ".join(changed) if changed else "no detail changes",
              "" if membership else f"; registered for {this_year()} as {v['kind']}", describe_proof(proof))
     return redirect(url_for("members.me", saved=1))
-
-
-@bp.post("/me/verify")
-@login_required
-def verify():
-    if not accounts.redeem_code(current_user.id, request.form.get("code")):
-        return render_template("members/confirm.html", email=current_user["email"],
-                               error="That code didn't work. Check it, or send a new one."), 400
-    return redirect(url_for("members.me"))
-
-
-@bp.get("/me/confirm")
-@login_required
-def confirm():
-    """Straight after joining: check your inbox. Skippable; the banner keeps reminding."""
-    if current_user["email_verified_at"]:
-        return redirect(url_for("members.me"))
-    return render_template("members/confirm.html", email=current_user["email"], sent=request.args.get("sent") == "1")
-
-
-@bp.post("/me/resend")
-@login_required
-def resend():
-    log.info("User %s asked for a new confirmation code", current_user.id)
-    accounts.send_login(current_user.id, current_user["email"], reason="verify")
-    return redirect(url_for("members.confirm", sent=1))
 
 
 @bp.get("/me/proof")

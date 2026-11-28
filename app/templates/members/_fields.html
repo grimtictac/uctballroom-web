@@ -1,4 +1,4 @@
-{# Registration details, shared by /join and /me. Needs: v (values), errors, kinds, levels, roles. #}
+{# Registration details, shared by /join and /me (which adds the proof of payment). Needs: v (values), errors, kinds, levels, roles. #}
 {% macro error(name) %}{% if errors.get(name) %}<p class="form-error" id="{{ name }}-error" role="alert">{{ errors[name] }}</p>{% endif %}{% endmacro %}
 {% macro radios(name, legend, options) %}
 <fieldset class="field"{% if errors.get(name) %} aria-describedby="{{ name }}-error"{% endif %}>
@@ -40,9 +40,3 @@
   {{ error('level') }}
 </div>
 {{ radios('role', 'Role', roles) }}
-<div class="field">
-  <label for="proof">Proof of payment</label>
-  <p class="field-hint" id="proof-hint">Students: a PeopleSoft screenshot. Non-students: your EFT proof.</p>
-  <input id="proof" name="proof" type="file" accept="image/*,application/pdf" aria-describedby="proof-hint">
-  {{ error('proof') }}
-</div>
