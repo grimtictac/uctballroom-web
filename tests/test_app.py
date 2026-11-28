@@ -20,3 +20,10 @@ def test_connect_pragmas(tmp_path):
     assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert conn.execute("PRAGMA synchronous").fetchone()[0] == 1  # NORMAL
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+
+
+def test_robots_blocks_all_bots(client):
+    r = client.get("/robots.txt")
+    assert r.status_code == 200
+    assert r.text == "User-agent: *\nDisallow: /\n"
+    assert "noindex" in client.get("/").headers["X-Robots-Tag"]
