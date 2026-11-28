@@ -1,4 +1,6 @@
 """Logging in on a new device: email -> link or 6-digit code -> logged in. No passwords."""
+import logging
+
 from flask import Blueprint, redirect, render_template, request, url_for
 from flask_login import current_user
 
@@ -7,6 +9,7 @@ from .db import get_db
 from .security import RateLimit
 
 bp = Blueprint("auth", __name__)
+log = logging.getLogger(__name__)
 
 ip_emails = RateLimit("login-emails", limit=10, window=3600)  # login emails requested per address
 ip_codes = RateLimit("login-codes", limit=20, window=600)  # codes tried per address
@@ -27,11 +30,17 @@ def login():
         return render_template("auth/login.html")
     email = accounts.normalise_email(request.form.get("email"))
     if not email:
+        log.info("Login asked with an invalid email address")
         return render_template("auth/login.html", error="Enter a valid email address."), 400
     if ip_emails.allow(request.remote_addr):
         user = get_db().execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
         if user:
+            log.info("Login asked for user %s (%s)", user["id"], email)
             accounts.send_login(user["id"], email)
+        else:
+            log.info("Login asked for an unknown email (%s): nothing sent", email)
+    else:
+        log.info("Login email not sent: %s asked for too many in the last hour", request.remote_addr)
     # The same answer for known and unknown addresses.
     return render_template("auth/sent.html", email=email)
 
@@ -44,7 +53,11 @@ def code():
     user_id = None
     if ip_codes.allow(request.remote_addr):
         user = get_db().execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        if not user:
+            log.info("Code entered for an unknown email (%s)", email)
         user_id = user and accounts.redeem_code(user["id"], request.form.get("code"))
+    else:
+        log.info("Code not checked: %s tried too many codes in the last 10 minutes", request.remote_addr)
     if not user_id:
         return render_template("auth/sent.html", email=email,
                                error="That code didn't work. Check it, or get a new one."), 400

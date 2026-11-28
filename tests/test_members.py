@@ -200,3 +200,18 @@ def test_dismiss_only_redirects_within_the_site(app, client, sent):
     join(client)
     r = client.post("/reminders/dismiss", data={"csrf": csrf_of(client, "/me"), "next": "//evil.example/"})
     assert r.headers["Location"] == "/"
+
+
+def test_join_and_profile_actions_are_logged(app, client, sent, caplog):
+    caplog.set_level("INFO", logger="app")
+    join(app.test_client(), phone="12")
+    join(client, proof=png())
+    data = {"full_name": "Sam D", "kind": "student", "student_number": "DNCSAM001", "phone": "0821234567",
+            "level": "bronze", "role": "both", "csrf": csrf_of(client, "/me")}
+    client.post("/me", data=data)
+    text = caplog.text
+    for line in ("Join rejected (sam@example.com): phone: Enter a phone number.",
+                 "User 1 joined (sam@example.com): student, level beginner, role both, proof image/webp",
+                 "User 1 saved their profile: changed full_name, phone, level; no proof"):
+        assert line in text, line
+    assert "082 123 4567" not in text  # phone numbers stay out of the logs

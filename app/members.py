@@ -1,6 +1,7 @@
 """Joining the society: register first (this device is logged in at once), confirm the email later.
 See docs/membership.md."""
 import io
+import logging
 import re
 import sqlite3
 from datetime import date
@@ -24,6 +25,7 @@ from .db import get_db
 from .security import RateLimit
 
 bp = Blueprint("members", __name__)
+log = logging.getLogger(__name__)
 
 # In the order members see them. The stored value is the left-hand side.
 LEVELS = [("beginner", "Beginner"), ("intermediate", "Intermediate"), ("advanced", "Advanced"),
@@ -59,6 +61,8 @@ def reminders():
 @bp.post("/reminders/dismiss")
 def dismiss_reminders():
     session["reminders_dismissed"] = True
+    log.info("User %s dismissed the reminders banner",
+             current_user.id if current_user.is_authenticated else "(logged out)")
     back = request.form.get("next") or "/"
     return redirect(back if back.startswith("/") and not back.startswith("//") else "/")
 
@@ -154,6 +158,10 @@ def save_proof(conn, membership_id, proof):
         (membership_id, content_type, filename, data))
 
 
+def describe_proof(proof):
+    return f"proof {proof[0]} {len(proof[2]) // 1024} KB" if proof else "no proof"
+
+
 def student_number_taken(conn, number, user_id=None):
     return number and conn.execute(
         "SELECT 1 FROM users WHERE student_number = ? AND id IS NOT ?", (number, user_id)).fetchone()
@@ -178,6 +186,8 @@ def join():
         known = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
         if known:
             # Never log a new device in on an email alone: prove it's yours first.
+            log.info("Join with the email of user %s (%s): sending a login code instead",
+                     known["id"], email)
             accounts.send_login(known["id"], email)
             return render_template("auth/sent.html", email=email, known=True)
     if student_number_taken(conn, v["student_number"]):
@@ -185,6 +195,8 @@ def join():
     if not errors and not ip_joins.allow(request.remote_addr):
         errors["form"] = "Too many registrations from this connection. Try again later."
     if errors:
+        log.info("Join rejected (%s): %s", email or v.get("email"),
+                 ", ".join(f"{k}: {msg}" for k, msg in errors.items()))
         return render_template("members/join.html", **form_context(v=v, errors=errors)), 400
 
     try:
@@ -199,8 +211,11 @@ def join():
         conn.commit()
     except sqlite3.IntegrityError:  # someone registered the same email or number a moment ago
         conn.rollback()
+        log.info("Join lost a race: %s or its student number was registered a moment ago", email)
         errors["form"] = "That email or student number was just registered. Try logging in."
         return render_template("members/join.html", **form_context(v=v, errors=errors)), 400
+    log.info("User %s joined (%s): %s, level %s, role %s, %s", user_id, email, v["kind"],
+             v["level"], v["role"], describe_proof(proof))
     accounts.log_in(user_id)
     accounts.send_login(user_id, email, reason="verify")  # a failed email must not undo the registration
     return redirect(url_for("members.confirm"))
@@ -239,7 +254,15 @@ def save():
     if student_number_taken(conn, v["student_number"], current_user.id):
         errors["student_number"] = "This student number is registered to another account."
     if errors:
+        log.info("Profile save rejected for user %s: %s", current_user.id,
+                 ", ".join(f"{k}: {msg}" for k, msg in errors.items()))
         return render_me(400, v=v, errors=errors)
+    before = conn.execute("SELECT * FROM users WHERE id = ?", (current_user.id,)).fetchone()
+    changed = [f for f in ("full_name", "phone", "level", "role") if before[f] != v[f]]
+    if (before["student_number"] or "") != v["student_number"]:
+        changed.append("student_number")
+    if membership and membership["kind"] != v["kind"]:
+        changed.append("kind")
     conn.execute(
         "UPDATE users SET full_name = ?, phone = ?, student_number = ?, level = ?, role = ?, "
         "updated_at = datetime('now') WHERE id = ?",
@@ -253,6 +276,9 @@ def save():
     if proof:
         save_proof(conn, membership_id, proof)
     conn.commit()
+    log.info("User %s saved their profile: %s%s; %s", current_user.id,
+             "changed " + ", ".join(changed) if changed else "no detail changes",
+             "" if membership else f"; registered for {this_year()} as {v['kind']}", describe_proof(proof))
     return redirect(url_for("members.me", saved=1))
 
 
@@ -277,6 +303,7 @@ def confirm():
 @bp.post("/me/resend")
 @login_required
 def resend():
+    log.info("User %s asked for a new confirmation code", current_user.id)
     accounts.send_login(current_user.id, current_user["email"], reason="verify")
     return redirect(url_for("members.confirm", sent=1))
 
@@ -285,6 +312,7 @@ def resend():
 @login_required
 def own_proof():
     membership = current_membership(get_db(), current_user.id) or abort(404)
+    log.info("User %s viewed their own proof", current_user.id)
     return proof_response(membership["id"])
 
 
