@@ -116,7 +116,7 @@ def test_other_files_are_rejected_as_proof(app, client, sent):
 def test_welcome_step_asks_whether_they_have_paid(app, client, sent):
     join(client, full_name="Thandi van der Merwe")
     page = client.get("/welcome").text
-    assert "Thanks for joining, Thandi" in page and "logged in on this device" in page
+    assert "Welcome, Thandi" in page
     assert "sam@example.com" in page and "Have you paid on PeopleSoft?" in page
     assert 'class="reminders"' not in page  # one thing at a time
     r = client.post("/welcome", data={"paid": "no", "csrf": csrf_of(client, "/welcome")})

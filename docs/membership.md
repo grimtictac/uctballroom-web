@@ -19,8 +19,8 @@ scan a QR code for the WhatsApp group, and collect a sticker.
    non-student), student number (students only; 6 letters and 3 digits), level and role
    (lead, follow or both). Submitting logs that device in straight away and sends a welcome email
    that explains how to log in on another device. Nothing in it expires.
-2. **Welcome step at `/welcome`.** "Thanks for joining": you're logged in on this device, and the
-   welcome email went to this address. It asks "Have you paid on PeopleSoft?" (students) or "Have
+2. **Welcome step at `/welcome`.** "Welcome, Thandi", and the address the welcome email went to.
+   It asks "Have you paid on PeopleSoft?" (students) or "Have
    you paid by EFT?" (non-students). Yes: upload the proof. Not yet: carry on. Both go to the home
    page. Until a proof is uploaded, a slim banner under the header links to it. It can be dismissed
    for the browser session.

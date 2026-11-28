@@ -243,6 +243,7 @@ p { margin: 0 0 1em; }
 .steps li.done::before { content: "\2713"; }
 .steps li[aria-current="step"] { color: var(--text); font-weight: 600; }
 .steps li[aria-current="step"]::before { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.welcome-payment { max-width: 32rem; }
 /* The welcome step shows the upload or "later" part once "Have you paid?" is answered. */
 .wizard-yes, .wizard-no { display: none; gap: 1.2rem; }
 .wizard-no p { margin: 0; }

@@ -217,7 +217,7 @@ def join():
 @bp.route("/welcome", methods=["GET", "POST"])
 @login_required
 def welcome():
-    """Straight after joining: you're logged in; have you paid? Upload the proof now, or later."""
+    """Straight after joining: welcome; have you paid? Upload the proof now, or later."""
     conn = get_db()
     membership = current_membership(conn, current_user.id)
     if not membership or membership["proof_type"]:
