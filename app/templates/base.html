@@ -61,6 +61,7 @@
     <button type="button" id="cover-edit" hidden>Frame highlights</button>
     <a class="admin-link" href="{{ url_for('admin.panel') }}">Panel</a>
     <a class="admin-link" href="{{ url_for('admin.members') }}">Members</a>
+    {% if g.super %}<a class="admin-link" href="{{ url_for('admin.admins') }}">Admins</a>{% endif %}
   </div>
   <script type="module" src="{{ asset('js/admin.js') }}"></script>
   {% endif %}

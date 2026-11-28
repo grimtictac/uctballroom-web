@@ -75,6 +75,9 @@ flask set-super-admin you@example.com   # that member must have joined the site 
 flask logout-everywhere you@example.com # log one member out on every device; --all for everyone
 ```
 
+The super admin appoints and removes admins at `/admin/admins` (linked in the admin bar, for the
+super admin only). Plain admins get "Not Found" there. The page can't create or remove a super admin.
+
 Admin actions are logged with the admin's user id, and an approval records who approved it.
 
 ## Open questions
