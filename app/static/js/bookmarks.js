@@ -124,13 +124,27 @@ document.addEventListener("alpine:init", () => {
   });
 
   // Behaviour of an album's photo grid.
+  const TIP_KEY = "uct-press-tip"; // set once someone has used a long-press or dismissed the tip
   const LONG_PRESS_MS = 500; // how long to hold
   const MOVE_TOLERANCE = 10; // px a finger may drift and still count as holding
+  // The "press and hold" tip (touch devices only, by CSS): shown until dismissed or until a long-press has been used.
+  Alpine.data("pressTip", () => ({
+    show: false,
+    init() {
+      try { this.show = !localStorage.getItem(TIP_KEY); } catch { this.show = true; }
+    },
+    dismiss() {
+      try { localStorage.setItem(TIP_KEY, "1"); } catch { /* private mode: it shows again next time */ }
+      this.show = false;
+    },
+  }));
+
   Alpine.data("gridTools", () => ({
     timer: null,
     press: null,
     lastType: "",
     suppressClick: false,
+    more: { visible: false, x: 0, y: 0, tile: null }, // the "..." button that follows the mouse (desktop)
 
     // Long-press: touch and pen only. A mouse has the "..." button instead.
     pressStart(e) {
@@ -156,7 +170,25 @@ document.addEventListener("alpine:init", () => {
       this.suppressClick = true; // the release that follows must not open the lightbox
       setTimeout(() => { this.suppressClick = false; }, 600);
       navigator.vibrate?.(15);
+      try { localStorage.setItem(TIP_KEY, "1"); } catch { /* private mode: the tip just shows again */ }
       Alpine.store("menu").show(tile, { x, y });
+    },
+
+    // Desktop: one "..." button floats at the corner of the photo under the mouse and opens the same menu.
+    hover(e) {
+      if (e.pointerType !== "mouse" || Alpine.store("selection").active) return;
+      const tile = e.target.closest("a.tile");
+      if (!tile) {
+        if (!e.target.closest(".tile-more")) this.more.visible = false; // moving onto the button itself keeps it
+        return;
+      }
+      const r = tile.getBoundingClientRect();
+      this.more = { visible: true, tile, x: Math.round(r.right - 38), y: Math.round(r.top + 6) };
+    },
+    leave() { this.more.visible = false; },
+    openMore() {
+      if (!this.more.tile) return;
+      Alpine.store("menu").show(this.more.tile, { x: this.more.x, y: this.more.y + 34 });
     },
 
     // Stop the browser's own image/link menu on a touch press (a mouse right-click is left alone).

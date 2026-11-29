@@ -251,7 +251,7 @@ def test_members_get_the_photo_menu_and_the_grid_listens_for_a_hold(photos, memb
     assert "popover" in menu and "$store.menu.toggleBookmark()" in menu and "$store.menu.select()" in menu
     assert "Download original" in menu and ":href=\"$store.menu.original\"" in menu
     grid = re.search(r'<div id="grid"[^>]*>', html, re.DOTALL).group(0)
-    for handler in ('@pointerdown="pressStart($event)"', '@pointermove="pressMove($event)"', '@pointerup="cancel()"',
+    for handler in ('@pointerdown="pressStart($event)"', '@pointermove="pressMove($event); hover($event)"', '@pointerup="cancel()"',
                     '@pointercancel="cancel()"', '@contextmenu="onContextMenu($event)"'):
         assert handler in grid, handler
 
@@ -265,3 +265,37 @@ def test_tiles_stop_the_browsers_image_menu_only_for_members(photos, member, app
     assert "-webkit-touch-callout: none" in member.get("/static/css/site.css").text
     assert "x-data" in member.get("/albums/oweek").text  # the rule is scoped to .tile[x-data], which only members' tiles have
     assert "x-data" not in app.test_client().get("/albums/oweek").text
+
+
+# ---- The desktop "..." button and the long-press tip ----
+def test_the_grid_has_one_floating_options_button_for_members(photos, member):
+    html = member.get("/albums/oweek").text
+    assert html.count('class="tile-more"') == 1  # one button that moves, not one per photo
+    grid_start = html.index('<div id="grid"')
+    assert grid_start < html.index('class="tile-more"') < html.index('class="tile"')
+    button = re.search(r'<button class="tile-more".*?</button>', html, re.DOTALL).group(0)
+    assert 'aria-haspopup="menu"' in button and 'x-show="more.visible"' in button and '@click="openMore()"' in button
+    grid = re.search(r'<div id="grid"[^>]*>', html, re.DOTALL).group(0)
+    assert '@pointerleave="leave()"' in grid and '@scroll.window="leave()"' in grid
+
+
+def test_the_tip_and_the_button_are_hidden_by_css_on_the_wrong_kind_of_device(photos, member):
+    css = member.get("/static/css/site.css").text
+    assert "@media (hover: none) { .tile-more { display: none !important; } }" in css  # no hover button on touch
+    assert "@media (hover: hover) { .press-tip { display: none !important; } }" in css  # no tip where there is a mouse
+
+
+def test_members_get_the_press_and_hold_tip_and_visitors_do_not(photos, member, app):
+    html = member.get("/albums/oweek").text
+    assert 'x-data="pressTip"' in html and "press and hold a photo" in html and '@click="dismiss()"' in html
+    visitor = app.test_client().get("/albums/oweek").text
+    assert "press-tip" not in visitor and "tile-more" not in visitor
+
+
+def test_no_alpine_attribute_starts_with_a_statement_keyword(photos, member):
+    # Alpine turns an attribute into `result = <expression>`, so `try {` or `const x` would be a syntax error.
+    html = member.get("/albums/oweek").text + member.get("/albums/").text + member.get("/bookmarks/strip").text
+    exprs = re.findall(r'(?:x-[a-z-]+|[@:][a-z.:-]+)="([^"]*)"', html)
+    assert exprs
+    bad = [e for e in exprs if re.match(r"\s*(try|let|const|var|for|while|switch|return|function)\b", e)]
+    assert bad == []
