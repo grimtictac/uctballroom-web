@@ -10,14 +10,20 @@
 <datalist id="people-list">{% for name in people_names %}<option value="{{ name }}">{% endfor %}</datalist>
 
 <div class="admin-toolbar" id="admin-toolbar">
-  <span id="sel-count" role="status">Click photos to select them</span>
+  <span class="muted">Click photos to select them</span>
   <button type="button" id="sel-all">Select all</button>
-  <button type="button" id="sel-none">Clear</button>
+  <button type="button" id="cover-edit">Frame featured photos</button>
+</div>
+
+<div class="admin-actions" id="sel-bar" role="region" aria-label="Selected photos" hidden>
+  <span id="sel-count" role="status">0 selected</span>
   <button type="button" id="sel-star">★ Feature</button>
   <button type="button" id="sel-unstar">Remove ★</button>
   <button type="button" id="sel-group">New group here</button>
-  <button type="button" id="cover-edit">Frame featured photos</button>
+  <button type="button" id="sel-block" title="The person in these photos would rather not be featured: keeps them out of the highlights and the featured photos">Keep out of highlights</button>
+  <button type="button" id="sel-allow" title="Allow these photos in the highlights and the featured photos again">Allow in highlights</button>
   <button type="button" id="sel-delete" class="danger">Delete</button>
+  <button type="button" id="sel-none">Clear</button>
 </div>
 
 <div id="grid" class="admin-grid">
@@ -34,10 +40,11 @@
   {% endif %}
   {% set ns.prev = gid %}
   {% endif %}
-  <div class="atile{% if p.id in featured %} is-featured{% endif %}" data-photo-id="{{ p.id }}" tabindex="0" role="checkbox" aria-checked="false"
+  <div class="atile{% if p.id in featured %} is-featured{% endif %}{% if p.no_feature %} is-blocked{% endif %}" data-photo-id="{{ p.id }}" tabindex="0" role="checkbox" aria-checked="false"
        style="background-image: url('{{ p.placeholder }}')">
     <img src="{{ photo_url(p, best_width(p, 400)) }}" width="{{ p.width }}" height="{{ p.height }}" loading="lazy" decoding="async"
          alt="{{ p.alt or p.caption or ('Photo ' ~ p.id) }}" draggable="false">
+    {% if p.no_feature %}<span class="atile-blocked" title="Kept out of the highlights and the featured photos" role="img" aria-label="Kept out of the highlights and the featured photos">Opted out</span>{% endif %}
     <a class="atile-open" href="{{ url_for('gallery.photo', photo_id=p.id) }}" target="_blank" rel="noopener" title="Open the photo" aria-label="Open the photo">↗</a>
   </div>
   {% endfor %}

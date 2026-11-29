@@ -6,8 +6,8 @@ from app.migrate import migrate
 
 def test_applies_and_is_idempotent(tmp_path):
     conn = db.connect(str(tmp_path / "m.db"))
-    assert migrate(conn, "migrations") == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 10
+    assert migrate(conn, "migrations") == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 11
     assert migrate(conn, "migrations") == []
 
 
@@ -74,9 +74,8 @@ def test_renaming_highlights_to_featured_keeps_the_rows_the_cascades_and_the_pan
 
     mdir = tmp_path / "mig"
     mdir.mkdir()
-    for f in sorted(Path("migrations").glob("0*.sql")):
-        if not f.name.startswith("010_"):
-            shutil.copy(f, mdir / f.name)
+    for f in sorted(Path("migrations").glob("00[1-9]_*.sql")):  # 001 to 009
+        shutil.copy(f, mdir / f.name)
     conn = db.connect(str(tmp_path / "m.db"))
     assert migrate(conn, str(mdir)) == [1, 2, 3, 4, 5, 6, 7, 8, 9]
     conn.execute("INSERT INTO albums (slug, title) VALUES ('x', 'X')")
@@ -101,4 +100,27 @@ def test_renaming_highlights_to_featured_keeps_the_rows_the_cascades_and_the_pan
     assert [r[0] for r in conn.execute("SELECT photo_id FROM album_featured")] == [2]
     conn.execute("DELETE FROM albums WHERE id = 1")
     assert conn.execute("SELECT COUNT(*) FROM album_featured").fetchone()[0] == 0
+    conn.close()
+
+
+def test_adding_the_no_feature_mark_changes_no_existing_photo(tmp_path):
+    import shutil
+    from pathlib import Path
+
+    mdir = tmp_path / "mig"
+    mdir.mkdir()
+    for f in sorted(Path("migrations").glob("0[01][0-9]_*.sql")):
+        if not f.name.startswith("011_"):
+            shutil.copy(f, mdir / f.name)
+    conn = db.connect(str(tmp_path / "m.db"))
+    assert migrate(conn, str(mdir)) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    conn.execute("INSERT INTO albums (slug, title) VALUES ('x', 'X')")
+    conn.execute("INSERT INTO photos (album_id, base_key, width, height) VALUES (1, 'k1', 10, 10), (1, 'k2', 10, 10)")
+    conn.commit()
+
+    shutil.copy(Path("migrations/011_photo_no_feature.sql"), mdir)
+    assert migrate(conn, str(mdir)) == [11]
+    assert [tuple(r) for r in conn.execute("SELECT base_key, no_feature FROM photos ORDER BY id")] == [("k1", 0), ("k2", 0)]  # all featurable
+    conn.execute("INSERT INTO photos (album_id, base_key, width, height) VALUES (1, 'k3', 10, 10)")
+    assert conn.execute("SELECT no_feature FROM photos WHERE base_key = 'k3'").fetchone()[0] == 0  # new photos too
     conn.close()

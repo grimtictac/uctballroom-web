@@ -1,4 +1,5 @@
 from flask import Blueprint, abort, current_app, jsonify, render_template, request, url_for
+from flask_login import login_required
 
 from ..db import get_db
 from ..storage import get_storage
@@ -77,6 +78,11 @@ def page_of(album, offset):
     return photos, (offset + size if has_more else None)
 
 
+def more_url(slug, next_offset):
+    """Where the paging marker fetches the next page of an album from, or None on the last page."""
+    return None if next_offset is None else url_for("gallery.album_photos", slug=slug, offset=next_offset)
+
+
 def group_context(layout, offset):
     """What the tile template needs to draw group headings for a page that starts at `offset`."""
     ids, group_of, _groups = layout
@@ -105,7 +111,7 @@ def album(slug):
     at = request.args.get("at", type=int)
     offset = ids.index(at) if at in ids else 0  # ?at=<photo> opens the album starting at that photo
     photos, next_offset = page_of(album, offset)
-    return render_template("gallery/album.html", album=album, photos=photos, next_offset=next_offset,
+    return render_template("gallery/album.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
                            jumped=offset > 0, index=album_index(conn, album, layout),
                            **group_context(layout, 0))
 
@@ -118,8 +124,31 @@ def album_photos(slug):
     offset = max(0, request.args.get("offset", 0, type=int))
     layout = queries.album_layout(conn, album["id"])
     photos, next_offset = page_of(album, offset)
-    return render_template("gallery/_page.html", album=album, photos=photos, next_offset=next_offset,
+    return render_template("gallery/_page.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
                            **group_context(layout, offset))
+
+
+def _highlights_page(offset):
+    """(photos, URL of the next page or None) for the highlights feed."""
+    size = current_app.config.get("GALLERY_PAGE_SIZE", 60)
+    photos, has_more = queries.highlight_photos(get_db(), size, offset)
+    return photos, url_for("gallery.highlights_photos", offset=offset + size) if has_more else None
+
+
+@bp.get("/highlights")
+@login_required
+def highlights():
+    """Photos members have liked, as a feed: for logged-in members only, with no counts and no names."""
+    photos, more = _highlights_page(0)
+    return render_template("gallery/highlights.html", photos=photos, more_url=more)
+
+
+@bp.get("/highlights/photos")
+@login_required
+def highlights_photos():
+    """htmx fragment: the next page of the highlights feed plus an out-of-band replacement of the paging marker."""
+    photos, more = _highlights_page(max(0, request.args.get("offset", 0, type=int)))
+    return render_template("gallery/_page.html", photos=photos, more_url=more)
 
 
 @bp.get("/photo/<int:photo_id>")

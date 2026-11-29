@@ -264,6 +264,28 @@ def _ints(value):
     return value
 
 
+@bp.post("/admin/photos/no-feature")
+def set_no_feature():
+    """Keep photos out of the highlights and the featured photos (the person in them would rather not be featured), or
+    allow them again. Marking also takes them out of the featured set at once. The photos stay in their albums."""
+    data = request.get_json(silent=True) or {}
+    ids, on = data.get("ids"), data.get("on")
+    if (not isinstance(ids, list) or not ids or len(ids) > MAX_DELETE or not isinstance(on, bool)
+            or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)):
+        abort(400)
+    ids = list(dict.fromkeys(ids))
+    conn = get_db()
+    marks = ",".join("?" * len(ids))
+    if {r[0] for r in conn.execute(f"SELECT id FROM photos WHERE id IN ({marks})", ids)} != set(ids):
+        abort(400)
+    conn.execute(f"UPDATE photos SET no_feature = ? WHERE id IN ({marks})", [int(on), *ids])
+    if on:
+        conn.execute(f"DELETE FROM album_featured WHERE photo_id IN ({marks})", ids)
+    conn.commit()
+    alog("%s photos %s", "kept out of highlights:" if on else "allowed in highlights:", ids)
+    return jsonify(ok=True, count=len(ids))
+
+
 @bp.post("/admin/albums/<slug>/featured")
 def edit_featured(slug):
     """Add photos to, or remove them from, an album's featured photos (the card cycles through them)."""
@@ -277,6 +299,10 @@ def edit_featured(slug):
             f"SELECT id FROM photos WHERE album_id = ? AND id IN ({marks})", [album["id"], *add])}
         if found != set(add):
             abort(400)
+        blocked = [r[0] for r in conn.execute(f"SELECT id FROM photos WHERE no_feature = 1 AND id IN ({marks})", add)]
+        if blocked:  # nothing has been changed yet
+            return jsonify(error=f"Kept out of highlights, so it can't be featured: photo{'s' if len(blocked) > 1 else ''} "
+                                 + ", ".join(map(str, blocked)) + "."), 400
     if remove:
         conn.execute(f"DELETE FROM album_featured WHERE album_id = ? AND photo_id IN ({','.join('?' * len(remove))})",
                      [album["id"], *remove])

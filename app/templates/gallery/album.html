@@ -26,37 +26,5 @@
 <p class="start-bar"><a class="btn btn-primary" href="{{ url_for('gallery.album', slug=album.slug) }}">&larr; Back to the start</a></p>
 <a class="back-fab btn btn-primary" href="{{ url_for('gallery.album', slug=album.slug) }}">&larr; Back to start</a>
 {% endif %}
-{% if current_user.is_authenticated %}
-<div class="grid-tools" x-data>
-  <p class="press-tip" x-data="pressTip" x-show="show" style="display: none">
-    Tip: press and hold a photo for more options, or tap Select to pick several.
-    <button type="button" aria-label="Dismiss the tip" @click="dismiss()">&times;</button>
-  </p>
-  <button class="select-button" type="button" aria-pressed="false" :aria-pressed="$store.selection.active"
-          @click="$store.selection.active ? $store.selection.done() : $store.selection.start()"
-          x-text="$store.selection.active ? 'Done' : 'Select'">Select</button>
-</div>
-<div class="select-bar" x-data x-show="$store.selection.active" style="display: none" role="region" aria-label="Selected photos">
-  <span class="select-count" role="status"><span x-text="$store.selection.count">0</span> selected</span>
-  <button type="button" class="btn btn-primary btn-sm" :disabled="$store.selection.count === 0" @click="$store.selection.apply(true)">Like</button>
-  <button type="button" class="btn btn-sm" :disabled="$store.selection.count === 0" @click="$store.selection.apply(false)">Remove like</button>
-  <button type="button" class="select-done" @click="$store.selection.done()">Done</button>
-</div>
-{% endif %}
-<div id="grid" class="grid" style="--row-h: {{ row_height }}px"{% if current_user.is_authenticated %}
-     x-data="gridTools" @click.capture="onClick($event)" :class="{ selecting: $store.selection.active }"
-     @pointerdown="pressStart($event)" @pointermove="pressMove($event); hover($event)" @pointerup="cancel()" @pointercancel="cancel()"
-     @pointerleave="leave()" @scroll.window="leave()" @contextmenu="onContextMenu($event)"{% endif %}>
-  {% if current_user.is_authenticated %}<button class="tile-more" type="button" aria-label="Photo options" aria-haspopup="menu" x-show="more.visible"
-          :style="{ left: more.x + 'px', top: more.y + 'px' }" style="display: none" @click="openMore()">&#8943;</button>{% endif %}
-  {% include "gallery/_tiles.html" %}
-</div>
-{% if current_user.is_authenticated %}
-<div id="tile-menu" class="tile-menu" popover x-data role="menu" aria-label="Photo options">
-  <button type="button" role="menuitem" @click="$store.menu.toggleLike()" x-text="$store.menu.liked() ? 'Remove like' : 'Like'">Like</button>
-  <button type="button" role="menuitem" @click="$store.menu.select()">Select</button>
-  <a role="menuitem" :href="$store.menu.original" target="_blank" rel="noopener" download @click="$store.menu.hide()">Download original</a>
-</div>
-{% endif %}
-{% include "gallery/_sentinel.html" %}
+{% include "gallery/_grid.html" %}
 {% endblock %}
