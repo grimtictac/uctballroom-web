@@ -402,20 +402,20 @@ p { margin: 0 0 1em; }
 /* ---- Join form: the field only bots fill in (off-screen, not display:none, which bots look for) ---- */
 .hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
 
-/* ---- Bookmarks ---- */
-.bookmarks-link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; position: relative; display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; margin-left: auto; color: var(--text); text-decoration: none; }
-.bookmarks-link + .account { margin-left: 0; }
-.bookmarks-link:hover { color: var(--accent); }
-.bookmarks-count { position: absolute; top: .1rem; right: -.1rem; min-width: 1.15rem; padding: 0 .3rem; border-radius: 999px; background: var(--accent);
+/* ---- Likes ---- */
+.likes-link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; position: relative; display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; margin-left: auto; color: var(--text); text-decoration: none; }
+.likes-link + .account { margin-left: 0; }
+.likes-link:hover { color: var(--accent); }
+.likes-count { position: absolute; top: .1rem; right: -.1rem; min-width: 1.15rem; padding: 0 .3rem; border-radius: 999px; background: var(--accent);
   color: var(--accent-ink); font-size: .7rem; font-weight: 700; line-height: 1.15rem; text-align: center; }
-.bookmark-group { margin-block: 1.5rem; }
-.bookmark-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
-.bookmark-item img { display: block; width: 100%; height: 11rem; object-fit: cover; border-radius: 3px; background-size: cover; }
-.bookmark-item form { margin-top: .25rem; }
-.bookmark-mark { position: absolute; z-index: 1; right: .4rem; bottom: .4rem; width: 1.7rem; height: 1.7rem; display: grid; place-items: center;
+.like-group { margin-block: 1.5rem; }
+.like-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+.like-item img { display: block; width: 100%; height: 11rem; object-fit: cover; border-radius: 3px; background-size: cover; }
+.like-item form { margin-top: .25rem; }
+.like-mark { position: absolute; z-index: 1; right: .4rem; bottom: .4rem; width: 1.7rem; height: 1.7rem; display: grid; place-items: center;
   border-radius: 50%; background: var(--accent); color: var(--accent-ink); pointer-events: none; }
-.bookmark-form { margin-block: 1rem; }
-.bookmark-form .btn { gap: .5rem; }
+.like-form { margin-block: 1rem; }
+.like-form .btn { gap: .5rem; }
 
 /* ---- Phone header: hamburger | logo | avatar in one row, nothing overlapping. This block comes last so it wins. ---- */
 .menu-button { position: relative; }
@@ -427,14 +427,14 @@ p { margin: 0 0 1em; }
   .logo-mark { height: 2.8rem; }
   .logo-text { font-size: .85rem; max-width: 18ch; }
   .account { margin-left: 0; }
-  .bookmarks-link { display: none; }  /* the count is on the menu button, and in the menu */
+  .likes-link { display: none; }  /* the count is on the menu button, and in the menu */
 }
 @media (min-width: 561px) { .menu-badge { display: none; } }
 
-/* ---- Lightbox: a bookmark button you can see, and a confirmation that the tap registered ---- */
-.pswp__button--bookmark-button .pswp__icn { filter: drop-shadow(0 0 3px rgb(0 0 0 / .7)); }
-.pswp__button--bookmark-button .pswp__icn path { stroke: #fff; stroke-width: 2.6; }
-.pswp__button--bookmark-button.is-bookmarked .pswp__icn path { fill: var(--accent); stroke: var(--accent); }
+/* ---- Lightbox: a like button you can see, and a confirmation that the tap registered ---- */
+.pswp__button--like-button .pswp__icn { filter: drop-shadow(0 0 3px rgb(0 0 0 / .7)); }
+.pswp__button--like-button .pswp__icn path { stroke: #fff; stroke-width: 2.2; }
+.pswp__button--like-button.is-liked .pswp__icn path { fill: var(--accent); stroke: var(--accent); }
 /* One toast for the whole site, in the browser's top layer so it shows above the lightbox too. */
 .toast { position: fixed; inset: auto auto 5.5rem 50%; margin: 0; transform: translateX(-50%); padding: .55rem 1.2rem; border: 0; border-radius: 999px;
   background: rgb(0 0 0 / .82); color: #fff; font-size: .95rem; font-weight: 600; white-space: nowrap; pointer-events: none;
@@ -442,7 +442,7 @@ p { margin: 0 0 1em; }
 .toast:popover-open { opacity: 1; }
 @starting-style { .toast:popover-open { opacity: 0; } }
 
-/* ---- Bookmarks sheet: slides up from the bottom, a side-scrolling strip (the photos are mostly portrait) ---- */
+/* ---- Likes sheet: slides up from the bottom, a side-scrolling strip (the photos are mostly portrait) ---- */
 .sheet { margin: 0; inset: auto 0 0 0; width: 100%; max-width: none; max-height: 75dvh; padding: 1rem var(--gutter) 1.6rem; border: 0;
   border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; background: var(--bg-elev); color: var(--text); box-shadow: var(--shadow);
   transform: translateY(100%); transition: transform .25s var(--ease), overlay .25s allow-discrete, display .25s allow-discrete; }
@@ -494,3 +494,6 @@ p { margin: 0 0 1em; }
 .press-tip button { margin-left: .3rem; padding: 0 .3rem; border: 0; background: none; color: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; }
 @media (hover: hover) { .press-tip { display: none !important; } }
 .grid-tools { align-items: center; }
+
+.like-note { margin: .2rem 0 1rem; font-size: .85rem; }
+.sheet .like-note { margin: .6rem 0 0; font-size: .8rem; }
