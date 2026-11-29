@@ -26,7 +26,21 @@
 <p class="start-bar"><a class="btn btn-primary" href="{{ url_for('gallery.album', slug=album.slug) }}">&larr; Back to the start</a></p>
 <a class="back-fab btn btn-primary" href="{{ url_for('gallery.album', slug=album.slug) }}">&larr; Back to start</a>
 {% endif %}
-<div id="grid" class="grid" style="--row-h: {{ row_height }}px">
+{% if current_user.is_authenticated %}
+<div class="grid-tools" x-data>
+  <button class="select-button" type="button" aria-pressed="false" :aria-pressed="$store.selection.active"
+          @click="$store.selection.active ? $store.selection.done() : $store.selection.start()"
+          x-text="$store.selection.active ? 'Done' : 'Select'">Select</button>
+</div>
+<div class="select-bar" x-data x-show="$store.selection.active" style="display: none" role="region" aria-label="Selected photos">
+  <span class="select-count" role="status"><span x-text="$store.selection.count">0</span> selected</span>
+  <button type="button" class="btn btn-primary btn-sm" :disabled="$store.selection.count === 0" @click="$store.selection.apply(true)">Bookmark</button>
+  <button type="button" class="btn btn-sm" :disabled="$store.selection.count === 0" @click="$store.selection.apply(false)">Remove bookmark</button>
+  <button type="button" class="select-done" @click="$store.selection.done()">Done</button>
+</div>
+{% endif %}
+<div id="grid" class="grid" style="--row-h: {{ row_height }}px"{% if current_user.is_authenticated %}
+     x-data="gridTools" @click.capture="onClick($event)" :class="{ selecting: $store.selection.active }"{% endif %}>
   {% include "gallery/_tiles.html" %}
 </div>
 {% include "gallery/_sentinel.html" %}

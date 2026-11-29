@@ -459,3 +459,20 @@ p { margin: 0 0 1em; }
 .sheet-remove { position: absolute; top: .3rem; right: .3rem; width: 1.7rem; height: 1.7rem; padding: 0; border: 0; border-radius: 50%;
   background: rgb(0 0 0 / .65); color: #fff; font-size: 1.15rem; line-height: 1; cursor: pointer; }
 .sheet-empty { margin: 1rem 0; }
+
+/* ---- Selection mode on an album ---- */
+.grid-tools { display: flex; justify-content: flex-end; margin: .2rem 0 .6rem; }
+.select-button { font: inherit; font-weight: 600; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  padding: .4rem 1.2rem; cursor: pointer; }
+.select-button:hover, .select-button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.grid.selecting .tile { cursor: copy; }
+.tile.is-picked { outline: 3px solid var(--accent); outline-offset: -3px; }
+.tile.is-picked::after { content: "✓"; position: absolute; top: .4rem; right: .4rem; width: 1.7rem; height: 1.7rem; display: grid; place-items: center;
+  border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.select-bar { position: fixed; z-index: 60; left: 50%; bottom: 1rem; transform: translateX(-50%); display: flex; gap: .6rem; align-items: center;
+  flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 1.5rem); padding: .6rem .9rem; background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); }
+.select-count { font-weight: 600; margin-right: .3rem; }
+.select-bar .btn { border: 1px solid var(--line); }
+.select-bar .btn:disabled { opacity: .45; cursor: default; }
+.select-done { font: inherit; color: var(--muted); background: none; border: 0; padding: .3rem .5rem; cursor: pointer; }

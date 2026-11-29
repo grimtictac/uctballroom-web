@@ -222,3 +222,23 @@ def test_the_sheet_and_its_openers_exist_for_members_only(photos, member, app):
     assert 'href="/bookmarks"' in html  # the sheet's "See all" still reaches the full page
     visitor = app.test_client().get("/albums/").text
     assert "bookmark-sheet" not in visitor and "sheet-strip" not in visitor
+
+
+# ---- Selection mode ----
+def test_members_get_a_select_button_an_action_bar_and_a_grid_that_handles_selection(photos, member):
+    html = member.get("/albums/oweek").text
+    assert 'class="select-button"' in html and 'x-text="$store.selection.active ? \'Done\' : \'Select\'"' in html
+    assert 'class="select-bar"' in html and "$store.selection.apply(true)" in html and "$store.selection.apply(false)" in html
+    grid = re.search(r'<div id="grid"[^>]*>', html, re.DOTALL).group(0)
+    assert 'x-data="gridTools"' in grid and '@click.capture="onClick($event)"' in grid
+    assert len(re.findall(r"'is-picked': \$store\.selection\.has\(\d+\)", html)) == 2  # every tile reflects the selection
+
+
+def test_visitors_see_none_of_it(photos, app):
+    html = app.test_client().get("/albums/oweek").text
+    assert "select-button" not in html and "select-bar" not in html and "gridTools" not in html and "is-picked" not in html
+
+
+def test_the_selection_marks_exist_in_the_stylesheet(photos, member):
+    css = member.get("/static/css/site.css").text
+    assert ".tile.is-picked" in css and ".select-bar" in css

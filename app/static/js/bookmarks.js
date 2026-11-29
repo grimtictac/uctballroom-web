@@ -58,4 +58,48 @@ document.addEventListener("alpine:init", () => {
 
     toggle(id) { return this.set([id], !this.has(id)); },
   });
+
+  // Selection mode on an album: tap photos to choose several, then bookmark or un-bookmark them together.
+  Alpine.store("selection", {
+    active: false,
+    ids: new Set(),
+
+    get count() { return this.ids.size; },
+    has(id) { return this.ids.has(Number(id)); },
+
+    start(id) {
+      this.active = true;
+      if (id !== undefined) this.ids.add(Number(id));
+    },
+    done() {
+      this.active = false;
+      this.ids = new Set();
+    },
+    toggle(id) {
+      id = Number(id);
+      if (this.ids.has(id)) this.ids.delete(id);
+      else this.ids.add(id);
+    },
+    // Bookmark (on) or un-bookmark (off) everything chosen, then clear the choice; the mode stays until Done.
+    async apply(on) {
+      const ids = [...this.ids];
+      if (!ids.length) return;
+      this.ids = new Set();
+      await Alpine.store("bookmarks").set(ids, on);
+    },
+  });
+
+  // Behaviour of an album's photo grid.
+  Alpine.data("gridTools", () => ({
+    // In selection mode a tap chooses the photo instead of opening it. Runs in the capture phase, before
+    // PhotoSwipe (which listens on the grid, bubbling) sees the click.
+    onClick(e) {
+      const tile = e.target.closest("a.tile");
+      const selection = Alpine.store("selection");
+      if (!tile || !selection.active) return;
+      e.preventDefault();
+      e.stopPropagation();
+      selection.toggle(tile.dataset.photoId);
+    },
+  }));
 });
