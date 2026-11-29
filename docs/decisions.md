@@ -78,7 +78,7 @@ still open (see `membership.md`).
 ## 2026-11-25 · Members-only photo features will need private originals
 
 **Context.** Accounts are also the foundation for members-only photo features: finding yourself,
-rating, curating, downloading. Highlights stay public and read-only.
+rating, curating, downloading. Featured photos stay public and read-only.
 
 **Note for later.** Photo files are currently public on the CDN. Restricting downloads will mean
 making originals private and handing out short-lived signed URLs.

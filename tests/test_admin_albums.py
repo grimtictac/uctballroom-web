@@ -43,17 +43,17 @@ def test_the_home_album_is_listed_for_admins_too(adm, client):
     assert 'data-slug="home"' in client.get("/admin/albums").text
 
 
-def test_edit_page_shows_every_photo_with_groups_names_and_highlights(adm, client):
+def test_edit_page_shows_every_photo_with_groups_names_and_featured_photos(adm, client):
     adm.config["GALLERY_PAGE_SIZE"] = 3  # the public page pages; this one must not
     make_album(adm, "a", 7)
     sign_in(client)
     start_group(client, "a", 1, ["Alice Smith", "Bob Jones"])
     start_group(client, "a", 5)
-    post(client, "/admin/albums/a/highlights", {"add": [2]})
+    post(client, "/admin/albums/a/featured", {"add": [2]})
     html = client.get("/admin/albums/a").text
     assert len(re.findall(r'class="atile[ "]', html)) == 7 and "hx-get" not in html
     assert names(html) == ["Alice Smith &amp; Bob Jones", "Unnamed group"]
-    assert html.count("is-highlight") == 1 and 'id="highlight-data"' in html
+    assert html.count("is-featured") == 1 and 'id="featured-data"' in html
     assert 'id="people-list"' in html and "Alice Smith" in html
     for control in ("sel-all", "sel-none", "sel-star", "sel-unstar", "sel-group", "sel-delete", "cover-edit"):
         assert f'id="{control}"' in html, control

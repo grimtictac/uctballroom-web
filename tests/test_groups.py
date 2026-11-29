@@ -89,7 +89,7 @@ def test_dancer_names_are_only_ever_on_the_admin_album_page(adm, client):
     sign_in(client)
     start_group(client, "a", 1, ["Alice Smith", "Bob Jones"])
     start_group(client, "a", 4, ["Cara Lee", "Dan Wu"])
-    post(client, "/admin/albums/a/highlights", {"add": [2, 5]})
+    post(client, "/admin/albums/a/featured", {"add": [2, 5]})
     edit = client.get("/admin/albums/a").text
     assert names(edit) == ["Alice Smith &amp; Bob Jones", "Cara Lee &amp; Dan Wu"]
     assert (edit.index('group-names">Alice Smith') < edit.index("albums/a/k0/")
@@ -160,12 +160,12 @@ def test_the_home_page_grid_is_unaffected(adm, client):
     assert html.count('class="tile"') == 3 and "grid-break" not in html and "group-head" not in html
 
 
-def test_the_index_is_the_highlights_in_album_order_without_names(adm, client):
+def test_the_index_is_the_featured_photos_in_album_order_without_names(adm, client):
     make_album(adm, "a", 8)
     sign_in(client)
     start_group(client, "a", 1, ["Alice Smith", "Bob Jones"])
     start_group(client, "a", 5, ["Cara Lee", "Dan Wu"])
-    post(client, "/admin/albums/a/highlights", {"add": [7, 2, 5]})  # added out of order
+    post(client, "/admin/albums/a/featured", {"add": [7, 2, 5]})  # added out of order
     html = client.get("/albums/a").text
     assert "index-names" not in html and "Alice Smith" not in html  # no names, not even for an admin
     links = re.findall(r'class="index-card" href="([^"]+)"', html)
@@ -173,7 +173,7 @@ def test_the_index_is_the_highlights_in_album_order_without_names(adm, client):
     assert html.index("album-index") < html.index('id="grid"')
 
 
-def test_no_highlights_means_no_index(adm, client):
+def test_no_featured_photos_means_no_index(adm, client):
     make_album(adm, "a", 3)
     assert "album-index" not in adm.test_client().get("/albums/a").text
 

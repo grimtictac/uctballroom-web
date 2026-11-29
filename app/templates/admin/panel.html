@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Panel · UCT Ballroom{% endblock %}
 {% block scripts %}
-<script type="module" src="{{ asset('js/highlights.js') }}"></script>
+<script type="module" src="{{ asset('js/featured.js') }}"></script>
 <script type="module" src="{{ asset('js/admin-panel.js') }}"></script>
 {% endblock %}
 {% block content %}
 <form id="panel-form" class="panel-form" data-save="{{ url_for('admin.save_settings') }}">
   <fieldset>
-    <legend>Album highlights</legend>
+    <legend>Featured photos</legend>
     <div class="panel-modes">
       {% for value, label in (('fade', 'Fade'), ('slide', 'Slide'), ('off', 'None')) %}
       <label><input type="radio" name="mode" value="{{ value }}"{% if settings.mode == value %} checked{% endif %}> {{ label }}</label>

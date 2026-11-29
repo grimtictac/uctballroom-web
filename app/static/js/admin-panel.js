@@ -1,10 +1,10 @@
-// Admin > Panel: how the album highlights are displayed on the albums page.
+// Admin > Panel: how the album cards' featured photos are displayed on the albums page.
 const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? "";
 const post = (url, body) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body) });
 const $ = (id) => document.getElementById(id);
 
-// ---- Panel: how the album highlights are displayed --------------------------------------------
+// ---- Panel: how the featured photos are displayed --------------------------------------------
 const panel = $("panel-form");
 if (panel) {
   const preview = document.querySelector(".panel-preview");
@@ -19,7 +19,7 @@ if (panel) {
     if (preview) {
       preview.dataset.mode = mode;
       preview.dataset.seconds = s;
-      preview.dispatchEvent(new Event("highlights:changed"));
+      preview.dispatchEvent(new Event("featured:changed"));
     }
   };
   panel.addEventListener("input", apply);

@@ -11,7 +11,7 @@ def storage(app):
 
 
 def seed(app, albums):
-    """albums: {slug: number of highlighted photos}"""
+    """albums: {slug: number of featured photos}"""
     conn = db.connect(app.config["DATABASE"])
     for slug, n in albums.items():
         aid = conn.execute("INSERT INTO albums (slug, title) VALUES (?, ?)", (slug, slug.title())).lastrowid
@@ -20,7 +20,7 @@ def seed(app, albums):
                 """INSERT INTO photos (album_id, base_key, width, height, placeholder, original_ext, variants)
                    VALUES (?, ?, 1800, 1200, 'data:image/webp;base64,AAAA', 'jpg', '400,800,1600')""",
                 (aid, f"albums/{slug}/k{i}")).lastrowid
-            conn.execute("INSERT INTO album_highlights (album_id, photo_id, position) VALUES (?, ?, ?)", (aid, pid, i))
+            conn.execute("INSERT INTO album_featured (album_id, photo_id, position) VALUES (?, ?, ?)", (aid, pid, i))
     conn.commit()
     conn.close()
 
@@ -46,7 +46,7 @@ def test_strip_interleaves_albums(app, storage, client):
     assert {t["album"] for t in tiles[:2]} == {"Big", "Small"}
 
 
-def test_home_renders_strip_only_with_highlights(app, storage, client):
+def test_home_renders_strip_only_with_featured_photos(app, storage, client):
     assert 'id="strip"' not in client.get("/").text
     seed(app, {"one": 2})
     html = client.get("/").text
