@@ -122,12 +122,14 @@ def create_app(test_config=None):
 
     from .admin import bp as admin_bp
     from .auth import bp as auth_bp
+    from .bookmarks import bp as bookmarks_bp
     from .gallery.routes import bp as gallery_bp
     from .members import bp as members_bp
     from .pages import bp as pages_bp
 
     app.register_blueprint(admin_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(bookmarks_bp)
     app.register_blueprint(members_bp)
     app.register_blueprint(pages_bp)
     app.register_blueprint(gallery_bp)
