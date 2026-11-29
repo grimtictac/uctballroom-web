@@ -9,6 +9,29 @@ __DOMAIN__ {
 		-Server
 	}
 
+	# Access log, read by deploy/goaccess-report.sh (JSON, which GoAccess parses as CADDY). Kept deliberately
+	# thin: client IPs are masked (IPv4 to /24, IPv6 to /48) so no single visitor is identifiable, cookies and
+	# credentials never reach the file, and old logs are rotated away. The query string stays (it carries
+	# ?source= for flyer tracking). Group-readable so the deploy user (in group caddy) can build reports.
+	log {
+		output file /var/log/caddy/access.log {
+			mode 0640
+			roll_size 10MiB
+			roll_keep 10
+			roll_keep_for 720h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip ip_mask 24 48
+				request>client_ip ip_mask 24 48
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				resp_headers>Set-Cookie delete
+			}
+		}
+	}
+
 	# Static files straight from disk, cached hard (fonts and vendored libs never change in place).
 	handle /static/* {
 		root * /srv/uctballroom/app/app

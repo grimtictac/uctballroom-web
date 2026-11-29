@@ -15,7 +15,7 @@ if ! swapon --show | grep -q .; then
 fi
 
 apt-get update -y
-apt-get install -y git curl sqlite3 ufw debian-keyring debian-archive-keyring apt-transport-https gpg
+apt-get install -y git curl sqlite3 goaccess ufw debian-keyring debian-archive-keyring apt-transport-https gpg
 
 # Caddy (official repo)
 if ! command -v caddy >/dev/null; then
@@ -37,6 +37,10 @@ if [ -f /root/.ssh/authorized_keys ] && [ ! -s /home/deploy/.ssh/authorized_keys
   cp /root/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys
 fi
 chown -R deploy:deploy /home/deploy/.ssh && chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/authorized_keys
+
+# Caddy's access log is group-readable (see the Caddyfile): let deploy read it to build GoAccess reports.
+mkdir -p /var/log/caddy && chown caddy:caddy /var/log/caddy
+usermod -aG caddy deploy
 
 # deploy may restart the app and reload Caddy, nothing else.
 cat > /etc/sudoers.d/deploy <<'SUDO'
