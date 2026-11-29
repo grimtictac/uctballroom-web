@@ -8,7 +8,7 @@ from flask import Blueprint, Response, current_app, render_template, url_for
 
 from .db import get_db
 from .gallery import queries
-from .gallery.routes import page_of, strip_tiles
+from .gallery.routes import more_url, page_of, strip_tiles
 
 bp = Blueprint("pages", __name__)
 
@@ -54,6 +54,6 @@ def home():
     conn = get_db()
     seed = random.randrange(1_000_000)
     tiles = strip_tiles(conn, seed, 0, queries.get_settings(conn)["strip_click"])
-    return render_template("home.html", album=album, photos=photos, next_offset=next_offset,
+    return render_template("home.html", album=album, photos=photos, more_url=more_url(album["slug"], next_offset) if album else None,
                            strip=tiles, strip_seed=seed, strip_next=len(tiles))
 

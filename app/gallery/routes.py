@@ -77,6 +77,11 @@ def page_of(album, offset):
     return photos, (offset + size if has_more else None)
 
 
+def more_url(slug, next_offset):
+    """Where the paging marker fetches the next page of an album from, or None on the last page."""
+    return None if next_offset is None else url_for("gallery.album_photos", slug=slug, offset=next_offset)
+
+
 def group_context(layout, offset):
     """What the tile template needs to draw group headings for a page that starts at `offset`."""
     ids, group_of, _groups = layout
@@ -105,7 +110,7 @@ def album(slug):
     at = request.args.get("at", type=int)
     offset = ids.index(at) if at in ids else 0  # ?at=<photo> opens the album starting at that photo
     photos, next_offset = page_of(album, offset)
-    return render_template("gallery/album.html", album=album, photos=photos, next_offset=next_offset,
+    return render_template("gallery/album.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
                            jumped=offset > 0, index=album_index(conn, album, layout),
                            **group_context(layout, 0))
 
@@ -118,7 +123,7 @@ def album_photos(slug):
     offset = max(0, request.args.get("offset", 0, type=int))
     layout = queries.album_layout(conn, album["id"])
     photos, next_offset = page_of(album, offset)
-    return render_template("gallery/_page.html", album=album, photos=photos, next_offset=next_offset,
+    return render_template("gallery/_page.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
                            **group_context(layout, offset))
 
 
