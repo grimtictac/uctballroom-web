@@ -1,4 +1,4 @@
-// Album cards with several highlight photos cycle between them: fade or slide, at the speed set in the admin panel.
+// Album cards with several featured photos cycle between them: fade or slide, at the speed set in the admin panel.
 // Reads data-mode ("fade" | "slide" | "off") and data-seconds from .album-list on every step, so changes apply live.
 const list = document.querySelector(".album-list");
 
@@ -22,7 +22,7 @@ if (list && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     if (slides.length < 2) continue;
     io.observe(cover);
     let current = 0;
-    // Later slides have no src until needed: an album can have dozens of highlights, and downloading them
+    // Later slides have no src until needed: an album can have dozens of featured photos, and downloading them
     // all up front would be heavy. Each slide is loaded one step before it is shown.
     const load = (img) => { if (!img.getAttribute("src")) img.src = img.dataset.src; };
     load(slides[1]); // so the first change doesn't wait on a download
@@ -66,5 +66,5 @@ if (list && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   }
 
   // The admin panel's preview announces changed settings.
-  list.addEventListener("highlights:changed", () => restarts.forEach((restart) => restart()));
+  list.addEventListener("featured:changed", () => restarts.forEach((restart) => restart()));
 }

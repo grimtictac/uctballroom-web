@@ -1,14 +1,14 @@
-// Admin > edit an album (desktop): select photos to delete or highlight, start groups, name the dancers in a
-// group, and frame the highlights shown on the album's card.
+// Admin > edit an album (desktop): select photos to delete or feature, start groups, name the dancers in a
+// group, and frame the featured photos shown on the album's card.
 const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? "";
 const post = (url, body) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body) });
 const $ = (id) => document.getElementById(id);
 
 const grid = $("grid");
-const hdata = $("highlight-data") ? JSON.parse($("highlight-data").textContent) : null;
+const hdata = $("featured-data") ? JSON.parse($("featured-data").textContent) : null;
 
-// ---- Select photos: click toggles; then delete them or add/remove them as highlights ------------------------
+// ---- Select photos: click toggles; then delete them or add/remove them as featured photos ------------------------
 const tiles = () => [...grid.querySelectorAll(".atile")];
 const chosen = () => grid.querySelectorAll(".atile.selected");
 const ids = () => [...chosen()].map((t) => Number(t.dataset.photoId));
@@ -50,15 +50,15 @@ del.addEventListener("click", async () => {
   location.reload(); // group markers may have moved on; reloading shows the true state
 });
 
-// Highlight / un-highlight the selected photos (in album order). Reloads so the frame dialog sees the new set.
-const highlight = (button, field) => button.addEventListener("click", async () => {
-  const r = await post(`/admin/albums/${hdata.slug}/highlights`, { [field]: ids() });
+// Feature / un-feature the selected photos (in album order). Reloads so the frame dialog sees the new set.
+const feature = (button, field) => button.addEventListener("click", async () => {
+  const r = await post(`/admin/albums/${hdata.slug}/featured`, { [field]: ids() });
   if (r.ok) return location.reload();
-  alert((await r.json().catch(() => ({}))).error || "Could not update the highlights.");
+  alert((await r.json().catch(() => ({}))).error || "Could not update the featured photos.");
 });
 if (hdata) {
-  highlight(star, "add");
-  highlight(unstar, "remove");
+  feature(star, "add");
+  feature(unstar, "remove");
   // A marker before the selected photo starts a new group (couple) that runs to the next marker.
   group.addEventListener("click", async () => {
     const [start] = ids();
@@ -69,7 +69,7 @@ if (hdata) {
 }
 refresh();
 
-// ---- Frame the highlights: drag each photo around inside the card, or show photos uncropped -----------------
+// ---- Frame the featured photos: drag each photo around inside the card, or show photos uncropped -----------------
 const frameButton = $("cover-edit");
 if (hdata && hdata.slides.length) {
   frameButton.addEventListener("click", () => {
@@ -138,7 +138,7 @@ if (hdata && hdata.slides.length) {
   });
 } else {
   frameButton.disabled = true;
-  frameButton.title = "Add a highlight first, or this album has no photos";
+  frameButton.title = "Feature a photo first, or this album has no photos";
 }
 
 // ---- Name the dancers in a group ------------------------------------------------------------------------------

@@ -75,7 +75,7 @@ def test_only_admin_members_get_the_admin_bits(adm, client):
 
 def test_admin_endpoints_look_missing_when_signed_out(adm, client):
     for url, body in (("/admin/photos/delete", {"ids": [1]}), ("/admin/albums/order", {"slugs": []}),
-                      ("/admin/albums/x/highlights", {"add": [1]}), ("/admin/albums/x/crop", {}),
+                      ("/admin/albums/x/featured", {"add": [1]}), ("/admin/albums/x/crop", {}),
                       ("/admin/settings", {"mode": "fade", "seconds": 4})):
         assert client.post(url, json=body).status_code == 404
 
@@ -152,7 +152,7 @@ def test_reorder_albums(adm, client):
     assert post(client, "/admin/albums/order", {"slugs": "x"}).status_code == 400
 
 
-def test_a_card_with_no_highlights_shows_its_cover_then_the_first_photo(adm, client):
+def test_a_card_with_no_featured_photos_shows_its_cover_then_the_first_photo(adm, client):
     make_album(adm, "a", 2)
     sign_in(client)
     assert 'class="slide is-active"' in client.get("/albums/").text.replace("slide is-active", 'slide is-active')
@@ -169,74 +169,74 @@ def test_a_card_with_no_highlights_shows_its_cover_then_the_first_photo(adm, cli
 
 
 
-def test_highlights_add_remove_and_order(adm, client):
+def test_featured_photos_add_remove_and_order(adm, client):
     make_album(adm, "a", 4)
     make_album(adm, "b", 2)
     sign_in(client)
-    r = post(client, "/admin/albums/a/highlights", {"add": [3, 1, 3]})
-    assert r.get_json() == {"ok": True, "highlights": [3, 1]}  # given order kept, repeats dropped
-    assert post(client, "/admin/albums/a/highlights", {"add": [4]}).get_json()["highlights"] == [3, 1, 4]
-    assert post(client, "/admin/albums/a/highlights", {"remove": [1]}).get_json()["highlights"] == [3, 4]
-    assert post(client, "/admin/albums/a/highlights", {"add": [5]}).status_code == 400  # photo 5 is in album b
+    r = post(client, "/admin/albums/a/featured", {"add": [3, 1, 3]})
+    assert r.get_json() == {"ok": True, "featured": [3, 1]}  # given order kept, repeats dropped
+    assert post(client, "/admin/albums/a/featured", {"add": [4]}).get_json()["featured"] == [3, 1, 4]
+    assert post(client, "/admin/albums/a/featured", {"remove": [1]}).get_json()["featured"] == [3, 4]
+    assert post(client, "/admin/albums/a/featured", {"add": [5]}).status_code == 400  # photo 5 is in album b
     for bad in ({"add": ["1"]}, {"add": 1}, {"remove": [True]}):
-        assert post(client, "/admin/albums/a/highlights", bad).status_code == 400
-    assert post(client, "/admin/albums/nope/highlights", {"add": [1]}).status_code == 404
+        assert post(client, "/admin/albums/a/featured", bad).status_code == 400
+    assert post(client, "/admin/albums/nope/featured", {"add": [1]}).status_code == 404
 
 
-def test_highlight_limit(adm, client, monkeypatch):
+def test_featured_limit(adm, client, monkeypatch):
     from app.gallery import queries
-    monkeypatch.setattr(queries, "MAX_HIGHLIGHTS", 3)
+    monkeypatch.setattr(queries, "MAX_FEATURED", 3)
     make_album(adm, "a", 6)
     sign_in(client)
-    assert post(client, "/admin/albums/a/highlights", {"add": [1, 2, 3]}).status_code == 200
-    r = post(client, "/admin/albums/a/highlights", {"add": [4]})
+    assert post(client, "/admin/albums/a/featured", {"add": [1, 2, 3]}).status_code == 200
+    r = post(client, "/admin/albums/a/featured", {"add": [4]})
     assert r.status_code == 400 and "at most 3" in r.get_json()["error"]
-    assert post(client, "/admin/albums/a/highlights", {"remove": [1], "add": [4]}).status_code == 200
+    assert post(client, "/admin/albums/a/featured", {"remove": [1], "add": [4]}).status_code == 200
 
 
-def test_a_big_album_can_have_a_highlight_per_couple(adm, client):
+def test_a_big_album_can_have_a_featured_photo_per_couple(adm, client):
     make_album(adm, "a", 60)
     sign_in(client)
-    assert post(client, "/admin/albums/a/highlights", {"add": list(range(1, 61))}).status_code == 200
+    assert post(client, "/admin/albums/a/featured", {"add": list(range(1, 61))}).status_code == 200
 
 
 def test_cards_load_only_the_first_slide_up_front(adm, client):
     make_album(adm, "a", 5)
     sign_in(client)
     post(client, "/admin/settings", {"mode": "fade", "seconds": 4, "shuffle": False})
-    post(client, "/admin/albums/a/highlights", {"add": [1, 2, 3, 4]})
+    post(client, "/admin/albums/a/featured", {"add": [1, 2, 3, 4]})
     html = client.get("/albums/").text
     assert html.count(' src="https://cdn.example/albums/a/') == 1 and html.count("data-src=") == 3
 
 
-def test_highlights_drive_the_card_and_the_tile_badges(adm, client):
+def test_featured_photos_drive_the_card_and_the_tile_badges(adm, client):
     make_album(adm, "a", 3)
     sign_in(client)
     post(client, "/admin/settings", {"mode": "fade", "seconds": 4, "shuffle": False})
-    post(client, "/admin/albums/a/highlights", {"add": [3, 2]})
+    post(client, "/admin/albums/a/featured", {"add": [3, 2]})
     html = client.get("/albums/").text
-    assert html.count('class="slide') == 2  # only the highlights, not photo 1
+    assert html.count('class="slide') == 2  # only the featured photos, not photo 1
     assert html.index("albums/a/k2/") < html.index("albums/a/k1/") and "albums/a/k0/" not in html
     assert html.count("is-active") == 1 and html.index("is-active") < html.index("albums/a/k1/")
     public = client.get("/albums/a").text
-    assert "data-highlight" not in public and "highlight-data" not in public  # the public tiles carry no admin marks
+    assert "data-featured" not in public and "featured-data" not in public  # the public tiles carry no admin marks
     edit = client.get("/admin/albums/a").text
-    assert edit.count("is-highlight") == 2
-    assert 'id="highlight-data"' in edit and '"fallback": false' in edit.replace('"fallback":false', '"fallback": false')
+    assert edit.count("is-featured") == 2
+    assert 'id="featured-data"' in edit and '"fallback": false' in edit.replace('"fallback":false', '"fallback": false')
 
 
-def test_deleting_a_photo_removes_it_from_the_highlights(adm, client):
+def test_deleting_a_photo_removes_it_from_the_featured_photos(adm, client):
     make_album(adm, "a", 3)
     sign_in(client)
-    post(client, "/admin/albums/a/highlights", {"add": [1, 2]})
+    post(client, "/admin/albums/a/featured", {"add": [1, 2]})
     post(client, "/admin/photos/delete", {"ids": [1]})
-    assert [r[0] for r in query(adm, "SELECT photo_id FROM album_highlights")] == [2]
+    assert [r[0] for r in query(adm, "SELECT photo_id FROM album_featured")] == [2]
 
 
-def test_each_highlight_keeps_its_own_framing(adm, client):
+def test_each_featured_photo_keeps_its_own_framing(adm, client):
     make_album(adm, "a", 2)
     sign_in(client)
-    post(client, "/admin/albums/a/highlights", {"add": [1, 2]})
+    post(client, "/admin/albums/a/featured", {"add": [1, 2]})
     r = post(client, "/admin/albums/a/crop", {"fit": "crop", "items": [{"photo_id": 1, "x": 10, "y": 80}, {"photo_id": 2, "x": 60.5, "y": 5}]})
     assert r.status_code == 200
     html = client.get("/albums/").text
@@ -280,7 +280,7 @@ def test_shuffle_is_on_by_default_and_can_be_switched_off(adm, client, monkeypat
     import random
     make_album(adm, "a", 4)
     sign_in(client)
-    post(client, "/admin/albums/a/highlights", {"add": [1, 2, 3, 4]})
+    post(client, "/admin/albums/a/featured", {"add": [1, 2, 3, 4]})
     monkeypatch.setattr(random, "shuffle", lambda seq: seq.reverse())  # a visible, repeatable "shuffle"
 
     def order():
@@ -299,7 +299,7 @@ def test_shuffle_is_on_by_default_and_can_be_switched_off(adm, client, monkeypat
 def test_shuffle_changes_which_photo_is_first_across_visits(adm, client):
     make_album(adm, "a", 6)
     sign_in(client)
-    post(client, "/admin/albums/a/highlights", {"add": [1, 2, 3, 4, 5, 6]})
+    post(client, "/admin/albums/a/featured", {"add": [1, 2, 3, 4, 5, 6]})
     firsts = set()
     for _ in range(40):
         html = client.get("/albums/").text
@@ -311,7 +311,7 @@ def test_panel_is_admin_only_and_shows_the_current_settings(adm, client):
     make_album(adm, "a", 2)
     assert client.get("/admin/panel").status_code == 404
     sign_in(client)
-    post(client, "/admin/albums/a/highlights", {"add": [1, 2]})
+    post(client, "/admin/albums/a/featured", {"add": [1, 2]})
     post(client, "/admin/settings", {"mode": "slide", "seconds": 7})
     html = client.get("/admin/panel").text
     assert 'value="slide" checked' in html and 'value="7"' in html
@@ -320,12 +320,12 @@ def test_panel_is_admin_only_and_shows_the_current_settings(adm, client):
 
 def test_framing_data_is_on_the_admin_album_page_only(adm, client):
     make_album(adm, "a", 2)
-    assert "highlight-data" not in client.get("/albums/a").text
+    assert "featured-data" not in client.get("/albums/a").text
     sign_in(client)
-    assert "highlight-data" not in client.get("/albums/a").text  # not on the public page, even for an admin
+    assert "featured-data" not in client.get("/albums/a").text  # not on the public page, even for an admin
     assert "Edit this album" in client.get("/albums/a").text and "/admin/albums/a" in client.get("/albums/a").text
     html = client.get("/admin/albums/a").text
-    assert 'id="highlight-data"' in html and '"slug": "a"' in html.replace('"slug":"a"', '"slug": "a"')
+    assert 'id="featured-data"' in html and '"slug": "a"' in html.replace('"slug":"a"', '"slug": "a"')
     assert 'draggable="true"' not in client.get("/albums/").text  # reordering lives on /admin/albums now
 
 

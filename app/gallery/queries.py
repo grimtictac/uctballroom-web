@@ -9,22 +9,22 @@ HOME_ALBUM = "home"  # slug of the album shown on the front page; it is not list
 PHOTO_ORDER = "p.sort_order IS NULL, p.sort_order, p.taken_at IS NULL, p.taken_at, p.id"
 
 
-MAX_HIGHLIGHTS = 200  # a safety limit; slides load on demand, so a big album can have one per couple
-DEFAULT_SETTINGS = {"highlight_mode": "fade", "highlight_seconds": "4", "highlight_shuffle": "1", "strip_click": "top"}
+MAX_FEATURED = 200  # a safety limit; slides load on demand, so a big album can have one per couple
+DEFAULT_SETTINGS = {"featured_mode": "fade", "featured_seconds": "4", "featured_shuffle": "1", "strip_click": "top"}
 STRIP_CLICKS = ("top", "photo")  # where a tapped strip photo leads: the album's start, or that photo
-HIGHLIGHT_MODES = ("fade", "slide", "off")
+FEATURED_MODES = ("fade", "slide", "off")
 
 
 def get_settings(conn):
     """The admin's display settings, with defaults for anything not set yet."""
     values = {**DEFAULT_SETTINGS, **{r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings")}}
-    return {"mode": values["highlight_mode"], "seconds": float(values["highlight_seconds"]),
-            "shuffle": values["highlight_shuffle"] == "1", "strip_click": values["strip_click"]}
+    return {"mode": values["featured_mode"], "seconds": float(values["featured_seconds"]),
+            "shuffle": values["featured_shuffle"] == "1", "strip_click": values["strip_click"]}
 
 
 def shuffled(albums, settings):
-    """With shuffle on, each visit sees each card's highlights in a fresh random order, so every
-    highlight gets a turn at being the first one shown (and none languishes at the end)."""
+    """With shuffle on, each visit sees each card's featured photos in a fresh random order, so every
+    featured photo gets a turn at being the first one shown (and none languishes at the end)."""
     if settings["shuffle"]:
         for a in albums:
             random.shuffle(a["slides"])
@@ -32,13 +32,13 @@ def shuffled(albums, settings):
 
 
 def strip_photos(conn, seed, offset, limit, exclude=HOME_ALBUM):
-    """A window onto the front-page strip: highlight photos from every album, interleaved so no big album
+    """A window onto the front-page strip: featured photos from every album, interleaved so no big album
     dominates, in an order fixed by `seed` (so later batches continue the same sequence). Wraps around at the end."""
     by_album = defaultdict(list)
     for r in conn.execute(
             """SELECT p.id, p.base_key, p.variants, p.placeholder, p.width, p.height,
                       a.id AS album_id, a.slug, a.title
-               FROM album_highlights h JOIN photos p ON p.id = h.photo_id JOIN albums a ON a.id = h.album_id
+               FROM album_featured h JOIN photos p ON p.id = h.photo_id JOIN albums a ON a.id = h.album_id
                WHERE a.slug != ? ORDER BY a.id, h.position""", (exclude or "",)):
         by_album[r["album_id"]].append(dict(r))
     rng = random.Random(seed)
@@ -83,12 +83,12 @@ def list_albums(conn, exclude=HOME_ALBUM):
             if r["cover_key"] else None
         )
         albums.append(d)
-    # Each card cycles through the album's highlight photos; with none chosen it shows the one cover.
+    # Each card cycles through the album's featured photos; with none chosen it shows the one cover.
     slides = defaultdict(list)
     for r in conn.execute(
             """SELECT h.album_id, h.x, h.y, p.id, p.base_key, p.variants, p.placeholder, p.width, p.height,
                       p.original_ext
-               FROM album_highlights h JOIN photos p ON p.id = h.photo_id ORDER BY h.album_id, h.position"""):
+               FROM album_featured h JOIN photos p ON p.id = h.photo_id ORDER BY h.album_id, h.position"""):
         slides[r["album_id"]].append(dict(r))
     for d in albums:
         d["slides"] = slides.get(d["id"]) or (
@@ -97,9 +97,9 @@ def list_albums(conn, exclude=HOME_ALBUM):
 
 
 def album_slides(conn, album):
-    """(slides, is_fallback): the album's highlight photos with their framing, or its single cover."""
+    """(slides, is_fallback): the album's featured photos with their framing, or its single cover."""
     rows = conn.execute(
-        """SELECT p.*, h.x, h.y FROM album_highlights h JOIN photos p ON p.id = h.photo_id
+        """SELECT p.*, h.x, h.y FROM album_featured h JOIN photos p ON p.id = h.photo_id
            WHERE h.album_id = ? ORDER BY h.position""", (album["id"],)).fetchall()
     if rows:
         return [dict(r) for r in rows], False
@@ -130,8 +130,8 @@ def album_layout(conn, album_id):
     return ids, group_of, groups
 
 
-def highlight_ids(conn, album_id):
-    return {r[0] for r in conn.execute("SELECT photo_id FROM album_highlights WHERE album_id = ?", (album_id,))}
+def featured_ids(conn, album_id):
+    return {r[0] for r in conn.execute("SELECT photo_id FROM album_featured WHERE album_id = ?", (album_id,))}
 
 
 def album_cover(conn, album):

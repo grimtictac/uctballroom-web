@@ -6,8 +6,8 @@ from app.migrate import migrate
 
 def test_applies_and_is_idempotent(tmp_path):
     conn = db.connect(str(tmp_path / "m.db"))
-    assert migrate(conn, "migrations") == [1, 2, 3, 4, 5, 6, 7, 8, 9]
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
+    assert migrate(conn, "migrations") == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 10
     assert migrate(conn, "migrations") == []
 
 
@@ -65,4 +65,40 @@ def test_renaming_bookmarks_to_likes_keeps_every_row_and_the_cascades(tmp_path):
     assert [tuple(r) for r in conn.execute("SELECT user_id, photo_id FROM likes")] == [(1, 1)]
     conn.execute("DELETE FROM users WHERE id = 1")
     assert conn.execute("SELECT COUNT(*) FROM likes").fetchone()[0] == 0
+    conn.close()
+
+
+def test_renaming_highlights_to_featured_keeps_the_rows_the_cascades_and_the_panel_settings(tmp_path):
+    import shutil
+    from pathlib import Path
+
+    mdir = tmp_path / "mig"
+    mdir.mkdir()
+    for f in sorted(Path("migrations").glob("0*.sql")):
+        if not f.name.startswith("010_"):
+            shutil.copy(f, mdir / f.name)
+    conn = db.connect(str(tmp_path / "m.db"))
+    assert migrate(conn, str(mdir)) == [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    conn.execute("INSERT INTO albums (slug, title) VALUES ('x', 'X')")
+    conn.execute("INSERT INTO photos (album_id, base_key, width, height) VALUES (1, 'k1', 10, 10), (1, 'k2', 10, 10)")
+    conn.execute("INSERT INTO album_highlights (album_id, photo_id, position, x, y) VALUES (1, 1, 1, 10, 20), (1, 2, 2, 60, 70)")
+    conn.executemany("INSERT INTO settings (key, value) VALUES (?, ?)",
+                     [("highlight_mode", "slide"), ("highlight_seconds", "7"), ("highlight_shuffle", "0"), ("strip_click", "photo")])
+    conn.commit()
+
+    shutil.copy(Path("migrations/010_rename_highlights_to_featured.sql"), mdir)
+    assert migrate(conn, str(mdir)) == [10]
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert "album_featured" in tables and "album_highlights" not in tables
+    assert [tuple(r) for r in conn.execute("SELECT photo_id, position, x, y FROM album_featured ORDER BY position")] == [(1, 1, 10, 20), (2, 2, 60, 70)]
+    indexes = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+    assert "idx_album_featured_order" in indexes and "idx_album_highlights_order" not in indexes
+    # what the admin chose in the Panel is still there, under the new names; unrelated settings are untouched
+    assert {r[0]: r[1] for r in conn.execute("SELECT key, value FROM settings")} == {
+        "featured_mode": "slide", "featured_seconds": "7", "featured_shuffle": "0", "strip_click": "photo"}
+    # the foreign keys still cascade
+    conn.execute("DELETE FROM photos WHERE id = 1")
+    assert [r[0] for r in conn.execute("SELECT photo_id FROM album_featured")] == [2]
+    conn.execute("DELETE FROM albums WHERE id = 1")
+    assert conn.execute("SELECT COUNT(*) FROM album_featured").fetchone()[0] == 0
     conn.close()

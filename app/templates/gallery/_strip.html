@@ -1,4 +1,4 @@
-<section class="strip-wrap" aria-label="Photo highlights">
+<section class="strip-wrap" aria-label="Featured photos">
   <div class="strip" id="strip" data-url="{{ url_for('gallery.strip') }}" data-seed="{{ strip_seed }}" data-next="{{ strip_next }}">
     {% for t in strip %}
     <a class="strip-tile" href="{{ t.href }}" data-top="{{ t.top }}" data-album="{{ t.album }}"

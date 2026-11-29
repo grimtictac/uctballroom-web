@@ -225,7 +225,7 @@ def order_albums():
     return jsonify(ok=True)
 
 
-def highlight_data(conn, album):
+def featured_data(conn, album):
     """What the admin's framing dialog needs (None for everyone else)."""
     if not g.get("admin"):
         return None
@@ -243,15 +243,15 @@ def albums():
 
 @bp.get("/admin/albums/<slug>")
 def album_edit(slug):
-    """One album, all its photos on one page, with the tools: highlights, groups and dancer names, delete."""
+    """One album, all its photos on one page, with the tools: featured photos, groups and dancer names, delete."""
     conn = get_db()
     album = queries.get_album(conn, slug) or abort(404)
     _ids, group_of, groups = queries.album_layout(conn, album["id"])
     photos = conn.execute(
         f"SELECT p.* FROM photos p WHERE p.album_id = ? ORDER BY {queries.PHOTO_ORDER}", (album["id"],)).fetchall()
     return render_template("admin/album.html", album=album, photos=photos, gmap=group_of, ginfo=groups,
-                           highlights=queries.highlight_ids(conn, album["id"]),
-                           highlight_data=highlight_data(conn, album), people_names=people.all_people(conn))
+                           featured=queries.featured_ids(conn, album["id"]),
+                           featured_data=featured_data(conn, album), people_names=people.all_people(conn))
 
 
 def _album(slug):
@@ -264,9 +264,9 @@ def _ints(value):
     return value
 
 
-@bp.post("/admin/albums/<slug>/highlights")
-def edit_highlights(slug):
-    """Add photos to, or remove them from, an album's highlights (the card cycles through them)."""
+@bp.post("/admin/albums/<slug>/featured")
+def edit_featured(slug):
+    """Add photos to, or remove them from, an album's featured photos (the card cycles through them)."""
     album = _album(slug)
     data = request.get_json(silent=True) or {}
     add, remove = _ints(data.get("add", [])), _ints(data.get("remove", []))
@@ -278,24 +278,24 @@ def edit_highlights(slug):
         if found != set(add):
             abort(400)
     if remove:
-        conn.execute(f"DELETE FROM album_highlights WHERE album_id = ? AND photo_id IN ({','.join('?' * len(remove))})",
+        conn.execute(f"DELETE FROM album_featured WHERE album_id = ? AND photo_id IN ({','.join('?' * len(remove))})",
                      [album["id"], *remove])
-    have = {r[0] for r in conn.execute("SELECT photo_id FROM album_highlights WHERE album_id = ?", (album["id"],))}
+    have = {r[0] for r in conn.execute("SELECT photo_id FROM album_featured WHERE album_id = ?", (album["id"],))}
     new = [pid for pid in dict.fromkeys(add) if pid not in have]  # keeps the order given, drops repeats
-    if len(have) + len(new) > queries.MAX_HIGHLIGHTS:
+    if len(have) + len(new) > queries.MAX_FEATURED:
         conn.rollback()
-        return jsonify(error=f"An album can have at most {queries.MAX_HIGHLIGHTS} highlights."), 400
-    position = conn.execute("SELECT COALESCE(MAX(position), 0) FROM album_highlights WHERE album_id = ?",
+        return jsonify(error=f"An album can have at most {queries.MAX_FEATURED} featured photos."), 400
+    position = conn.execute("SELECT COALESCE(MAX(position), 0) FROM album_featured WHERE album_id = ?",
                             (album["id"],)).fetchone()[0]
     for pid in new:
         position += 1
-        conn.execute("INSERT INTO album_highlights (album_id, photo_id, position) VALUES (?, ?, ?)",
+        conn.execute("INSERT INTO album_featured (album_id, photo_id, position) VALUES (?, ?, ?)",
                      (album["id"], pid, position))
     conn.commit()
-    alog("changed highlights of %s: added %s, removed %s", slug, new or "none", remove or "none")
+    alog("changed featured photos of %s: added %s, removed %s", slug, new or "none", remove or "none")
     ids = [r[0] for r in conn.execute(
-        "SELECT photo_id FROM album_highlights WHERE album_id = ? ORDER BY position", (album["id"],))]
-    return jsonify(ok=True, highlights=ids)
+        "SELECT photo_id FROM album_featured WHERE album_id = ? ORDER BY position", (album["id"],))]
+    return jsonify(ok=True, featured=ids)
 
 
 def _percent(value):
@@ -310,7 +310,7 @@ def _percent(value):
 
 @bp.post("/admin/albums/<slug>/crop")
 def set_crop(slug):
-    """Save how each highlight is framed in the card, and whether the card shows photos whole."""
+    """Save how each featured photo is framed in the card, and whether the card shows photos whole."""
     album = _album(slug)
     data = payload()
     fit = data.get("fit")
@@ -324,14 +324,14 @@ def set_crop(slug):
         for item in items:
             if not isinstance(item, dict) or not isinstance(item.get("photo_id"), int):
                 abort(400)
-            conn.execute("UPDATE album_highlights SET x = ?, y = ? WHERE album_id = ? AND photo_id = ?",
+            conn.execute("UPDATE album_featured SET x = ?, y = ? WHERE album_id = ? AND photo_id = ?",
                          (_percent(item.get("x")), _percent(item.get("y")), album["id"], item["photo_id"]))
-    else:  # no highlights chosen: the single fallback cover is framed on the album itself
+    else:  # no featured photos chosen: the single fallback cover is framed on the album itself
         conn.execute("UPDATE albums SET cover_x = ?, cover_y = ? WHERE id = ?",
                      (_percent(data.get("x")), _percent(data.get("y")), album["id"]))
     conn.execute("UPDATE albums SET cover_fit = ? WHERE id = ?", (fit, album["id"]))
     conn.commit()
-    alog("reframed the highlights of %s (%s)", slug, fit)
+    alog("reframed the featured photos of %s (%s)", slug, fit)
     return jsonify(ok=True)
 
 
@@ -352,13 +352,13 @@ def save_settings():
         seconds = float(data.get("seconds"))
     except (TypeError, ValueError):
         abort(400)
-    if mode not in queries.HIGHLIGHT_MODES or not 1.5 <= seconds <= 30:
+    if mode not in queries.FEATURED_MODES or not 1.5 <= seconds <= 30:
         abort(400)
-    values = [("highlight_mode", mode), ("highlight_seconds", f"{seconds:g}")]
+    values = [("featured_mode", mode), ("featured_seconds", f"{seconds:g}")]
     if "shuffle" in data:  # optional, so older callers leave it as it is
         if not isinstance(data["shuffle"], bool):
             abort(400)
-        values.append(("highlight_shuffle", "1" if data["shuffle"] else "0"))
+        values.append(("featured_shuffle", "1" if data["shuffle"] else "0"))
     if "strip_click" in data:  # optional, like shuffle
         if data["strip_click"] not in queries.STRIP_CLICKS:
             abort(400)

@@ -84,7 +84,7 @@ def group_context(layout, offset):
 
 
 def album_index(conn, album, layout):
-    """The highlights as an index of the album, in album order. Dancer names are never shown publicly: they only
+    """The featured photos as an index of the album, in album order. Dancer names are never shown publicly: they only
     appear on the admin album page."""
     ids = layout[0]
     slides, fallback = queries.album_slides(conn, album)
