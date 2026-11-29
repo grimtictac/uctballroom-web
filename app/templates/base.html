@@ -28,6 +28,7 @@
       {% if current_user.is_authenticated %}
       <button class="menu-button" type="button" popovertarget="drawer" aria-label="Open the menu" aria-controls="drawer">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span class="menu-badge" aria-hidden="true" x-data x-text="$store.bookmarks.count" x-show="$store.bookmarks.count > 0"{% if not bookmark_count() %} style="display: none"{% endif %} data-bookmark-count>{{ bookmark_count() }}</span>
       </button>
       {% endif %}
       <a class="brand" href="{{ url_for('pages.home') }}" aria-label="UCT Ballroom and Latin Dancing Society home">{% include "_logo.html" %}</a>

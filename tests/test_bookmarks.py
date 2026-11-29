@@ -108,7 +108,7 @@ def test_the_form_only_redirects_within_the_site(photos, member):
 def test_the_header_and_menu_show_the_count(photos, member):
     change(member, add=[1, 2, 3])
     html = member.get("/albums/").text
-    assert html.count('data-bookmark-count>3<') == 2  # the header badge and the menu entry
+    assert html.count('data-bookmark-count>3<') == 3  # the header icon, the menu button's badge and the menu entry
     assert 'href="/bookmarks"' in html
 
 

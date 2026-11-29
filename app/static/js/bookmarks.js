@@ -22,7 +22,7 @@ document.addEventListener("alpine:init", () => {
       const ids = photoIds.map(Number);
       const before = new Set(this.ids);
       for (const id of ids) (on ? this.ids.add(id) : this.ids.delete(id));
-      document.dispatchEvent(new CustomEvent("bookmarks:changed"));
+      document.dispatchEvent(new CustomEvent("bookmarks:changed", { detail: { ids, on } }));
       let ok = false;
       try {
         const r = await send(on ? ids : [], on ? [] : ids);
@@ -31,7 +31,7 @@ document.addEventListener("alpine:init", () => {
       } catch { /* offline: handled below */ }
       if (!ok) {
         this.ids = before;
-        document.dispatchEvent(new CustomEvent("bookmarks:changed"));
+        document.dispatchEvent(new CustomEvent("bookmarks:changed", { detail: { ids, on: !on, reverted: true } }));
         alert("Could not save your bookmark. Check your connection and try again.");
       }
       return ok;
