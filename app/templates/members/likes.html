@@ -2,8 +2,9 @@
 {% block title %}Your likes · UCT Ballroom{% endblock %}
 {% block content %}
 <h1>Your likes</h1>
+{% include "members/_featuring_note.html" %}
 {% if not total %}
-<p class="muted">You haven't liked any photos yet. Open a photo in any album and tap the like to keep it here.</p>
+<p class="muted">You haven't liked any photos yet. Open a photo in any album and tap the heart to like it.</p>
 <p><a class="btn btn-primary" href="{{ url_for('gallery.albums') }}">Browse the albums</a></p>
 {% else %}
 <p class="muted">{{ total }} photo{{ '' if total == 1 else 's' }} liked, across {{ albums | length }} album{{ '' if albums | length == 1 else 's' }}. Only you can see these.</p>

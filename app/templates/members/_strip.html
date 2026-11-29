@@ -1,5 +1,5 @@
 {% if not photos %}
-<p class="muted sheet-empty">Nothing liked yet. <a href="{{ url_for('gallery.albums') }}">Browse the albums</a> and tap the like on a photo.</p>
+<p class="muted sheet-empty">Nothing liked yet. <a href="{{ url_for('gallery.albums') }}">Browse the albums</a> and tap the heart on a photo.</p>
 {% else %}
 <ul class="sheet-list">
   {% for p in photos %}

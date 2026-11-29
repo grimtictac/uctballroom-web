@@ -299,3 +299,41 @@ def test_no_alpine_attribute_starts_with_a_statement_keyword(photos, member):
     assert exprs
     bad = [e for e in exprs if re.match(r"\s*(try|let|const|var|for|while|switch|return|function)\b", e)]
     assert bad == []
+
+
+# ---- Wording, icons and the featuring note ----
+NOTE = "Photos you like may be featured on the front page of the site and at our stand during Oweek."
+
+
+def test_the_likes_page_and_the_sheet_both_say_photos_may_be_featured(photos, member):
+    assert NOTE in member.get("/likes").text  # also when there is nothing liked yet
+    change(member, add=[1])
+    assert NOTE in member.get("/likes").text
+    sheet = re.search(r'<aside id="like-sheet".*?</aside>', member.get("/albums/").text, re.DOTALL).group(0)
+    assert NOTE in sheet and "Let us know if you'd rather not." in sheet
+
+
+def test_visitors_never_see_the_note(photos, app):
+    assert NOTE not in app.test_client().get("/albums/oweek").text
+
+
+def test_every_icon_is_a_heart_and_none_is_a_bookmark_flag(photos, member):
+    heart = "M12 21.35l-1.45-1.32"
+    pages = [member.get(p).text for p in ("/albums/", "/albums/oweek", "/photo/1")]
+    assert all(heart in html for html in pages)  # header, tile badge, photo page button
+    assert heart in member.get("/static/js/gallery.js").text  # the lightbox button
+    old_flag = "M6 3h12v18l-6-4.5L6 21z"
+    assert not any(old_flag in html for html in pages) and old_flag not in member.get("/static/js/gallery.js").text
+
+
+def test_the_words_say_like_not_bookmark(photos, member):
+    change(member, add=[1])
+    for path in ("/albums/", "/albums/oweek", "/photo/1", "/likes", "/likes/strip"):
+        assert "ookmark" not in member.get(path).text, path
+    js = member.get("/static/js/likes.js").text
+    assert '"Liked"' in js and '"Like removed"' in js and "likes removed" in js and "ookmark" not in js
+
+
+def test_the_empty_states_point_at_the_heart(photos, member):
+    assert "tap the heart to like it" in member.get("/likes").text
+    assert "tap the heart on a photo" in member.get("/likes/strip").text

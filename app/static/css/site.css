@@ -433,7 +433,7 @@ p { margin: 0 0 1em; }
 
 /* ---- Lightbox: a like button you can see, and a confirmation that the tap registered ---- */
 .pswp__button--like-button .pswp__icn { filter: drop-shadow(0 0 3px rgb(0 0 0 / .7)); }
-.pswp__button--like-button .pswp__icn path { stroke: #fff; stroke-width: 2.6; }
+.pswp__button--like-button .pswp__icn path { stroke: #fff; stroke-width: 2.2; }
 .pswp__button--like-button.is-liked .pswp__icn path { fill: var(--accent); stroke: var(--accent); }
 /* One toast for the whole site, in the browser's top layer so it shows above the lightbox too. */
 .toast { position: fixed; inset: auto auto 5.5rem 50%; margin: 0; transform: translateX(-50%); padding: .55rem 1.2rem; border: 0; border-radius: 999px;
@@ -494,3 +494,6 @@ p { margin: 0 0 1em; }
 .press-tip button { margin-left: .3rem; padding: 0 .3rem; border: 0; background: none; color: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; }
 @media (hover: hover) { .press-tip { display: none !important; } }
 .grid-tools { align-items: center; }
+
+.like-note { margin: .2rem 0 1rem; font-size: .85rem; }
+.sheet .like-note { margin: .6rem 0 0; font-size: .8rem; }
