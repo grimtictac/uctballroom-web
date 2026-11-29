@@ -23,6 +23,11 @@ const refresh = () => {
   $("sel-count").textContent = `${n} selected`;
   del.textContent = n ? `Delete ${n}` : "Delete";
   group.disabled = n !== 1; // a group marker starts at exactly one photo
+  // Only the opt-out button that makes sense for the selection: "Keep out" if any photo is still allowed, "Allow" if any is
+  // kept out (a mixed selection shows both).
+  const picked = [...chosen()];
+  block.hidden = !picked.some((t) => !t.classList.contains("is-blocked"));
+  allow.hidden = !picked.some((t) => t.classList.contains("is-blocked"));
 };
 
 const toggle = (tile) => {
@@ -51,13 +56,13 @@ del.addEventListener("click", async () => {
   location.reload(); // group markers may have moved on; reloading shows the true state
 });
 
-// "Don't feature": the person in these photos would rather not be featured. It takes them out of the featured set
-// and keeps them out of the members' highlights; the photos stay in the album. "Allow featuring" undoes the mark.
+// "Keep out of highlights": the person in these photos would rather not be featured. It takes them out of the featured set
+// and keeps them out of the members' highlights; the photos stay in the album. "Allow in highlights" undoes it.
 const noFeature = (button, on) => button.addEventListener("click", async () => {
   const picked = [...chosen()];
   if (!picked.length) return;
   if (on && picked.some((t) => t.classList.contains("is-featured")) &&
-      !confirm("Some of these are featured. Marking them takes them out of the featured set. Go ahead?")) return;
+      !confirm("Some of these are featured. Keeping them out of highlights also takes them out of the featured set. Go ahead?")) return;
   const r = await post("/admin/photos/no-feature", { ids: picked.map((t) => Number(t.dataset.photoId)), on });
   if (!r.ok) return alert("Could not update the photos. Try again.");
   location.reload();

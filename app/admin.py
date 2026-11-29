@@ -266,8 +266,8 @@ def _ints(value):
 
 @bp.post("/admin/photos/no-feature")
 def set_no_feature():
-    """Mark photos "don't feature" (the person in them would rather not be featured), or allow featuring again.
-    Marking also takes them out of the featured set at once. The photos stay in their albums."""
+    """Keep photos out of the highlights and the featured photos (the person in them would rather not be featured), or
+    allow them again. Marking also takes them out of the featured set at once. The photos stay in their albums."""
     data = request.get_json(silent=True) or {}
     ids, on = data.get("ids"), data.get("on")
     if (not isinstance(ids, list) or not ids or len(ids) > MAX_DELETE or not isinstance(on, bool)
@@ -282,7 +282,7 @@ def set_no_feature():
     if on:
         conn.execute(f"DELETE FROM album_featured WHERE photo_id IN ({marks})", ids)
     conn.commit()
-    alog("%s photos %s", "marked \"don't feature\"" if on else "allowed featuring of", ids)
+    alog("%s photos %s", "kept out of highlights:" if on else "allowed in highlights:", ids)
     return jsonify(ok=True, count=len(ids))
 
 
@@ -301,7 +301,7 @@ def edit_featured(slug):
             abort(400)
         blocked = [r[0] for r in conn.execute(f"SELECT id FROM photos WHERE no_feature = 1 AND id IN ({marks})", add)]
         if blocked:  # nothing has been changed yet
-            return jsonify(error=f"Marked \"don't feature\", so it can't be featured: photo{'s' if len(blocked) > 1 else ''} "
+            return jsonify(error=f"Kept out of highlights, so it can't be featured: photo{'s' if len(blocked) > 1 else ''} "
                                  + ", ".join(map(str, blocked)) + "."), 400
     if remove:
         conn.execute(f"DELETE FROM album_featured WHERE album_id = ? AND photo_id IN ({','.join('?' * len(remove))})",

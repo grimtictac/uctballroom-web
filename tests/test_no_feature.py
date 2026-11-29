@@ -69,7 +69,7 @@ def test_featuring_refuses_a_marked_photo_and_changes_nothing_else_in_that_reque
     sign_in(client)
     post(client, "/admin/photos/no-feature", {"ids": [2], "on": True})
     r = post(client, "/admin/albums/a/featured", {"add": [1, 2, 3]})
-    assert r.status_code == 400 and "don't feature" in r.get_json()["error"] and "2" in r.get_json()["error"]
+    assert r.status_code == 400 and "Kept out of highlights" in r.get_json()["error"] and "2" in r.get_json()["error"]
     assert featured(adm) == []  # photos 1 and 3 were not added either: the whole request was refused
     assert post(client, "/admin/albums/a/featured", {"add": [1, 3]}).status_code == 200  # the others are fine
     assert featured(adm) == [(1, 1), (1, 3)]
@@ -132,8 +132,8 @@ def test_the_edit_page_has_the_two_buttons_and_the_script_calls_the_route(adm, c
     make_album(adm, "a", 2)
     sign_in(client)
     html = client.get("/admin/albums/a").text
-    assert 'id="sel-block"' in html and "Don't feature" in html
-    assert 'id="sel-allow"' in html and "Allow featuring" in html
+    assert 'id="sel-block"' in html and "Keep out of highlights" in html
+    assert 'id="sel-allow"' in html and "Allow in highlights" in html
     js = client.get("/static/js/admin-album.js").text
     assert "/admin/photos/no-feature" in js and 'noFeature(block, true)' in js and "noFeature(allow, false)" in js
 
@@ -145,7 +145,7 @@ def test_marked_photos_show_a_badge_and_unmarked_ones_do_not(adm, client):
     html = client.get("/admin/albums/a").text
     assert html.count("atile-blocked") == 1 and html.count("is-blocked") == 1
     tile2 = html[html.index('data-photo-id="2"') - 80: html.index('data-photo-id="3"')]
-    assert "is-blocked" in tile2 and "Marked don't feature" in tile2
+    assert "is-blocked" in tile2 and "Opted out" in tile2 and "Kept out of the highlights" in tile2
 
 
 def test_a_photo_can_be_both_featured_by_history_and_marked_and_the_page_still_renders(adm, client):
@@ -163,7 +163,9 @@ def test_the_public_album_page_shows_no_mark_to_anyone(adm, client):
     post(client, "/admin/photos/no-feature", {"ids": [1], "on": True})
     for viewer in (adm.test_client(), client):  # a visitor, and the admin on the public page
         html = viewer.get("/albums/a").text
-        assert "no_feature" not in html and "atile-blocked" not in html and "don't feature" not in html.lower()
+        lowered = html.lower()
+        assert "no_feature" not in html and "atile-blocked" not in html
+        assert "opted out" not in lowered and "kept out of" not in lowered and "keep out of highlights" not in lowered
 
 
 def test_the_edit_page_splits_its_tools_between_a_top_row_and_a_bottom_bar(adm, client):
@@ -191,6 +193,8 @@ def test_the_toolbar_no_longer_sticks_to_the_top_and_the_header_keeps_its_own_pl
     assert ".admin-grid { padding-bottom: 7rem; }" in css  # so the last row can scroll clear of the bar
 
 
-def test_the_script_shows_and_hides_the_bar_from_the_selection(adm, client):
+def test_the_script_shows_and_hides_the_bar_and_the_right_opt_out_button(adm, client):
     js = client.get("/static/js/admin-album.js").text
     assert 'const bar = $("sel-bar");' in js and "bar.hidden = n === 0;" in js
+    assert 'block.hidden = !picked.some((t) => !t.classList.contains("is-blocked"));' in js
+    assert 'allow.hidden = !picked.some((t) => t.classList.contains("is-blocked"));' in js
