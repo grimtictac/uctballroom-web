@@ -476,3 +476,11 @@ p { margin: 0 0 1em; }
 .select-bar .btn { border: 1px solid var(--line); }
 .select-bar .btn:disabled { opacity: .45; cursor: default; }
 .select-done { font: inherit; color: var(--muted); background: none; border: 0; padding: .3rem .5rem; cursor: pointer; }
+
+/* ---- Long-press menu ---- */
+.tile[x-data] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }  /* members: no browser image menu on touch */
+.tile-menu { position: fixed; inset: auto; margin: 0; width: 14rem; padding: .3rem; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg-elev); color: var(--text); box-shadow: var(--shadow); }
+.tile-menu > * { display: block; width: 100%; padding: .75rem 1rem; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit;
+  text-align: left; text-decoration: none; cursor: pointer; }
+.tile-menu > *:hover, .tile-menu > *:focus-visible { background: var(--surface-2); }

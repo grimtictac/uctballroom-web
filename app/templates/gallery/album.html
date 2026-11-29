@@ -40,8 +40,17 @@
 </div>
 {% endif %}
 <div id="grid" class="grid" style="--row-h: {{ row_height }}px"{% if current_user.is_authenticated %}
-     x-data="gridTools" @click.capture="onClick($event)" :class="{ selecting: $store.selection.active }"{% endif %}>
+     x-data="gridTools" @click.capture="onClick($event)" :class="{ selecting: $store.selection.active }"
+     @pointerdown="pressStart($event)" @pointermove="pressMove($event)" @pointerup="cancel()" @pointercancel="cancel()"
+     @contextmenu="onContextMenu($event)"{% endif %}>
   {% include "gallery/_tiles.html" %}
 </div>
+{% if current_user.is_authenticated %}
+<div id="tile-menu" class="tile-menu" popover x-data role="menu" aria-label="Photo options">
+  <button type="button" role="menuitem" @click="$store.menu.toggleBookmark()" x-text="$store.menu.bookmarked() ? 'Remove bookmark' : 'Bookmark'">Bookmark</button>
+  <button type="button" role="menuitem" @click="$store.menu.select()">Select</button>
+  <a role="menuitem" :href="$store.menu.original" target="_blank" rel="noopener" download @click="$store.menu.hide()">Download original</a>
+</div>
+{% endif %}
 {% include "gallery/_sentinel.html" %}
 {% endblock %}

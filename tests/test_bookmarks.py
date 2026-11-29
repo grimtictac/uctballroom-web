@@ -242,3 +242,26 @@ def test_visitors_see_none_of_it(photos, app):
 def test_the_selection_marks_exist_in_the_stylesheet(photos, member):
     css = member.get("/static/css/site.css").text
     assert ".tile.is-picked" in css and ".select-bar" in css
+
+
+# ---- Long-press menu ----
+def test_members_get_the_photo_menu_and_the_grid_listens_for_a_hold(photos, member):
+    html = member.get("/albums/oweek").text
+    menu = re.search(r'<div id="tile-menu".*?</div>', html, re.DOTALL).group(0)
+    assert "popover" in menu and "$store.menu.toggleBookmark()" in menu and "$store.menu.select()" in menu
+    assert "Download original" in menu and ":href=\"$store.menu.original\"" in menu
+    grid = re.search(r'<div id="grid"[^>]*>', html, re.DOTALL).group(0)
+    for handler in ('@pointerdown="pressStart($event)"', '@pointermove="pressMove($event)"', '@pointerup="cancel()"',
+                    '@pointercancel="cancel()"', '@contextmenu="onContextMenu($event)"'):
+        assert handler in grid, handler
+
+
+def test_visitors_get_no_menu_and_keep_the_browsers_own(photos, app):
+    html = app.test_client().get("/albums/oweek").text
+    assert "tile-menu" not in html and "pressStart" not in html and "x-data" not in html
+
+
+def test_tiles_stop_the_browsers_image_menu_only_for_members(photos, member, app):
+    assert "-webkit-touch-callout: none" in member.get("/static/css/site.css").text
+    assert "x-data" in member.get("/albums/oweek").text  # the rule is scoped to .tile[x-data], which only members' tiles have
+    assert "x-data" not in app.test_client().get("/albums/oweek").text

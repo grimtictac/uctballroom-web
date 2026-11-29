@@ -89,14 +89,94 @@ document.addEventListener("alpine:init", () => {
     },
   });
 
+  // The small menu for one photo (opened by a long-press): bookmark, select, download.
+  const MENU_W = 224, MENU_H = 150;
+  Alpine.store("menu", {
+    photoId: 0,
+    original: "",
+
+    bookmarked() { return Alpine.store("bookmarks").has(this.photoId); },
+
+    // Open next to the touch point, above the finger when there is room so it is not hidden under it.
+    show(tile, { x, y }) {
+      const el = document.getElementById("tile-menu");
+      if (!el) return;
+      this.photoId = Number(tile.dataset.photoId);
+      this.original = tile.dataset.original || "";
+      el.style.left = `${Math.max(8, Math.min(x - MENU_W / 2, innerWidth - MENU_W - 8))}px`;
+      el.style.top = `${y > MENU_H + 40 ? y - MENU_H - 16 : Math.min(y + 24, innerHeight - MENU_H - 8)}px`;
+      if (!el.matches(":popover-open")) el.showPopover();
+    },
+    hide() {
+      const el = document.getElementById("tile-menu");
+      if (el?.matches(":popover-open")) el.hidePopover();
+    },
+    toggleBookmark() {
+      const id = this.photoId;
+      this.hide();
+      return Alpine.store("bookmarks").toggle(id);
+    },
+    select() {
+      const id = this.photoId;
+      this.hide();
+      Alpine.store("selection").start(id);
+    },
+  });
+
   // Behaviour of an album's photo grid.
+  const LONG_PRESS_MS = 500; // how long to hold
+  const MOVE_TOLERANCE = 10; // px a finger may drift and still count as holding
   Alpine.data("gridTools", () => ({
-    // In selection mode a tap chooses the photo instead of opening it. Runs in the capture phase, before
-    // PhotoSwipe (which listens on the grid, bubbling) sees the click.
+    timer: null,
+    press: null,
+    lastType: "",
+    suppressClick: false,
+
+    // Long-press: touch and pen only. A mouse has the "..." button instead.
+    pressStart(e) {
+      this.lastType = e.pointerType;
+      if (e.pointerType === "mouse" || Alpine.store("selection").active) return;
+      const tile = e.target.closest("a.tile");
+      if (!tile) return;
+      this.cancel();
+      this.press = { tile, x: e.clientX, y: e.clientY };
+      this.timer = setTimeout(() => this.fire(), LONG_PRESS_MS);
+    },
+    pressMove(e) {
+      if (this.press && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) > MOVE_TOLERANCE) this.cancel();
+    },
+    cancel() {
+      clearTimeout(this.timer);
+      this.timer = null;
+      this.press = null;
+    },
+    fire() {
+      const { tile, x, y } = this.press;
+      this.cancel();
+      this.suppressClick = true; // the release that follows must not open the lightbox
+      setTimeout(() => { this.suppressClick = false; }, 600);
+      navigator.vibrate?.(15);
+      Alpine.store("menu").show(tile, { x, y });
+    },
+
+    // Stop the browser's own image/link menu on a touch press (a mouse right-click is left alone).
+    onContextMenu(e) {
+      if (e.target.closest("a.tile") && (this.lastType === "touch" || this.lastType === "pen" || this.suppressClick)) e.preventDefault();
+    },
+
+    // A tap on a photo: swallowed right after a long-press, and in selection mode it chooses the photo instead of
+    // opening it. Runs in the capture phase, before PhotoSwipe (listening on the grid, bubbling) sees the click.
     onClick(e) {
       const tile = e.target.closest("a.tile");
+      if (!tile) return;
       const selection = Alpine.store("selection");
-      if (!tile || !selection.active) return;
+      if (this.suppressClick) {
+        this.suppressClick = false;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (!selection.active) return;
       e.preventDefault();
       e.stopPropagation();
       selection.toggle(tile.dataset.photoId);
