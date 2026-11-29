@@ -1,26 +1,26 @@
 {% extends "base.html" %}
-{% block title %}Your bookmarks · UCT Ballroom{% endblock %}
+{% block title %}Your likes · UCT Ballroom{% endblock %}
 {% block content %}
-<h1>Your bookmarks</h1>
+<h1>Your likes</h1>
 {% if not total %}
-<p class="muted">You haven't bookmarked any photos yet. Open a photo in any album and tap the bookmark to keep it here.</p>
+<p class="muted">You haven't liked any photos yet. Open a photo in any album and tap the like to keep it here.</p>
 <p><a class="btn btn-primary" href="{{ url_for('gallery.albums') }}">Browse the albums</a></p>
 {% else %}
-<p class="muted">{{ total }} photo{{ '' if total == 1 else 's' }} bookmarked, across {{ albums | length }} album{{ '' if albums | length == 1 else 's' }}. Only you can see these.</p>
+<p class="muted">{{ total }} photo{{ '' if total == 1 else 's' }} liked, across {{ albums | length }} album{{ '' if albums | length == 1 else 's' }}. Only you can see these.</p>
 {% for (slug, title), photos in albums.items() %}
-<section class="bookmark-group" aria-labelledby="bg-{{ loop.index }}">
+<section class="like-group" aria-labelledby="bg-{{ loop.index }}">
   <h2 id="bg-{{ loop.index }}"><a href="{{ url_for('gallery.album', slug=slug) }}">{{ title }}</a> <span class="muted">({{ photos | length }})</span></h2>
-  <ul class="bookmark-list">
+  <ul class="like-list">
     {% for p in photos %}
-    <li class="bookmark-item">
+    <li class="like-item">
       <a href="{{ url_for('gallery.album', slug=slug, at=p.id) }}#photo-{{ p.id }}">
         <img src="{{ photo_url(p, best_width(p, 400)) }}" width="{{ p.width }}" height="{{ p.height }}" loading="lazy"
              alt="{{ p.alt or p.caption or ('Photo from ' ~ title) }}" style="background-image: url('{{ p.placeholder }}')">
       </a>
-      <form method="post" action="{{ url_for('bookmarks.change_one', photo_id=p.id) }}">
+      <form method="post" action="{{ url_for('likes.change_one', photo_id=p.id) }}">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-        <input type="hidden" name="bookmarked" value="0">
-        <input type="hidden" name="next" value="{{ url_for('bookmarks.mine') }}">
+        <input type="hidden" name="liked" value="0">
+        <input type="hidden" name="next" value="{{ url_for('likes.mine') }}">
         <button class="link-button" type="submit">Remove</button>
       </form>
     </li>

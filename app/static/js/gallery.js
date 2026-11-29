@@ -45,23 +45,23 @@ if (grid) {
       },
     });
 
-    if (window.Alpine?.store("bookmarks")) {
-      // Bookmark / remove the photo being viewed. The store owns the state; this button only shows and flips it.
-      const store = () => Alpine.store("bookmarks");
+    if (window.Alpine?.store("likes")) {
+      // Like / remove the photo being viewed. The store owns the state; this button only shows and flips it.
+      const store = () => Alpine.store("likes");
       const photoId = (pswp) => Number(tileData(pswp).photoId);
       ui.registerElement({
-        name: "bookmark-button", order: 6, isButton: true, title: "Bookmark", ariaLabel: "Bookmark",
+        name: "like-button", order: 6, isButton: true, title: "Like", ariaLabel: "Like",
         html: `<svg class="pswp__icn" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M8 4h16v24l-8-6.5L8 28z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>`,
         onInit: (el, pswp) => {
           const sync = () => {
             const on = store().has(photoId(pswp));
-            el.classList.toggle("is-bookmarked", on);
+            el.classList.toggle("is-liked", on);
             el.setAttribute("aria-pressed", on);
-            el.title = el.ariaLabel = on ? "Remove bookmark" : "Bookmark";
+            el.title = el.ariaLabel = on ? "Remove like" : "Like";
           };
           pswp.on("change", sync);
-          document.addEventListener("bookmarks:changed", sync);
-          pswp.on("destroy", () => document.removeEventListener("bookmarks:changed", sync));
+          document.addEventListener("likes:changed", sync);
+          pswp.on("destroy", () => document.removeEventListener("likes:changed", sync));
           sync();
         },
         onClick: () => store().toggle(photoId(lightbox.pswp)),

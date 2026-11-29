@@ -1,5 +1,5 @@
-// Bookmarks (logged-in members): one Alpine store holds the member's bookmarked photo ids, so every place that
-// shows a bookmark (tile badges, the header count, the lightbox button) agrees. Loaded before Alpine itself.
+// Likes (logged-in members): one Alpine store holds the member's liked photo ids, so every place that
+// shows a like (tile badges, the header count, the lightbox button) agrees. Loaded before Alpine itself.
 
 // One toast for the page. It is a popover in the browser's top layer, so it also shows above the lightbox.
 const toastEl = document.getElementById("toast");
@@ -13,24 +13,24 @@ function toast(message) {
 }
 
 // What each change says. A change that was rolled back says nothing (the alert already explained).
-document.addEventListener("bookmarks:changed", (e) => {
+document.addEventListener("likes:changed", (e) => {
   const { ids, on, reverted } = e.detail ?? {};
   if (reverted || !ids?.length) return;
   const many = ids.length > 1;
-  toast(on ? (many ? `${ids.length} bookmarked` : "Bookmarked") : (many ? `${ids.length} removed` : "Bookmark removed"));
+  toast(on ? (many ? `${ids.length} liked` : "Liked") : (many ? `${ids.length} removed` : "Like removed"));
 });
 document.addEventListener("alpine:init", () => {
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? "";
-  const seed = JSON.parse(document.getElementById("bookmark-data")?.textContent ?? "[]");
+  const seed = JSON.parse(document.getElementById("like-data")?.textContent ?? "[]");
 
   const send = (add, remove) =>
-    fetch("/bookmarks", {
+    fetch("/likes", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
       body: JSON.stringify({ add, remove }),
     });
 
-  Alpine.store("bookmarks", {
+  Alpine.store("likes", {
     ids: new Set(seed),
 
     get count() { return this.ids.size; },
@@ -41,7 +41,7 @@ document.addEventListener("alpine:init", () => {
       const ids = photoIds.map(Number);
       const before = new Set(this.ids);
       for (const id of ids) (on ? this.ids.add(id) : this.ids.delete(id));
-      document.dispatchEvent(new CustomEvent("bookmarks:changed", { detail: { ids, on } }));
+      document.dispatchEvent(new CustomEvent("likes:changed", { detail: { ids, on } }));
       let ok = false;
       try {
         const r = await send(on ? ids : [], on ? [] : ids);
@@ -50,8 +50,8 @@ document.addEventListener("alpine:init", () => {
       } catch { /* offline: handled below */ }
       if (!ok) {
         this.ids = before;
-        document.dispatchEvent(new CustomEvent("bookmarks:changed", { detail: { ids, on: !on, reverted: true } }));
-        alert("Could not save your bookmark. Check your connection and try again.");
+        document.dispatchEvent(new CustomEvent("likes:changed", { detail: { ids, on: !on, reverted: true } }));
+        alert("Could not save your like. Check your connection and try again.");
       }
       return ok;
     },
@@ -59,7 +59,7 @@ document.addEventListener("alpine:init", () => {
     toggle(id) { return this.set([id], !this.has(id)); },
   });
 
-  // Selection mode on an album: tap photos to choose several, then bookmark or un-bookmark them together.
+  // Selection mode on an album: tap photos to choose several, then like or un-like them together.
   Alpine.store("selection", {
     active: false,
     ids: new Set(),
@@ -80,22 +80,22 @@ document.addEventListener("alpine:init", () => {
       if (this.ids.has(id)) this.ids.delete(id);
       else this.ids.add(id);
     },
-    // Bookmark (on) or un-bookmark (off) everything chosen, then clear the choice; the mode stays until Done.
+    // Like (on) or un-like (off) everything chosen, then clear the choice; the mode stays until Done.
     async apply(on) {
       const ids = [...this.ids];
       if (!ids.length) return;
       this.ids = new Set();
-      await Alpine.store("bookmarks").set(ids, on);
+      await Alpine.store("likes").set(ids, on);
     },
   });
 
-  // The small menu for one photo (opened by a long-press): bookmark, select, download.
+  // The small menu for one photo (opened by a long-press): like, select, download.
   const MENU_W = 224, MENU_H = 150;
   Alpine.store("menu", {
     photoId: 0,
     original: "",
 
-    bookmarked() { return Alpine.store("bookmarks").has(this.photoId); },
+    liked() { return Alpine.store("likes").has(this.photoId); },
 
     // Open next to the touch point, above the finger when there is room so it is not hidden under it.
     show(tile, { x, y }) {
@@ -111,10 +111,10 @@ document.addEventListener("alpine:init", () => {
       const el = document.getElementById("tile-menu");
       if (el?.matches(":popover-open")) el.hidePopover();
     },
-    toggleBookmark() {
+    toggleLike() {
       const id = this.photoId;
       this.hide();
-      return Alpine.store("bookmarks").toggle(id);
+      return Alpine.store("likes").toggle(id);
     },
     select() {
       const id = this.photoId;
