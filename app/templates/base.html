@@ -33,10 +33,10 @@
       {% endif %}
       <a class="brand" href="{{ url_for('pages.home') }}" aria-label="UCT Ballroom and Latin Dancing Society home">{% include "_logo.html" %}</a>
       {% if current_user.is_authenticated %}
-      <a class="bookmarks-link" href="{{ url_for('bookmarks.mine') }}" aria-label="Your bookmarks">
+      <button class="bookmarks-link" type="button" popovertarget="bookmark-sheet" aria-label="Your bookmarks">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
         <span class="bookmarks-count" x-data x-text="$store.bookmarks.count" data-bookmark-count>{{ bookmark_count() }}</span>
-      </a>
+      </button>
       <a class="account account--avatar" href="{{ url_for('members.me') }}" aria-label="Your profile">{{ current_user['full_name'] | initials }}</a>
       {% else %}
       <div class="visitor-actions">
@@ -63,7 +63,7 @@
     <button class="drawer-close" type="button" popovertarget="drawer" popovertargetaction="hide" aria-label="Close the menu">&times;</button>
     <ul>
       <li><a href="{{ url_for('gallery.albums') }}">Albums</a></li>
-      <li><a href="{{ url_for('bookmarks.mine') }}">Bookmarks <span class="muted">(<span x-data x-text="$store.bookmarks.count" data-bookmark-count>{{ bookmark_count() }}</span>)</span></a></li>
+      <li><button type="button" popovertarget="bookmark-sheet">Bookmarks <span class="muted">(<span x-data x-text="$store.bookmarks.count" data-bookmark-count>{{ bookmark_count() }}</span>)</span></button></li>
       <li><a href="{{ url_for('members.me') }}">Your details</a></li>
     </ul>
     {% if g.admin %}
@@ -75,6 +75,17 @@
       <button type="submit">Log out</button>
     </form>
   </nav>
+  {% endif %}
+  {% if current_user.is_authenticated %}
+  <aside id="bookmark-sheet" class="sheet" popover aria-label="Your bookmarks" x-data
+         @toggle="if ($event.newState === 'open') htmx.ajax('GET', '{{ url_for('bookmarks.strip') }}', { target: '#sheet-strip', swap: 'innerHTML' })">
+    <div class="sheet-head">
+      <h2>Your bookmarks</h2>
+      <a href="{{ url_for('bookmarks.mine') }}">See all</a>
+      <button class="sheet-close" type="button" popovertarget="bookmark-sheet" popovertargetaction="hide" aria-label="Close">&times;</button>
+    </div>
+    <div id="sheet-strip" class="sheet-body"><p class="muted">Loading&hellip;</p></div>
+  </aside>
   {% endif %}
   {% if current_user.is_authenticated %}<div id="toast" class="toast" popover="manual" role="status"></div>{% endif %}
   {% if current_user.is_authenticated %}<script type="application/json" id="bookmark-data">{{ bookmarked_ids() | list | sort | tojson }}</script>{% endif %}

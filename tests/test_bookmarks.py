@@ -2,7 +2,7 @@ import re
 
 import pytest
 from fakes import FakeClient
-from members_helpers import csrf_of, join, png, query
+from members_helpers import csrf_of, execute, join, png, query
 from test_admin import make_album
 
 from app import db
@@ -181,3 +181,44 @@ def test_members_get_one_page_toast_and_visitors_none(photos, member, app):
 def test_the_lightbox_no_longer_has_its_own_toast(photos, member):
     assert "bookmark-toast" not in member.get("/static/js/gallery.js").text
     assert "pswp__bookmark-toast" not in member.get("/static/css/site.css").text
+
+
+# ---- The bookmarks sheet ----
+def strip(client):
+    return client.get("/bookmarks/strip")
+
+
+def test_the_strip_lists_bookmarks_newest_first_across_albums(photos, member):
+    change(member, add=[1, 2, 3])
+    execute(photos, "UPDATE bookmarks SET created_at = '2026-01-01 10:00:00' WHERE photo_id = 3")
+    execute(photos, "UPDATE bookmarks SET created_at = '2026-01-03 10:00:00' WHERE photo_id = 1")
+    execute(photos, "UPDATE bookmarks SET created_at = '2026-01-02 10:00:00' WHERE photo_id = 2")
+    html = strip(member).text
+    order = [int(i) for i in re.findall(r"at=(\d+)#photo-", html)]
+    assert order == [1, 2, 3]  # 1 is newest; photo 3 is in another album
+    assert "/albums/oweek?at=1#photo-1" in html and "/albums/ball?at=3#photo-3" in html
+    assert html.count('class="sheet-remove"') == 3 and "sheet-empty" not in html
+
+
+def test_the_strip_is_the_members_own_and_says_so_when_empty(photos, member, app):
+    change(member, add=[1])
+    other = app.test_client()
+    join(other, email="kim@example.com", full_name="Kim Other", student_number="KIMKIM001", proof=png())
+    html = strip(other).text
+    assert "Nothing bookmarked yet" in html and "photo-1" not in html
+    assert "photo-1" in strip(member).text
+
+
+def test_visitors_cannot_read_a_strip(photos, client):
+    r = strip(client)
+    assert r.status_code == 302 and "/login" in r.headers["Location"]
+
+
+def test_the_sheet_and_its_openers_exist_for_members_only(photos, member, app):
+    html = member.get("/albums/").text
+    assert 'id="bookmark-sheet"' in html and "popover" in html and "/bookmarks/strip" in html
+    assert html.count('popovertarget="bookmark-sheet"') == 2 + 1  # header icon, menu entry, and the sheet's own close button
+    assert 'class="bookmarks-link" type="button"' in html  # no longer a link: it opens the sheet
+    assert 'href="/bookmarks"' in html  # the sheet's "See all" still reaches the full page
+    visitor = app.test_client().get("/albums/").text
+    assert "bookmark-sheet" not in visitor and "sheet-strip" not in visitor
