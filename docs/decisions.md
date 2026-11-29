@@ -111,3 +111,32 @@ database. The super admin appoints admins (page to follow) and is otherwise a no
 can't be withdrawn from one person. A column on `users` is enough: there is one kind of admin and
 one appointer, and the log records when each change happened. A separate table would only add
 history we don't need.
+
+## 2026-11-30 · Likes, highlights and featured photos
+
+**Context.** The first idea was for members to bookmark photos and submit them for printing. It carried too
+much (submit, withdraw, a print queue, a printed status) for what is one job. The real aim is to find the
+best photos to feature on the front page and at the Oweek stand, and to contribute to a collage, without
+creating profiles for dancers. Photos carry no names, and the site is deliberately discreet.
+
+**Decision.**
+- **Likes (♥)** are what members give. A member likes any photos they love, of themselves or of others. Likes
+  are private: a member sees only their own list, never counts and never anyone else's.
+- **Highlights** are a members-only feed of every photo at least one member has liked, newest-liked first,
+  each shown once. No counts, no names, no threshold. Visitors never see it.
+- **Featured photos (★)** are what the admin gives: a hand-picked set that drives the album cards, the
+  front-page strip and each album's "Find a photo" index. They are independent of likes, so the site has
+  content before anyone has liked anything, and an admin pick can never skew the highlights feed. Liked photos
+  do not become featured automatically.
+- **Opting out.** Photos have no names, so a person who would rather not be featured is handled by an admin
+  marking photos "kept out of highlights" on the album's edit page. A marked photo leaves the highlights feed
+  and the featured set and cannot be featured, until the admin allows it again. It stays in its album, and
+  members can still like it. The collage and any print job must respect the mark too (#48).
+
+**Why.** One signal for members keeps the interface simple. Keeping likes private and the pool anonymous
+matches the site's discretion. The admin, not an algorithm, decides what is shown publicly, and the opt-out
+is a single switch an admin can flip when someone asks.
+
+**Supersedes** the wording in the 2026-11-25 entry on members-only photo features, "Highlights stay public and
+read-only": that meant the admin's picks, now called featured photos (that line was reworded when they were
+renamed).

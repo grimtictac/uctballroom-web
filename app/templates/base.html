@@ -63,6 +63,7 @@
     <button class="drawer-close" type="button" popovertarget="drawer" popovertargetaction="hide" aria-label="Close the menu">&times;</button>
     <ul>
       <li><a href="{{ url_for('gallery.albums') }}">Albums</a></li>
+      <li><a href="{{ url_for('gallery.highlights') }}">Highlights</a></li>
       <li><button type="button" popovertarget="like-sheet">Likes <span class="muted">(<span x-data x-text="$store.likes.count" data-like-count>{{ like_count() }}</span>)</span></button></li>
       <li><a href="{{ url_for('members.me') }}">Your details</a></li>
     </ul>

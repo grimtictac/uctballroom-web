@@ -59,3 +59,22 @@ def test_the_drawer_is_on_admin_pages_too_and_the_floating_bar_is_gone(site, cli
     html = client.get("/admin/members").text
     assert 'href="/admin/albums"' in drawer(client, "/admin/members")
     assert "admin-bar" not in html
+
+
+def test_members_get_a_highlights_entry_between_albums_and_likes_and_visitors_have_no_menu(site, client):
+    for path in ("/", "/albums/"):
+        assert "/highlights" not in client.get(path).text  # a visitor sees no hint of it
+    client.application.extensions["mailer"] = lambda *_: None
+    join(client, kind="non-student", student_number="")
+    menu = drawer(client)
+    assert 'href="/highlights">Highlights</a>' in menu
+    assert menu.index('href="/albums/"') < menu.index('href="/highlights"') < menu.index('popovertarget="like-sheet"')
+
+
+def test_the_decision_record_explains_likes_highlights_featured_and_the_opt_out():
+    from pathlib import Path
+
+    log = Path("docs/decisions.md").read_text()
+    entry = log[log.index("## 2026-11-30 · Likes, highlights and featured photos"):]
+    for must in ("Likes (♥)", "Highlights", "Featured photos (★)", "Opting out", "kept out of highlights", "Supersedes"):
+        assert must in entry, must
