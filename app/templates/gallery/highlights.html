@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Highlights · UCT Ballroom{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ asset('vendor/photoswipe/photoswipe.css') }}">
+{% endblock %}
+{% block scripts %}
+  <script type="module" src="{{ asset('js/gallery.js') }}"></script>
+{% endblock %}
+{% block content %}
+<h1 class="rise" style="--d: 1">Highlights</h1>
+<p class="muted rise" style="--d: 2">Photos members have liked.</p>
+{% if photos %}
+{% include "gallery/_grid.html" %}
+{% else %}
+<p class="muted">Nothing here yet. When members like photos, they will appear here.</p>
+<p><a class="btn btn-primary" href="{{ url_for('gallery.albums') }}">Browse the albums</a></p>
+{% endif %}
+{% endblock %}

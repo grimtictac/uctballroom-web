@@ -159,6 +159,22 @@ def album_photos(conn, album_id, limit, offset):
     return rows[:limit], len(rows) > limit
 
 
+def highlight_photos(conn, limit, offset):
+    """One page of the highlights feed: every photo that at least one member has liked, newest-liked first.
+
+    Each photo appears once however many members liked it. Nothing here says how many likes a photo has or who
+    liked it. Photos an admin has kept out of the highlights (no_feature) and the front page's own album are left out."""
+    rows = conn.execute(
+        """SELECT p.*, a.slug AS album_slug, a.title AS album_title
+           FROM (SELECT photo_id, MAX(created_at) AS last_liked FROM likes GROUP BY photo_id) l
+           JOIN photos p ON p.id = l.photo_id JOIN albums a ON a.id = p.album_id
+           WHERE p.no_feature = 0 AND a.slug != ?
+           ORDER BY l.last_liked DESC, p.id DESC LIMIT ? OFFSET ?""",
+        (HOME_ALBUM, limit + 1, offset),
+    ).fetchall()
+    return rows[:limit], len(rows) > limit
+
+
 def get_photo(conn, photo_id):
     return conn.execute(
         """SELECT p.*, a.slug AS album_slug, a.title AS album_title

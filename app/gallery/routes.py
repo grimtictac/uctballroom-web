@@ -1,4 +1,5 @@
 from flask import Blueprint, abort, current_app, jsonify, render_template, request, url_for
+from flask_login import login_required
 
 from ..db import get_db
 from ..storage import get_storage
@@ -125,6 +126,29 @@ def album_photos(slug):
     photos, next_offset = page_of(album, offset)
     return render_template("gallery/_page.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
                            **group_context(layout, offset))
+
+
+def _highlights_page(offset):
+    """(photos, URL of the next page or None) for the highlights feed."""
+    size = current_app.config.get("GALLERY_PAGE_SIZE", 60)
+    photos, has_more = queries.highlight_photos(get_db(), size, offset)
+    return photos, url_for("gallery.highlights_photos", offset=offset + size) if has_more else None
+
+
+@bp.get("/highlights")
+@login_required
+def highlights():
+    """Photos members have liked, as a feed: for logged-in members only, with no counts and no names."""
+    photos, more = _highlights_page(0)
+    return render_template("gallery/highlights.html", photos=photos, more_url=more)
+
+
+@bp.get("/highlights/photos")
+@login_required
+def highlights_photos():
+    """htmx fragment: the next page of the highlights feed plus an out-of-band replacement of the paging marker."""
+    photos, more = _highlights_page(max(0, request.args.get("offset", 0, type=int)))
+    return render_template("gallery/_page.html", photos=photos, more_url=more)
 
 
 @bp.get("/photo/<int:photo_id>")
