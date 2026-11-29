@@ -162,3 +162,13 @@ def test_the_public_album_page_shows_no_mark_to_anyone(adm, client):
     for viewer in (adm.test_client(), client):  # a visitor, and the admin on the public page
         html = viewer.get("/albums/a").text
         assert "no_feature" not in html and "atile-blocked" not in html and "don't feature" not in html.lower()
+
+
+def test_the_edit_page_lets_the_header_scroll_away_so_the_toolbar_stays_visible(adm, client):
+    make_album(adm, "a", 1)
+    sign_in(client)
+    assert '<body class="album-workscreen">' in client.get("/admin/albums/a").text
+    assert "<body>" in client.get("/admin/albums").text and "album-workscreen" not in client.get("/albums/a").text  # only this page
+    css = client.get("/static/css/site.css").text
+    assert ".album-workscreen .site-header { position: static;" in css
+    assert ".admin-toolbar { position: sticky; top: 0;" in css  # and the toolbar sticks to the very top

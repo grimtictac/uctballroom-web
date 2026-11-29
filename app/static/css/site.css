@@ -502,3 +502,7 @@ p { margin: 0 0 1em; }
 .atile.is-blocked img { opacity: .5; }
 .atile-blocked { position: absolute; z-index: 1; left: .4rem; bottom: .4rem; padding: .1rem .45rem; border-radius: 999px; background: #8a2f2f; color: #fff;
   font-size: .75rem; font-weight: 700; letter-spacing: .02em; pointer-events: none; }
+
+/* The album edit page is a work screen: its toolbar sticks to the very top, so the site header scrolls away instead of
+   sitting on top of the toolbar (both were sticky at the same spot, and the header hid the first rows of buttons). */
+.album-workscreen .site-header { position: static; box-shadow: none; }
