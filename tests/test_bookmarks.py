@@ -1,0 +1,129 @@
+import re
+
+import pytest
+from fakes import FakeClient
+from members_helpers import csrf_of, join, png, query
+from test_admin import make_album
+
+from app import db
+from app.storage import Storage
+
+
+@pytest.fixture
+def photos(app):
+    """Two albums: photos 1-2 in 'oweek' (O-Week), 3-4 in 'ball' (Ball)."""
+    app.extensions["storage"] = Storage(FakeClient(), "b", "https://cdn.example")
+    make_album(app, "oweek", 2, "O-Week")
+    make_album(app, "ball", 2, "Ball")
+    return app
+
+
+def token(client):
+    """The CSRF token members get in the page's meta tag, for the JSON calls."""
+    return re.search(r'name="csrf-token" content="([^"]+)"', client.get("/albums/").text).group(1)
+
+
+def change(client, add=(), remove=()):
+    return client.post("/bookmarks", json={"add": list(add), "remove": list(remove)}, headers={"X-CSRF-Token": token(client)})
+
+
+@pytest.fixture
+def member(photos, client, sent):
+    join(client, proof=png())
+    return client
+
+
+def rows(app):
+    return [tuple(r) for r in query(app, "SELECT user_id, photo_id FROM bookmarks ORDER BY user_id, photo_id")]
+
+
+def test_bookmarking_and_unbookmarking_in_bulk(photos, member):
+    assert change(member, add=[1, 3]).get_json() == {"ok": True, "added": [1, 3], "removed": [], "count": 2}
+    assert rows(photos) == [(1, 1), (1, 3)]
+    assert change(member, add=[1]).get_json()["count"] == 2  # again: still one row
+    r = change(member, add=[2], remove=[1]).get_json()
+    assert r["count"] == 2 and rows(photos) == [(1, 2), (1, 3)]
+    assert change(member, remove=[2, 3, 99]).get_json()["count"] == 0  # unknown ids in remove do nothing
+
+
+def test_unknown_photos_are_ignored_when_adding(photos, member):
+    assert change(member, add=[1, 999]).get_json()["added"] == [1]
+    assert rows(photos) == [(1, 1)]
+
+
+@pytest.mark.parametrize("body", [{"add": "1"}, {"add": [1.5]}, {"add": [True]}, {"add": ["1"]}, {"remove": {"a": 1}},
+                                  {"add": list(range(1, 202))}])
+def test_bad_requests_are_rejected(photos, member, body):
+    r = member.post("/bookmarks", json=body, headers={"X-CSRF-Token": token(member)})
+    assert r.status_code == 400 and rows(photos) == []
+
+
+def test_visitors_cannot_bookmark(photos, client):
+    t = csrf_of(client, "/join")  # a visitor's session has a token once they have seen a form
+    r = client.post("/bookmarks", json={"add": [1]}, headers={"X-CSRF-Token": t})
+    assert r.status_code == 401 and rows(photos) == []
+    assert client.post("/bookmarks", json={"add": [1]}).status_code == 400  # and no token at all is refused first
+    assert client.get("/bookmarks").status_code == 302  # the page sends them to log in
+
+
+def test_members_only_ever_change_their_own_bookmarks(photos, member, app):
+    change(member, add=[1, 2])
+    other = app.test_client()
+    join(other, email="kim@example.com", full_name="Kim Other", student_number="KIMKIM001", proof=png())
+    change(other, add=[2], remove=[1])  # tries to remove a photo it never bookmarked
+    assert rows(photos) == [(1, 1), (1, 2), (2, 2)]
+    page = other.get("/bookmarks").text
+    assert "1 photo bookmarked, across 1 album" in page  # only its own
+    assert "at=2#photo-2" in page and "at=1#photo-1" not in page  # and not the other member's photo 1
+
+
+def test_the_page_lists_bookmarks_across_albums_and_is_private(photos, member, app):
+    change(member, add=[1, 3, 4])
+    html = member.get("/bookmarks").text
+    assert "3 photos bookmarked, across 2 albums" in html and "O-Week" in html and "Ball" in html
+    assert "/albums/oweek?at=1#photo-1" in html
+    other = app.test_client()
+    join(other, email="kim@example.com", full_name="Kim Other", student_number="KIMKIM001", proof=png())
+    assert "haven't bookmarked any photos yet" in other.get("/bookmarks").text
+
+
+def test_an_empty_page_points_to_the_albums(photos, member):
+    html = member.get("/bookmarks").text
+    assert "haven't bookmarked any photos yet" in html and 'href="/albums/"' in html
+
+
+def test_the_plain_form_works_without_javascript(photos, member):
+    r = member.post("/bookmarks/1", data={"bookmarked": "1", "next": "/photo/1", "csrf": csrf_of(member, "/bookmarks")})
+    assert r.status_code == 302 and r.headers["Location"] == "/photo/1" and rows(photos) == [(1, 1)]
+    member.post("/bookmarks/1", data={"bookmarked": "0", "csrf": csrf_of(member, "/bookmarks")})
+    assert rows(photos) == []
+    assert member.post("/bookmarks/999", data={"bookmarked": "1", "csrf": csrf_of(member, "/bookmarks")}).status_code == 404
+
+
+def test_the_form_only_redirects_within_the_site(photos, member):
+    r = member.post("/bookmarks/1", data={"bookmarked": "1", "next": "//evil.example", "csrf": csrf_of(member, "/bookmarks")})
+    assert r.headers["Location"] == "/bookmarks"
+
+
+def test_the_header_and_menu_show_the_count(photos, member):
+    change(member, add=[1, 2, 3])
+    html = member.get("/albums/").text
+    assert html.count('data-bookmark-count>3<') == 2  # the header badge and the menu entry
+    assert 'href="/bookmarks"' in html
+
+
+def test_bookmarks_go_when_the_member_or_the_photo_goes(photos, member):
+    change(member, add=[1, 2])
+    conn = db.connect(photos.config["DATABASE"])
+    conn.execute("DELETE FROM photos WHERE id = 1")
+    conn.commit()
+    assert [r[0] for r in conn.execute("SELECT photo_id FROM bookmarks")] == [2]
+    conn.execute("DELETE FROM users WHERE id = 1")
+    conn.commit()
+    assert conn.execute("SELECT COUNT(*) FROM bookmarks").fetchone()[0] == 0
+    conn.close()
+
+
+def test_a_member_page_has_the_csrf_meta_and_a_visitor_page_does_not(photos, member, app):
+    assert 'name="csrf-token"' in member.get("/albums/").text
+    assert 'name="csrf-token"' not in app.test_client().get("/albums/").text

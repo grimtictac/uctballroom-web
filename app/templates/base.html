@@ -6,7 +6,7 @@
   <title>{% block title %}UCT Ballroom and Latin Dancing Society{% endblock %}</title>
   <meta name="description" content="{% block description %}UCT Ballroom: the university ballroom and Latin dance society.{% endblock %}">
   <meta name="theme-color" content="#0a1128">
-  {% if g.admin %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endif %}
+  {% if current_user.is_authenticated %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endif %}
   <link rel="icon" href="{{ asset('img/favicon-32.png') }}" type="image/png" sizes="32x32">
   <link rel="icon" href="{{ asset('img/icon-192.png') }}" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="{{ asset('img/apple-touch-icon.png') }}">
@@ -27,6 +27,10 @@
       {% endif %}
       <a class="brand" href="{{ url_for('pages.home') }}" aria-label="UCT Ballroom and Latin Dancing Society home">{% include "_logo.html" %}</a>
       {% if current_user.is_authenticated %}
+      <a class="bookmarks-link" href="{{ url_for('bookmarks.mine') }}" aria-label="Your bookmarks">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        <span class="bookmarks-count" data-bookmark-count>{{ bookmark_count() }}</span>
+      </a>
       <a class="account account--avatar" href="{{ url_for('members.me') }}" aria-label="Your profile">{{ current_user['full_name'] | initials }}</a>
       {% else %}
       <div class="visitor-actions">
@@ -53,6 +57,7 @@
     <button class="drawer-close" type="button" popovertarget="drawer" popovertargetaction="hide" aria-label="Close the menu">&times;</button>
     <ul>
       <li><a href="{{ url_for('gallery.albums') }}">Albums</a></li>
+      <li><a href="{{ url_for('bookmarks.mine') }}">Bookmarks <span class="muted">(<span data-bookmark-count>{{ bookmark_count() }}</span>)</span></a></li>
       <li><a href="{{ url_for('members.me') }}">Your details</a></li>
     </ul>
     {% if g.admin %}
