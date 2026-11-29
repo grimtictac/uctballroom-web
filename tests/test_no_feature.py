@@ -123,3 +123,42 @@ def test_a_marked_photo_leaves_the_front_page_strip(adm, client):
     assert {1, 2, 3} <= set(strip())
     post(client, "/admin/photos/no-feature", {"ids": [2], "on": True})
     assert 2 not in strip() and {1, 3} <= set(strip())
+
+
+# ---- The admin edit page ----
+def test_the_edit_page_has_the_two_buttons_and_the_script_calls_the_route(adm, client):
+    make_album(adm, "a", 2)
+    sign_in(client)
+    html = client.get("/admin/albums/a").text
+    assert 'id="sel-block"' in html and "Don't feature" in html
+    assert 'id="sel-allow"' in html and "Allow featuring" in html
+    js = client.get("/static/js/admin-album.js").text
+    assert "/admin/photos/no-feature" in js and 'noFeature(block, true)' in js and "noFeature(allow, false)" in js
+
+
+def test_marked_photos_show_a_badge_and_unmarked_ones_do_not(adm, client):
+    make_album(adm, "a", 3)
+    sign_in(client)
+    post(client, "/admin/photos/no-feature", {"ids": [2], "on": True})
+    html = client.get("/admin/albums/a").text
+    assert html.count("atile-blocked") == 1 and html.count("is-blocked") == 1
+    tile2 = html[html.index('data-photo-id="2"') - 80: html.index('data-photo-id="3"')]
+    assert "is-blocked" in tile2 and "Marked don't feature" in tile2
+
+
+def test_a_photo_can_be_both_featured_by_history_and_marked_and_the_page_still_renders(adm, client):
+    make_album(adm, "a", 2)
+    sign_in(client)
+    post(client, "/admin/albums/a/featured", {"add": [1]})
+    execute(adm, "UPDATE photos SET no_feature = 1 WHERE id = 1")  # bypassing the route: both marks at once
+    html = client.get("/admin/albums/a").text
+    assert "is-featured" in html and "is-blocked" in html
+
+
+def test_the_public_album_page_shows_no_mark_to_anyone(adm, client):
+    make_album(adm, "a", 2)
+    sign_in(client)
+    post(client, "/admin/photos/no-feature", {"ids": [1], "on": True})
+    for viewer in (adm.test_client(), client):  # a visitor, and the admin on the public page
+        html = viewer.get("/albums/a").text
+        assert "no_feature" not in html and "atile-blocked" not in html and "don't feature" not in html.lower()

@@ -17,6 +17,8 @@
   <button type="button" id="sel-unstar">Remove ★</button>
   <button type="button" id="sel-group">New group here</button>
   <button type="button" id="cover-edit">Frame featured photos</button>
+  <button type="button" id="sel-block" title="The person in these photos would rather not be featured">Don't feature</button>
+  <button type="button" id="sel-allow">Allow featuring</button>
   <button type="button" id="sel-delete" class="danger">Delete</button>
 </div>
 
@@ -34,10 +36,11 @@
   {% endif %}
   {% set ns.prev = gid %}
   {% endif %}
-  <div class="atile{% if p.id in featured %} is-featured{% endif %}" data-photo-id="{{ p.id }}" tabindex="0" role="checkbox" aria-checked="false"
+  <div class="atile{% if p.id in featured %} is-featured{% endif %}{% if p.no_feature %} is-blocked{% endif %}" data-photo-id="{{ p.id }}" tabindex="0" role="checkbox" aria-checked="false"
        style="background-image: url('{{ p.placeholder }}')">
     <img src="{{ photo_url(p, best_width(p, 400)) }}" width="{{ p.width }}" height="{{ p.height }}" loading="lazy" decoding="async"
          alt="{{ p.alt or p.caption or ('Photo ' ~ p.id) }}" draggable="false">
+    {% if p.no_feature %}<span class="atile-blocked" title="Marked don't feature" role="img" aria-label="Marked don't feature">✕★</span>{% endif %}
     <a class="atile-open" href="{{ url_for('gallery.photo', photo_id=p.id) }}" target="_blank" rel="noopener" title="Open the photo" aria-label="Open the photo">↗</a>
   </div>
   {% endfor %}

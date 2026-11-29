@@ -497,3 +497,8 @@ p { margin: 0 0 1em; }
 
 .like-note { margin: .2rem 0 1rem; font-size: .85rem; }
 .sheet .like-note { margin: .6rem 0 0; font-size: .8rem; }
+
+/* ---- Admin: photos marked "don't feature" ---- */
+.atile.is-blocked img { opacity: .5; }
+.atile-blocked { position: absolute; z-index: 1; left: .4rem; bottom: .4rem; padding: .1rem .45rem; border-radius: 999px; background: #8a2f2f; color: #fff;
+  font-size: .75rem; font-weight: 700; letter-spacing: .02em; pointer-events: none; }

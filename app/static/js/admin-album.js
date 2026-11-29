@@ -13,13 +13,14 @@ const tiles = () => [...grid.querySelectorAll(".atile")];
 const chosen = () => grid.querySelectorAll(".atile.selected");
 const ids = () => [...chosen()].map((t) => Number(t.dataset.photoId));
 const del = $("sel-delete"), star = $("sel-star"), unstar = $("sel-unstar"), group = $("sel-group");
+const block = $("sel-block"), allow = $("sel-allow");
 
 const refresh = () => {
   const n = chosen().length;
   $("sel-count").textContent = n ? `${n} selected` : "Click photos to select them";
   del.disabled = n === 0;
   del.textContent = n ? `Delete ${n}` : "Delete";
-  for (const b of [star, unstar]) b.disabled = n === 0;
+  for (const b of [star, unstar, block, allow]) b.disabled = n === 0;
   group.disabled = n !== 1;
   $("sel-none").disabled = n === 0;
 };
@@ -49,6 +50,20 @@ del.addEventListener("click", async () => {
   if (!r.ok) return alert("Could not delete. Try again.");
   location.reload(); // group markers may have moved on; reloading shows the true state
 });
+
+// "Don't feature": the person in these photos would rather not be featured. It takes them out of the featured set
+// and keeps them out of the members' highlights; the photos stay in the album. "Allow featuring" undoes the mark.
+const noFeature = (button, on) => button.addEventListener("click", async () => {
+  const picked = [...chosen()];
+  if (!picked.length) return;
+  if (on && picked.some((t) => t.classList.contains("is-featured")) &&
+      !confirm("Some of these are featured. Marking them takes them out of the featured set. Go ahead?")) return;
+  const r = await post("/admin/photos/no-feature", { ids: picked.map((t) => Number(t.dataset.photoId)), on });
+  if (!r.ok) return alert("Could not update the photos. Try again.");
+  location.reload();
+});
+noFeature(block, true);
+noFeature(allow, false);
 
 // Feature / un-feature the selected photos (in album order). Reloads so the frame dialog sees the new set.
 const feature = (button, field) => button.addEventListener("click", async () => {
