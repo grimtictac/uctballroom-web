@@ -45,6 +45,29 @@ if (grid) {
       },
     });
 
+    if (window.Alpine?.store("bookmarks")) {
+      // Bookmark / remove the photo being viewed. The store owns the state; this button only shows and flips it.
+      const store = () => Alpine.store("bookmarks");
+      const photoId = (pswp) => Number(tileData(pswp).photoId);
+      ui.registerElement({
+        name: "bookmark-button", order: 6, isButton: true, title: "Bookmark", ariaLabel: "Bookmark",
+        html: `<svg class="pswp__icn" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M10 7h12v18l-6-4.5L10 25z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
+        onInit: (el, pswp) => {
+          const sync = () => {
+            const on = store().has(photoId(pswp));
+            el.classList.toggle("is-bookmarked", on);
+            el.setAttribute("aria-pressed", on);
+            el.title = el.ariaLabel = on ? "Remove bookmark" : "Bookmark";
+          };
+          pswp.on("change", sync);
+          document.addEventListener("bookmarks:changed", sync);
+          pswp.on("destroy", () => document.removeEventListener("bookmarks:changed", sync));
+          sync();
+        },
+        onClick: () => store().toggle(photoId(lightbox.pswp)),
+      });
+    }
+
     ui.registerElement({
       name: "download-button",
       order: 8,

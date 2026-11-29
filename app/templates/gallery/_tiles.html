@@ -1,4 +1,4 @@
-{% set gmap = gmap or {} %}{% set ns = namespace(prev=prev_gid|default(none)) %}
+{% set marks = bookmarked_ids() %}{% set gmap = gmap or {} %}{% set ns = namespace(prev=prev_gid|default(none)) %}
 {% for p in photos %}
 {% set gid = gmap.get(p.id) %}
 {% if gid != ns.prev %}
@@ -17,5 +17,7 @@
        sizes="{{ (ar * row_height) | round | int }}px"
        width="{{ p.width }}" height="{{ p.height }}" loading="lazy" decoding="async"
        alt="{{ p.alt or p.caption or ('Photo from ' ~ album.title) }}">
+  {% if current_user.is_authenticated %}<span class="bookmark-mark" aria-hidden="true" x-data x-show="$store.bookmarks.has({{ p.id }})"{% if p.id not in marks %} style="display: none"{% endif %}>
+    <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 3h12v18l-6-4.5L6 21z" fill="currentColor"/></svg></span>{% endif %}
 </a>
 {% endfor %}

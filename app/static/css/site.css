@@ -416,3 +416,8 @@ p { margin: 0 0 1em; }
 .bookmark-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
 .bookmark-item img { display: block; width: 100%; height: 11rem; object-fit: cover; border-radius: 3px; background-size: cover; }
 .bookmark-item form { margin-top: .25rem; }
+.bookmark-mark { position: absolute; z-index: 1; right: .4rem; bottom: .4rem; width: 1.7rem; height: 1.7rem; display: grid; place-items: center;
+  border-radius: 50%; background: var(--accent); color: var(--accent-ink); pointer-events: none; }
+.pswp__button.is-bookmarked .pswp__icn path { fill: var(--accent); stroke: var(--accent); }
+.bookmark-form { margin-block: 1rem; }
+.bookmark-form .btn { gap: .5rem; }

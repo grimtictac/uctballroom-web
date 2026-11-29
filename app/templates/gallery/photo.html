@@ -24,6 +24,17 @@
     </p>
   </figcaption>
 </figure>
+{% if current_user.is_authenticated %}
+{% set is_bookmarked = photo.id in bookmarked_ids() %}
+<form class="bookmark-form" method="post" action="{{ url_for('bookmarks.change_one', photo_id=photo.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="bookmarked" value="{{ 0 if is_bookmarked else 1 }}">
+  <input type="hidden" name="next" value="{{ url_for('gallery.photo', photo_id=photo.id) }}">
+  <button class="btn {{ '' if is_bookmarked else 'btn-primary' }}" type="submit" aria-pressed="{{ 'true' if is_bookmarked else 'false' }}">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" fill="{{ 'currentColor' if is_bookmarked else 'none' }}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+    {{ 'Bookmarked · remove' if is_bookmarked else 'Bookmark this photo' }}</button>
+</form>
+{% endif %}
 <nav class="photo-nav">
   {% if prev_id %}<a href="{{ url_for('gallery.photo', photo_id=prev_id) }}">&larr; Previous</a>{% else %}<span></span>{% endif %}
   <a href="{{ original_url(photo) }}" download>Download original</a>

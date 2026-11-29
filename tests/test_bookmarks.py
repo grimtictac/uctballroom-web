@@ -127,3 +127,46 @@ def test_bookmarks_go_when_the_member_or_the_photo_goes(photos, member):
 def test_a_member_page_has_the_csrf_meta_and_a_visitor_page_does_not(photos, member, app):
     assert 'name="csrf-token"' in member.get("/albums/").text
     assert 'name="csrf-token"' not in app.test_client().get("/albums/").text
+
+
+# ---- What the page gives the scripts ----
+def test_members_get_alpine_and_the_store_script_in_that_order_and_visitors_get_neither(photos, member, app):
+    html = member.get("/albums/").text
+    assert "vendor/alpinejs/alpine.min.js" in html and "js/bookmarks.js" in html
+    assert html.index("js/bookmarks.js") < html.index("vendor/alpinejs/alpine.min.js")  # the store is registered first
+    visitor = app.test_client().get("/albums/").text
+    assert "alpine" not in visitor.lower() and "bookmarks.js" not in visitor and "bookmark-data" not in visitor
+    assert member.get("/static/vendor/alpinejs/alpine.min.js").status_code == 200
+
+
+def test_the_page_seeds_the_store_with_the_members_bookmarks(photos, member):
+    change(member, add=[3, 1])
+    html = member.get("/albums/").text
+    assert '<script type="application/json" id="bookmark-data">[1, 3]</script>' in html.replace("[1,3]", "[1, 3]")
+    change(member, remove=[1, 3])
+    assert 'id="bookmark-data">[]</script>' in member.get("/albums/").text
+
+
+def test_tiles_show_a_badge_only_for_bookmarked_photos_and_only_to_members(photos, member, app):
+    change(member, add=[2])
+    tiles = member.get("/albums/oweek").text
+    marks = re.findall(r'<span class="bookmark-mark"[^>]*>', tiles)
+    assert len(marks) == 2  # one per tile; Alpine shows or hides it from the store
+    shown = [m for m in marks if "display: none" not in m]
+    assert len(shown) == 1 and "has(2)" in shown[0]  # no flicker: only photo 2 starts visible
+    assert "bookmark-mark" not in app.test_client().get("/albums/oweek").text
+
+
+def test_the_header_badge_is_bound_to_the_store_with_the_server_count_as_a_fallback(photos, member):
+    change(member, add=[1, 2])
+    html = member.get("/albums/").text
+    assert 'x-text="$store.bookmarks.count" data-bookmark-count>2<' in html
+
+
+def test_the_photo_page_has_a_bookmark_button_that_reflects_the_state(photos, member, app):
+    html = member.get("/photo/1").text
+    assert "Bookmark this photo" in html and 'name="bookmarked" value="1"' in html and 'aria-pressed="false"' in html
+    change(member, add=[1])
+    html = member.get("/photo/1").text
+    assert "Bookmarked · remove" in html and 'name="bookmarked" value="0"' in html and 'aria-pressed="true"' in html
+    assert "bookmark-form" not in app.test_client().get("/photo/1").text  # a visitor sees no button
