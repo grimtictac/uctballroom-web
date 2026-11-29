@@ -76,6 +76,7 @@
     </form>
   </nav>
   {% endif %}
+  {% if current_user.is_authenticated %}<div id="toast" class="toast" popover="manual" role="status"></div>{% endif %}
   {% if current_user.is_authenticated %}<script type="application/json" id="bookmark-data">{{ bookmarked_ids() | list | sort | tojson }}</script>{% endif %}
   <main id="main">
     {% block hero %}{% endblock %}

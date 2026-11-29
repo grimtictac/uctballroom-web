@@ -170,3 +170,14 @@ def test_the_photo_page_has_a_bookmark_button_that_reflects_the_state(photos, me
     html = member.get("/photo/1").text
     assert "Bookmarked · remove" in html and 'name="bookmarked" value="0"' in html and 'aria-pressed="true"' in html
     assert "bookmark-form" not in app.test_client().get("/photo/1").text  # a visitor sees no button
+
+
+def test_members_get_one_page_toast_and_visitors_none(photos, member, app):
+    html = member.get("/albums/oweek").text
+    assert html.count('id="toast"') == 1 and 'popover="manual"' in html and 'role="status"' in html
+    assert 'id="toast"' not in app.test_client().get("/albums/oweek").text
+
+
+def test_the_lightbox_no_longer_has_its_own_toast(photos, member):
+    assert "bookmark-toast" not in member.get("/static/js/gallery.js").text
+    assert "pswp__bookmark-toast" not in member.get("/static/css/site.css").text

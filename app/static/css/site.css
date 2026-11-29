@@ -435,6 +435,9 @@ p { margin: 0 0 1em; }
 .pswp__button--bookmark-button .pswp__icn { filter: drop-shadow(0 0 3px rgb(0 0 0 / .7)); }
 .pswp__button--bookmark-button .pswp__icn path { stroke: #fff; stroke-width: 2.6; }
 .pswp__button--bookmark-button.is-bookmarked .pswp__icn path { fill: var(--accent); stroke: var(--accent); }
-.pswp__bookmark-toast { position: absolute; z-index: 20; left: 50%; bottom: 5.5rem; transform: translateX(-50%); padding: .55rem 1.2rem; border-radius: 999px;
-  background: rgb(0 0 0 / .78); color: #fff; font-size: .95rem; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s; }
-.pswp__bookmark-toast.is-visible { opacity: 1; }
+/* One toast for the whole site, in the browser's top layer so it shows above the lightbox too. */
+.toast { position: fixed; inset: auto auto 5.5rem 50%; margin: 0; transform: translateX(-50%); padding: .55rem 1.2rem; border: 0; border-radius: 999px;
+  background: rgb(0 0 0 / .82); color: #fff; font-size: .95rem; font-weight: 600; white-space: nowrap; pointer-events: none;
+  opacity: 0; transition: opacity .2s, display .2s allow-discrete, overlay .2s allow-discrete; }
+.toast:popover-open { opacity: 1; }
+@starting-style { .toast:popover-open { opacity: 0; } }
