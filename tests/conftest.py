@@ -16,6 +16,7 @@ def app(tmp_path):
             "SPACES_REGION": None,
             "SPACES_PUBLIC_BASE_URL": None,
             "SPACES_PREFIX": "",
+            "JOIN_MIN_SECONDS": 0,  # tests post straight away; test_bot_protection.py turns the check on
         })
     conn = db.connect(app.config["DATABASE"])
     migrate(conn, app.config["MIGRATIONS_DIR"])

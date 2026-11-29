@@ -16,7 +16,9 @@ def csrf_of(client, path="/join"):
 
 def join(client, email="sam@example.com", proof=None, ip="1.2.3.4", **changes):
     """Join; with a proof, also answer "Yes" on the welcome step and return that response."""
-    data = {**DETAILS, "email": email, **changes, "csrf": csrf_of(client)}
+    page = client.get("/join").text
+    data = {**DETAILS, "email": email, "form_token": re.search(r'name="form_token" value="([^"]+)"', page).group(1),
+            **changes, "csrf": re.search(r'name="csrf" value="([^"]+)"', page).group(1)}
     r = client.post("/join", data=data, headers={"X-Forwarded-For": ip})
     return add_proof(client, proof) if proof is not None and r.status_code == 302 else r
 

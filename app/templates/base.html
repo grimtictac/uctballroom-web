@@ -28,6 +28,11 @@
       <a class="brand" href="{{ url_for('pages.home') }}" aria-label="UCT Ballroom and Latin Dancing Society home">{% include "_logo.html" %}</a>
       {% if current_user.is_authenticated %}
       <a class="account account--avatar" href="{{ url_for('members.me') }}" aria-label="Your profile">{{ current_user['full_name'] | initials }}</a>
+      {% else %}
+      <div class="visitor-actions">
+        {% if request.endpoint not in ('auth.login', 'auth.confirm') %}<a class="visitor-login" href="{{ url_for('auth.login') }}">Log in</a>{% endif %}
+        {% if request.endpoint != 'members.join' %}<a class="btn btn-primary btn-sm" href="{{ url_for('members.join') }}">Sign Up</a>{% endif %}
+      </div>
       {% endif %}
     </div>
     {% if reminders %}
