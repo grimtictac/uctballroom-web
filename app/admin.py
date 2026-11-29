@@ -103,9 +103,15 @@ def remove_admin(user_id):
 def members():
     year = request.args.get("year", type=int) or this_year()
     rows = get_db().execute(
-        "SELECT u.id, u.full_name, m.approved_at FROM memberships m JOIN users u ON u.id = m.user_id "
+        "SELECT u.id, u.full_name, m.kind, m.approved_at, p.uploaded_at AS proof_at FROM memberships m "
+        "JOIN users u ON u.id = m.user_id LEFT JOIN proofs p ON p.membership_id = m.id "
         "WHERE m.year = ? ORDER BY u.full_name COLLATE NOCASE", (year,)).fetchall()
-    return render_template("admin/members.html", rows=rows, year=year)
+    waiting = sorted((r for r in rows if not r["approved_at"] and r["proof_at"]), key=lambda r: r["proof_at"])
+    return render_template(
+        "admin/members.html", year=year,
+        waiting=waiting,  # oldest proof first: the queue is first come, first served
+        no_proof=[r for r in rows if not r["approved_at"] and not r["proof_at"]],
+        approved=[r for r in rows if r["approved_at"]])
 
 
 def _member(user_id, year):
@@ -152,6 +158,14 @@ def approve(user_id):
     conn.commit()
     alog("%s the %s membership of user %s",
          "approved" if request.form.get("approve") == "1" else "undid approval of", year, user_id)
+    if request.form.get("approve") == "1":  # on to the next person in the queue, or back to the list
+        nxt = conn.execute(
+            "SELECT m.user_id FROM memberships m JOIN proofs p ON p.membership_id = m.id "
+            "WHERE m.year = ? AND m.approved_at IS NULL AND m.user_id != ? "
+            "ORDER BY p.uploaded_at, m.id LIMIT 1", (year, user_id)).fetchone()
+        if nxt:
+            return redirect(url_for("admin.member", user_id=nxt["user_id"], year=year))
+        return redirect(url_for("admin.members", year=year))
     return redirect(url_for("admin.member", user_id=user_id, year=year))
 
 

@@ -1,15 +1,31 @@
 {% extends "base.html" %}
 {% block title %}Members · UCT Ballroom{% endblock %}
+{% macro person(r) %}
+  <li><a href="{{ url_for('admin.member', user_id=r.id, year=year) }}">
+    <span>{{ r.full_name }} <span class="muted">{{ r.kind | capitalize }}</span></span>
+    {% if r.approved_at %}<span class="status status--ok">Approved</span>
+    {% elif r.proof_at %}<span class="status">Proof uploaded</span>{% endif %}
+  </a></li>
+{% endmacro %}
 {% block content %}
 <h1>Members {{ year }}</h1>
 <label class="visually-hidden" for="member-search">Search</label>
 <input class="member-search" id="member-search" type="search" placeholder="Search" autocomplete="off">
-<ul class="member-list" id="member-list">
-  {% for r in rows %}
-  <li><a href="{{ url_for('admin.member', user_id=r.id, year=year) }}">
-    <span>{{ r.full_name }}</span>{% if r.approved_at %}<span class="status status--ok">Approved</span>{% endif %}
-  </a></li>
-  {% endfor %}
-</ul>
+
+<section class="member-group" aria-labelledby="g-waiting">
+  <h2 id="g-waiting">Waiting for approval ({{ waiting | length }})</h2>
+  {% if waiting %}<ul class="member-list">{% for r in waiting %}{{ person(r) }}{% endfor %}</ul>
+  {% else %}<p class="muted">No one waiting.</p>{% endif %}
+</section>
+
+<section class="member-group" aria-labelledby="g-noproof">
+  <h2 id="g-noproof">No proof yet ({{ no_proof | length }})</h2>
+  {% if no_proof %}<ul class="member-list">{% for r in no_proof %}{{ person(r) }}{% endfor %}</ul>{% endif %}
+</section>
+
+<details class="member-group" id="g-approved">
+  <summary><h2>Approved ({{ approved | length }})</h2></summary>
+  {% if approved %}<ul class="member-list">{% for r in approved %}{{ person(r) }}{% endfor %}</ul>{% endif %}
+</details>
 {% endblock %}
 {% block scripts %}<script type="module" src="{{ asset('js/members-admin.js') }}"></script>{% endblock %}

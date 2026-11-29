@@ -1,7 +1,10 @@
 import re
+from datetime import date
 
-from members_helpers import join, png, query
+from members_helpers import execute, join, png, query
 from test_admin import sign_in
+
+YEAR = date.today().year
 
 
 def admin_client(app):
@@ -29,6 +32,41 @@ def test_tablet_list_shows_names_only(app, client, sent):
     assert "Sam Dancer" in html
     for private in ("sam@example.com", "DNCSAM001", "082 123 4567"):
         assert private not in html
+
+
+def test_list_groups_members_by_what_needs_doing(app, client, sent):
+    join(client, email="old@example.com", full_name="Old Proof", student_number="OLDOLD001", proof=png())
+    join(app.test_client(), email="new@example.com", full_name="New Proof", student_number="NEWNEW001", proof=png())
+    join(app.test_client(), email="none@example.com", full_name="Aaron NoProof", student_number="NONONO001")
+    join(app.test_client(), email="done@example.com", full_name="Done Deal", student_number="DONDON001", proof=png())
+    execute(app, "UPDATE proofs SET uploaded_at = '2026-01-01 10:00:00' WHERE membership_id = 1")
+    execute(app, "UPDATE proofs SET uploaded_at = '2026-01-01 09:00:00' WHERE membership_id = 2")  # earlier
+    execute(app, "UPDATE memberships SET approved_at = datetime('now') WHERE user_id = 4")
+    html = admin_client(app).get("/admin/members").text
+    # (the admin who is looking is a member too, with no proof: hence 2 under "No proof yet")
+    assert "Waiting for approval (2)" in html and "No proof yet (2)" in html and "Approved (1)" in html
+    order = [html.index(n) for n in ("New Proof", "Old Proof", "Aaron NoProof", "Done Deal")]
+    assert order == sorted(order)  # oldest proof first; then no proof; then approved
+    assert "Proof uploaded" in html and "Student" in html
+    for private in ("old@example.com", "OLDOLD001", "082 123 4567"):
+        assert private not in html
+
+
+def test_approving_moves_on_to_the_next_person_waiting(app, client, sent):
+    join(client, email="a@example.com", full_name="First", student_number="AAAAAA001", proof=png())
+    join(app.test_client(), email="b@example.com", full_name="Second", student_number="BBBBBB001", proof=png())
+    join(app.test_client(), email="c@example.com", full_name="NoProof", student_number="CCCCCC001")
+    execute(app, "UPDATE proofs SET uploaded_at = '2026-01-01 09:00:00' WHERE membership_id = 2")  # Second is older
+    adm = admin_client(app)
+    csrf = form_csrf(adm, "/admin/members")
+
+    def approve(uid, flag="1"):
+        return adm.post(f"/admin/members/{uid}/approve", data={"approve": flag, "csrf": csrf}).headers["Location"]
+
+    assert approve(1) == f"/admin/members/2?year={YEAR}"  # the other person with a proof, not "NoProof"
+    assert approve(2) == f"/admin/members?year={YEAR}"  # no one left waiting: back to the list
+    assert approve(2, "0") == f"/admin/members/2?year={YEAR}"  # undoing stays on that member
+    assert approve(3) == f"/admin/members/2?year={YEAR}"  # approving without a proof still moves on to who's waiting
 
 
 def test_approving_shows_proof(app, client, sent):

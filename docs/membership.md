@@ -24,9 +24,14 @@ scan a QR code for the WhatsApp group, and collect a sticker.
    you paid by EFT?" (non-students). Yes: upload the proof. Not yet: carry on. Both go to the home
    page. Until a proof is uploaded, a slim banner under the header links to it. It can be dismissed
    for the browser session.
-3. **Approval and the WhatsApp group are not designed yet** (see open questions). Members see
-   nothing about approval. The admin pages (`/admin/members`, a names-only list, and a detail page
-   per member) list sign-ups and still carry an Approve button from the first version.
+3. **Approval at the stall.** An admin approves a member in person, after checking the proof or the
+   member's phone. `/admin/members` lists this year's members in three groups: *Waiting for approval*
+   (a proof is uploaded; oldest first), *No proof yet* (still approvable, e.g. after seeing PeopleSoft
+   on a phone) and *Approved* (collapsed). It shows names only, with student or non-student and
+   whether a proof is uploaded. Approving someone opens the next person waiting, or the list when
+   no one is. Rejecting a proof is just leaving the member unapproved.
+4. **The WhatsApp group is not designed yet** (see open questions). Members see nothing about
+   approval.
 
 Members can return to `/me` at any time to update their details or add or replace their proof. On
 a new device they log in at `/login` with their email and the emailed code or link, and land on the
