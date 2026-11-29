@@ -62,15 +62,15 @@ def test_only_admin_members_get_the_admin_bits(adm, client):
     assert client.get("/admin").status_code == 404  # there is no admin login page
     client.application.extensions["mailer"] = lambda *_: None
     join(client, kind="non-student", student_number="")  # a plain member
-    assert "admin-bar" not in client.get("/albums/").text
+    assert "drawer-label" not in client.get("/albums/").text  # no Admin section in the menu
     assert client.get("/admin/members").status_code == 404
     execute(adm, "UPDATE users SET admin = 'admin'")
     html = client.get("/albums/").text
-    assert 'id="admin-bar"' in html and "/admin/albums" in html  # a small nav, nothing else
+    assert 'class="drawer-label">Admin<' in html and 'href="/admin/albums"' in html  # the Admin section of the menu
     assert "data-admin" not in html and "js/admin" not in html and "sel-delete" not in html
     assert client.get("/admin/members").status_code == 200
     execute(adm, "UPDATE users SET admin = NULL")  # appointment withdrawn: effective at once
-    assert "admin-bar" not in client.get("/albums/").text
+    assert "drawer-label" not in client.get("/albums/").text
 
 
 def test_admin_endpoints_look_missing_when_signed_out(adm, client):
@@ -90,7 +90,7 @@ def test_signed_in_posts_need_csrf(adm, client):
 def test_public_pages_have_no_admin_bits_and_no_cookie(adm, client):
     make_album(adm, "a", 1)
     r = client.get("/albums/a")
-    assert "admin-bar" not in r.text and "data-admin" not in r.text and "cover-data" not in r.text
+    assert "drawer-label" not in r.text and "data-admin" not in r.text and "cover-data" not in r.text
     assert "Set-Cookie" not in r.headers
 
 

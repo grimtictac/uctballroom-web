@@ -81,7 +81,7 @@ p { margin: 0 0 1em; }
 /* ---- Header / footer ------------------------------------------------------ */
 .site-header { position: sticky; top: 0; z-index: 50; background: var(--bg);
   box-shadow: 0 0 1.25rem .75rem var(--bg); }  /* soft fade into the page instead of a hard edge */
-.header-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding-block: 1rem; }
+.header-inner { display: flex; align-items: center; justify-content: flex-start; gap: .6rem; flex-wrap: wrap; padding-block: 1rem; }
 .account { margin-left: auto; color: var(--muted); text-decoration: none; font-size: .95rem; }
 .account:hover { color: var(--text); }
 .account--avatar { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%;
@@ -211,6 +211,7 @@ p { margin: 0 0 1em; }
 
 @media (max-width: 560px) {
   .header-inner { justify-content: center; position: relative; }
+  .menu-button { position: absolute; left: calc(var(--gutter) - .5rem); top: 50%; transform: translateY(-50%); }
   .account { position: absolute; right: var(--gutter); top: 50%; transform: translateY(-50%); }
   .nav { width: 100%; justify-content: space-between; gap: .5rem; font-size: .9rem; }
   .hero h1 { font-size: 6.2vw; }  /* keeps each line of the headline on one line */
@@ -286,10 +287,6 @@ p { margin: 0 0 1em; }
 
 /* ---- Admin (only rendered when signed in) -------------------------------------- */
 .admin-error { color: #ff9a9a; margin: 0; }
-.admin-bar { position: fixed; z-index: 60; left: 50%; bottom: 1rem; transform: translateX(-50%); display: flex; gap: .5rem;
-  align-items: center; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 1.5rem); padding: .5rem .75rem;
-  background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); font-size: .85rem; }
-.admin-bar form { margin: 0; }
 .cover-dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--bg-elev); color: var(--text); padding: 1.25rem;
   width: min(92vw, 28rem); }
 .cover-dialog::backdrop { background: rgb(0 0 0 / .6); }
@@ -378,3 +375,22 @@ p { margin: 0 0 1em; }
 .atile:hover .atile-open, .atile:focus-within .atile-open { display: grid; }
 
 .admin-edit { margin: .2rem 0 1rem; }
+
+/* ---- Navigation drawer (native popover: no JS; Escape and a tap outside close it) ---- */
+.menu-button { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; margin-left: -.5rem; border: 0;
+  border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
+.menu-button:hover { background: var(--surface-2); }
+.drawer { margin: 0; inset: 0 auto 0 0; width: min(19rem, 86vw); height: 100dvh; max-height: none; padding: 1rem 1.4rem 2rem;
+  border: 0; border-right: 1px solid var(--line); background: var(--bg-elev); color: var(--text); box-shadow: var(--shadow); overflow-y: auto;
+  transform: translateX(-100%); transition: transform .25s var(--ease), overlay .25s allow-discrete, display .25s allow-discrete; }
+.drawer:popover-open { transform: none; }
+@starting-style { .drawer:popover-open { transform: translateX(-100%); } }
+.drawer::backdrop { background: rgb(0 0 0 / .5); }
+.drawer ul { list-style: none; margin: 0 0 1.2rem; padding: 0; }
+.drawer li a, .drawer-logout button { display: block; width: 100%; padding: .7rem .2rem; border: 0; border-bottom: 1px solid var(--line);
+  background: none; color: var(--text); font: inherit; font-size: 1.05rem; text-align: left; text-decoration: none; cursor: pointer; }
+.drawer li a:hover, .drawer-logout button:hover { color: var(--accent); }
+.drawer-close { display: block; margin: 0 0 .8rem auto; padding: 0 .4rem; border: 0; background: none; color: var(--muted); font-size: 2rem;
+  line-height: 1; cursor: pointer; }
+.drawer-label { margin: 1.4rem 0 .2rem; font-size: .75rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+.drawer-logout { margin-top: 1.2rem; }

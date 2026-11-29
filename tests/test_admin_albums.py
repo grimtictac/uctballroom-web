@@ -64,7 +64,7 @@ def test_edit_page_loads_only_its_own_script(adm, client):
     sign_in(client)
     html = client.get("/admin/albums/a").text
     assert "js/admin-album.js" in html and "js/admin.js" not in html
-    assert 'id="admin-bar"' in html and "/admin/albums" in html  # the nav links stay
+    assert 'class="drawer-label">Admin<' in html and 'href="/admin/albums"' in html  # the menu keeps the admin links
     assert "js/admin-albums.js" in client.get("/admin/albums").text
 
 

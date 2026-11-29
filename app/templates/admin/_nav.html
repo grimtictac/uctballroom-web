@@ -1,4 +1,4 @@
-<a class="admin-link" href="{{ url_for('admin.albums') }}">Albums</a>
-<a class="admin-link" href="{{ url_for('admin.panel') }}">Panel</a>
-<a class="admin-link" href="{{ url_for('admin.members') }}">Members</a>
-{% if g.super %}<a class="admin-link" href="{{ url_for('admin.admins') }}">Admins</a>{% endif %}
+<li><a href="{{ url_for('admin.albums') }}">Albums</a></li>
+<li><a href="{{ url_for('admin.panel') }}">Panel</a></li>
+<li><a href="{{ url_for('admin.members') }}">Members</a></li>
+{% if g.super %}<li><a href="{{ url_for('admin.admins') }}">Admins</a></li>{% endif %}

@@ -20,6 +20,11 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="container header-inner">
+      {% if current_user.is_authenticated %}
+      <button class="menu-button" type="button" popovertarget="drawer" aria-label="Open the menu" aria-controls="drawer">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      {% endif %}
       <a class="brand" href="{{ url_for('pages.home') }}" aria-label="UCT Ballroom and Latin Dancing Society home">{% include "_logo.html" %}</a>
       {% if current_user.is_authenticated %}
       <a class="account account--avatar" href="{{ url_for('members.me') }}" aria-label="Your profile">{{ current_user['full_name'] | initials }}</a>
@@ -38,6 +43,23 @@
     </div>
     {% endif %}
   </header>
+  {% if current_user.is_authenticated %}
+  <nav id="drawer" class="drawer" popover aria-label="Menu">
+    <button class="drawer-close" type="button" popovertarget="drawer" popovertargetaction="hide" aria-label="Close the menu">&times;</button>
+    <ul>
+      <li><a href="{{ url_for('gallery.albums') }}">Albums</a></li>
+      <li><a href="{{ url_for('members.me') }}">Your details</a></li>
+    </ul>
+    {% if g.admin %}
+    <p class="drawer-label">Admin</p>
+    <ul>{% include "admin/_nav.html" %}</ul>
+    {% endif %}
+    <form class="drawer-logout" method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button type="submit">Log out</button>
+    </form>
+  </nav>
+  {% endif %}
   <main id="main">
     {% block hero %}{% endblock %}
     {% block full %}{% endblock %}
@@ -50,12 +72,6 @@
       </div>
     </div>
   </footer>
-  {% if g.admin %}
-  <div class="admin-bar" id="admin-bar">
-    <strong>Admin</strong>
-    {% include "admin/_nav.html" %}
-  </div>
-  {% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>
