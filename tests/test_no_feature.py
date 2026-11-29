@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fakes import FakeClient
 from members_helpers import execute, join, query
@@ -162,3 +164,33 @@ def test_the_public_album_page_shows_no_mark_to_anyone(adm, client):
     for viewer in (adm.test_client(), client):  # a visitor, and the admin on the public page
         html = viewer.get("/albums/a").text
         assert "no_feature" not in html and "atile-blocked" not in html and "don't feature" not in html.lower()
+
+
+def test_the_edit_page_splits_its_tools_between_a_top_row_and_a_bottom_bar(adm, client):
+    make_album(adm, "a", 2)
+    sign_in(client)
+    html = client.get("/admin/albums/a").text
+    top = re.search(r'<div class="admin-toolbar".*?</div>', html, re.DOTALL).group(0)
+    bar = re.search(r'<div class="admin-actions" id="sel-bar"[^>]*>.*?</div>', html, re.DOTALL).group(0)
+    for control in ("sel-all", "cover-edit"):  # not about the selection: top row
+        assert f'id="{control}"' in top and f'id="{control}"' not in bar
+    for control in ("sel-count", "sel-star", "sel-unstar", "sel-group", "sel-block", "sel-allow", "sel-delete", "sel-none"):
+        assert f'id="{control}"' in bar and f'id="{control}"' not in top, control  # about the selection: bottom bar
+    assert re.match(r"<div[^>]*\shidden>", bar)  # served hidden: it only appears once something is selected
+    assert 'role="region"' in bar and 'aria-label="Selected photos"' in bar
+
+
+def test_the_toolbar_no_longer_sticks_to_the_top_and_the_header_keeps_its_own_place(adm, client):
+    css = client.get("/static/css/site.css").text
+    toolbar = re.search(r"\.admin-toolbar \{[^}]*\}", css).group(0)
+    assert "sticky" not in toolbar  # nothing competes with the sticky site header any more
+    assert ".site-header { position: sticky; top: 0;" in css
+    actions = re.search(r"\.admin-actions \{[^}]*\}", css).group(0)
+    assert "position: fixed" in actions and "bottom:" in actions and "env(safe-area-inset-bottom)" in actions
+    assert ".admin-actions[hidden] { display: none; }" in css  # the display rule must not override the hidden attribute
+    assert ".admin-grid { padding-bottom: 7rem; }" in css  # so the last row can scroll clear of the bar
+
+
+def test_the_script_shows_and_hides_the_bar_from_the_selection(adm, client):
+    js = client.get("/static/js/admin-album.js").text
+    assert 'const bar = $("sel-bar");' in js and "bar.hidden = n === 0;" in js

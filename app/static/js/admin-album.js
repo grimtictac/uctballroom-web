@@ -15,14 +15,14 @@ const ids = () => [...chosen()].map((t) => Number(t.dataset.photoId));
 const del = $("sel-delete"), star = $("sel-star"), unstar = $("sel-unstar"), group = $("sel-group");
 const block = $("sel-block"), allow = $("sel-allow");
 
+// The selection tools live in a bar at the bottom of the screen that is only there while something is selected.
+const bar = $("sel-bar");
 const refresh = () => {
   const n = chosen().length;
-  $("sel-count").textContent = n ? `${n} selected` : "Click photos to select them";
-  del.disabled = n === 0;
+  bar.hidden = n === 0;
+  $("sel-count").textContent = `${n} selected`;
   del.textContent = n ? `Delete ${n}` : "Delete";
-  for (const b of [star, unstar, block, allow]) b.disabled = n === 0;
-  group.disabled = n !== 1;
-  $("sel-none").disabled = n === 0;
+  group.disabled = n !== 1; // a group marker starts at exactly one photo
 };
 
 const toggle = (tile) => {

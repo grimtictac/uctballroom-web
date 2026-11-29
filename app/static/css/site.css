@@ -351,9 +351,9 @@ p { margin: 0 0 1em; }
 .admin-album .grip { cursor: grab; color: var(--muted); letter-spacing: -.1em; }
 .admin-album img, .admin-album .no-cover { width: 4.5rem; height: 3rem; object-fit: cover; border-radius: 3px; background-size: cover; flex: none; }
 .admin-album-info { display: grid; flex: 1; min-width: 0; }
-.admin-toolbar { position: sticky; top: 0; z-index: 20; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; padding: .6rem 0;
-  margin-bottom: .6rem; background: var(--bg); border-bottom: 1px solid var(--line); }
-.admin-toolbar #sel-count { margin-right: auto; color: var(--muted); }
+.admin-toolbar { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; padding: .6rem 0; margin-bottom: .6rem;
+  border-bottom: 1px solid var(--line); }
+.admin-toolbar .muted { margin-right: auto; }
 .admin-toolbar button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
   padding: .3rem .9rem; cursor: pointer; }
 .admin-toolbar button:hover:not(:disabled) { border-color: var(--accent); }
@@ -502,3 +502,16 @@ p { margin: 0 0 1em; }
 .atile.is-blocked img { opacity: .5; }
 .atile-blocked { position: absolute; z-index: 1; left: .4rem; bottom: .4rem; padding: .1rem .45rem; border-radius: 999px; background: #8a2f2f; color: #fff;
   font-size: .75rem; font-weight: 700; letter-spacing: .02em; pointer-events: none; }
+
+/* Album edit page: the tools for the selected photos float at the bottom, and only while something is selected. */
+.admin-actions { position: fixed; z-index: 60; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: .5rem;
+  align-items: center; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 1.5rem); padding: .6rem .9rem; background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+.admin-actions[hidden] { display: none; }
+.admin-actions #sel-count { font-weight: 600; margin-right: .3rem; }
+.admin-actions button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  padding: .3rem .9rem; cursor: pointer; }
+.admin-actions button:hover:not(:disabled) { border-color: var(--accent); }
+.admin-actions button:disabled { opacity: .4; cursor: default; }
+.admin-actions .danger { border-color: #c25b5b; }
+.admin-grid { padding-bottom: 7rem; }  /* so the last row can scroll clear of the bar */
