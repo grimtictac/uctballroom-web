@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="{{ asset('css/site.css') }}">
   <script src="{{ asset('vendor/htmx.min.js') }}" defer></script>
 </head>
-<body{% if g.admin %} data-admin{% endif %}>
+<body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="container header-inner">
@@ -51,19 +51,10 @@
     </div>
   </footer>
   {% if g.admin %}
-  {% block admin_tools %}
   <div class="admin-bar" id="admin-bar">
     <strong>Admin</strong>
-    <button type="button" id="sel-toggle" hidden>Select</button>
-    <button type="button" id="sel-star" hidden>★ Highlight</button>
-    <button type="button" id="sel-unstar" hidden>Remove ★</button>
-    <button type="button" id="sel-group" hidden>New group here</button>
-    <button type="button" id="sel-delete" hidden>Delete</button>
-    <button type="button" id="cover-edit" hidden>Frame highlights</button>
     {% include "admin/_nav.html" %}
   </div>
-  <script type="module" src="{{ asset('js/admin.js') }}"></script>
-  {% endblock %}
   {% endif %}
   {% block scripts %}{% endblock %}
 </body>

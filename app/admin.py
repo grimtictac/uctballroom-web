@@ -22,7 +22,7 @@ from flask_login import current_user
 from . import accounts, people
 from .db import get_db
 from .gallery import queries
-from .gallery.routes import highlight_data
+from .gallery.routes import best_width, photo_url
 from .members import LEVELS, ROLES, proof_response, this_year
 from .storage import get_storage
 
@@ -223,6 +223,16 @@ def order_albums():
     conn.commit()
     alog("reordered albums: %s", ", ".join(slugs))
     return jsonify(ok=True)
+
+
+def highlight_data(conn, album):
+    """What the admin's framing dialog needs (None for everyone else)."""
+    if not g.get("admin"):
+        return None
+    slides, fallback = queries.album_slides(conn, album)
+    return {"slug": album["slug"], "fit": album["cover_fit"], "fallback": fallback,
+            "slides": [{"id": s["id"], "src": photo_url(s, best_width(s, 800)), "w": s["width"], "h": s["height"],
+                        "x": s["x"], "y": s["y"]} for s in slides]}
 
 
 @bp.get("/admin/albums")

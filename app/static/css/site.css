@@ -290,16 +290,6 @@ p { margin: 0 0 1em; }
   align-items: center; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 1.5rem); padding: .5rem .75rem;
   background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); font-size: .85rem; }
 .admin-bar form { margin: 0; }
-.admin-bar button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line);
-  border-radius: 999px; padding: .3rem .8rem; cursor: pointer; }
-.admin-bar button:hover:not(:disabled) { border-color: var(--accent); }
-.admin-bar button:disabled { opacity: .4; cursor: default; }
-.admin-bar #sel-delete { border-color: #c25b5b; }
-.grid.selecting .tile { cursor: copy; }
-.tile.selected { outline: 3px solid var(--accent); outline-offset: -3px; }
-.tile.selected::after { content: "✓"; position: absolute; top: .4rem; right: .4rem; width: 1.6rem; height: 1.6rem; display: grid;
-  place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
-.album-card.dragging { opacity: .4; }
 .cover-dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--bg-elev); color: var(--text); padding: 1.25rem;
   width: min(92vw, 28rem); }
 .cover-dialog::backdrop { background: rgb(0 0 0 / .6); }
@@ -312,8 +302,6 @@ p { margin: 0 0 1em; }
 .admin-link { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
   padding: .3rem .8rem; text-decoration: none; }
 .admin-link:hover { border-color: var(--accent); color: var(--text); }
-body[data-admin] .tile[data-highlight]::before { content: "★"; position: absolute; z-index: 1; top: .4rem; left: .4rem;
-  width: 1.6rem; height: 1.6rem; display: grid; place-items: center; border-radius: 50%; background: rgb(0 0 0 / .6); color: #ffd666; }
 .cover-dialog .nav { display: flex; align-items: center; justify-content: center; gap: .8rem; margin-top: .8rem; }
 .cover-dialog .nav button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line);
   border-radius: 999px; padding: .2rem .8rem; cursor: pointer; }
@@ -388,3 +376,5 @@ body[data-admin] .tile[data-highlight]::before { content: "★"; position: absol
 .atile-open { position: absolute; z-index: 1; right: .4rem; bottom: .4rem; width: 1.6rem; height: 1.6rem; display: none; place-items: center;
   border-radius: 50%; background: rgb(0 0 0 / .6); color: #fff; text-decoration: none; }
 .atile:hover .atile-open, .atile:focus-within .atile-open { display: grid; }
+
+.admin-edit { margin: .2rem 0 1rem; }

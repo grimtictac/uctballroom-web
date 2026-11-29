@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% block title %}Edit {{ album.title }} · UCT Ballroom{% endblock %}
-{% block admin_tools %}<div class="admin-bar" id="admin-bar"><strong>Admin</strong>{% include "admin/_nav.html" %}</div>{% endblock %}
 {% block scripts %}<script type="module" src="{{ asset('js/admin-album.js') }}"></script>{% endblock %}
 {% block content %}
 <p class="eyebrow"><a href="{{ url_for('admin.albums') }}">&larr; Albums</a></p>
