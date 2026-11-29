@@ -82,6 +82,17 @@ def change_one(photo_id):
     return redirect(_local(request.form.get("next"), url_for("bookmarks.mine")))
 
 
+@bp.get("/bookmarks/strip")
+@login_required
+def strip():
+    """htmx fragment for the bookmarks sheet: the member's bookmarks, newest first, across all albums."""
+    rows = get_db().execute(
+        "SELECT p.*, a.slug AS album_slug, a.title AS album_title FROM bookmarks b "
+        "JOIN photos p ON p.id = b.photo_id JOIN albums a ON a.id = p.album_id WHERE b.user_id = ? "
+        "ORDER BY b.created_at DESC, p.id DESC", (current_user.id,)).fetchall()
+    return render_template("members/_strip.html", photos=rows)
+
+
 @bp.get("/bookmarks")
 @login_required
 def mine():

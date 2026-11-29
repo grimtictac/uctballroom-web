@@ -385,9 +385,9 @@ p { margin: 0 0 1em; }
 @starting-style { .drawer:popover-open { transform: translateX(-100%); } }
 .drawer::backdrop { background: rgb(0 0 0 / .5); }
 .drawer ul { list-style: none; margin: 0 0 1.2rem; padding: 0; }
-.drawer li a, .drawer-logout button { display: block; width: 100%; padding: .7rem .2rem; border: 0; border-bottom: 1px solid var(--line);
+.drawer li a, .drawer li button, .drawer-logout button { display: block; width: 100%; padding: .7rem .2rem; border: 0; border-bottom: 1px solid var(--line);
   background: none; color: var(--text); font: inherit; font-size: 1.05rem; text-align: left; text-decoration: none; cursor: pointer; }
-.drawer li a:hover, .drawer-logout button:hover { color: var(--accent); }
+.drawer li a:hover, .drawer li button:hover, .drawer-logout button:hover { color: var(--accent); }
 .drawer-close { display: block; margin: 0 0 .8rem auto; padding: 0 .4rem; border: 0; background: none; color: var(--muted); font-size: 2rem;
   line-height: 1; cursor: pointer; }
 .drawer-label { margin: 1.4rem 0 .2rem; font-size: .75rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
@@ -403,7 +403,7 @@ p { margin: 0 0 1em; }
 .hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
 
 /* ---- Bookmarks ---- */
-.bookmarks-link { position: relative; display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; margin-left: auto; color: var(--text); text-decoration: none; }
+.bookmarks-link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; position: relative; display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; margin-left: auto; color: var(--text); text-decoration: none; }
 .bookmarks-link + .account { margin-left: 0; }
 .bookmarks-link:hover { color: var(--accent); }
 .bookmarks-count { position: absolute; top: .1rem; right: -.1rem; min-width: 1.15rem; padding: 0 .3rem; border-radius: 999px; background: var(--accent);
@@ -435,6 +435,62 @@ p { margin: 0 0 1em; }
 .pswp__button--bookmark-button .pswp__icn { filter: drop-shadow(0 0 3px rgb(0 0 0 / .7)); }
 .pswp__button--bookmark-button .pswp__icn path { stroke: #fff; stroke-width: 2.6; }
 .pswp__button--bookmark-button.is-bookmarked .pswp__icn path { fill: var(--accent); stroke: var(--accent); }
-.pswp__bookmark-toast { position: absolute; z-index: 20; left: 50%; bottom: 5.5rem; transform: translateX(-50%); padding: .55rem 1.2rem; border-radius: 999px;
-  background: rgb(0 0 0 / .78); color: #fff; font-size: .95rem; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s; }
-.pswp__bookmark-toast.is-visible { opacity: 1; }
+/* One toast for the whole site, in the browser's top layer so it shows above the lightbox too. */
+.toast { position: fixed; inset: auto auto 5.5rem 50%; margin: 0; transform: translateX(-50%); padding: .55rem 1.2rem; border: 0; border-radius: 999px;
+  background: rgb(0 0 0 / .82); color: #fff; font-size: .95rem; font-weight: 600; white-space: nowrap; pointer-events: none;
+  opacity: 0; transition: opacity .2s, display .2s allow-discrete, overlay .2s allow-discrete; }
+.toast:popover-open { opacity: 1; }
+@starting-style { .toast:popover-open { opacity: 0; } }
+
+/* ---- Bookmarks sheet: slides up from the bottom, a side-scrolling strip (the photos are mostly portrait) ---- */
+.sheet { margin: 0; inset: auto 0 0 0; width: 100%; max-width: none; max-height: 75dvh; padding: 1rem var(--gutter) 1.6rem; border: 0;
+  border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; background: var(--bg-elev); color: var(--text); box-shadow: var(--shadow);
+  transform: translateY(100%); transition: transform .25s var(--ease), overlay .25s allow-discrete, display .25s allow-discrete; }
+.sheet:popover-open { transform: none; }
+@starting-style { .sheet:popover-open { transform: translateY(100%); } }
+.sheet::backdrop { background: rgb(0 0 0 / .5); }
+.sheet-head { display: flex; align-items: baseline; gap: 1rem; margin-bottom: .8rem; }
+.sheet-head h2 { margin: 0; font-size: 1.2rem; flex: 1; }
+.sheet-close { padding: 0 .4rem; border: 0; background: none; color: var(--muted); font-size: 2rem; line-height: 1; cursor: pointer; align-self: center; }
+.sheet-list { list-style: none; margin: 0; padding: 0 0 .5rem; display: flex; gap: .6rem; overflow-x: auto; scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain; }
+.sheet-item { position: relative; flex: none; scroll-snap-align: start; }
+.sheet-item img { display: block; height: 11rem; width: auto; border-radius: 3px; background-size: cover; }
+.sheet-remove { position: absolute; top: .3rem; right: .3rem; width: 1.7rem; height: 1.7rem; padding: 0; border: 0; border-radius: 50%;
+  background: rgb(0 0 0 / .65); color: #fff; font-size: 1.15rem; line-height: 1; cursor: pointer; }
+.sheet-empty { margin: 1rem 0; }
+
+/* ---- Selection mode on an album ---- */
+.grid-tools { display: flex; justify-content: flex-end; margin: .2rem 0 .6rem; }
+.select-button { font: inherit; font-weight: 600; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  padding: .4rem 1.2rem; cursor: pointer; }
+.select-button:hover, .select-button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.grid.selecting .tile { cursor: copy; }
+.tile.is-picked { outline: 3px solid var(--accent); outline-offset: -3px; }
+.tile.is-picked::after { content: "✓"; position: absolute; top: .4rem; right: .4rem; width: 1.7rem; height: 1.7rem; display: grid; place-items: center;
+  border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.select-bar { position: fixed; z-index: 60; left: 50%; bottom: 1rem; transform: translateX(-50%); display: flex; gap: .6rem; align-items: center;
+  flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 1.5rem); padding: .6rem .9rem; background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); }
+.select-count { font-weight: 600; margin-right: .3rem; }
+.select-bar .btn { border: 1px solid var(--line); }
+.select-bar .btn:disabled { opacity: .45; cursor: default; }
+.select-done { font: inherit; color: var(--muted); background: none; border: 0; padding: .3rem .5rem; cursor: pointer; }
+
+/* ---- Long-press menu ---- */
+.tile[x-data] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }  /* members: no browser image menu on touch */
+.tile-menu { position: fixed; inset: auto; margin: 0; width: 14rem; padding: .3rem; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg-elev); color: var(--text); box-shadow: var(--shadow); }
+.tile-menu > * { display: block; width: 100%; padding: .75rem 1rem; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit;
+  text-align: left; text-decoration: none; cursor: pointer; }
+.tile-menu > *:hover, .tile-menu > *:focus-visible { background: var(--surface-2); }
+
+/* ---- Desktop "..." button, and the long-press tip (touch only) ---- */
+.tile-more { position: fixed; z-index: 30; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / .7); color: #fff;
+  font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.tile-more:hover { background: var(--accent); color: var(--accent-ink); }
+@media (hover: none) { .tile-more { display: none !important; } }
+.press-tip { flex: 1; margin: 0 1rem 0 0; font-size: .85rem; color: var(--muted); }
+.press-tip button { margin-left: .3rem; padding: 0 .3rem; border: 0; background: none; color: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; }
+@media (hover: hover) { .press-tip { display: none !important; } }
+.grid-tools { align-items: center; }

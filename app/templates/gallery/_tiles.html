@@ -7,7 +7,7 @@
 {% endif %}
 {% set ar = p.width / p.height %}
 {% set big = best_width(p, 1600) %}
-<a class="tile" href="{{ url_for('gallery.photo', photo_id=p.id) }}"
+<a class="tile" href="{{ url_for('gallery.photo', photo_id=p.id) }}"{% if current_user.is_authenticated %} x-data :class="{ 'is-picked': $store.selection.has({{ p.id }}) }"{% endif %}
    style="--ar: {{ '%.4f' % ar }}; background-image: url('{{ p.placeholder }}')"
    data-photo-id="{{ p.id }}" data-page="{{ url_for('gallery.photo', photo_id=p.id) }}"
    data-original="{{ original_url(p) }}" data-caption="{{ p.caption or '' }}" data-credit="{{ p.credit or '' }}"

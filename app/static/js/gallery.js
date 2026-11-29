@@ -49,25 +49,6 @@ if (grid) {
       // Bookmark / remove the photo being viewed. The store owns the state; this button only shows and flips it.
       const store = () => Alpine.store("bookmarks");
       const photoId = (pswp) => Number(tileData(pswp).photoId);
-      // A short "Bookmarked" / "Removed" message, so a tap clearly registers.
-      ui.registerElement({
-        name: "bookmark-toast", order: 10, isButton: false, appendTo: "root",
-        onInit: (el, pswp) => {
-          el.className = "pswp__bookmark-toast";
-          el.setAttribute("role", "status");
-          let timer;
-          const show = (e) => {
-            const { ids, on, reverted } = e.detail ?? {};
-            if (reverted || !ids) return;
-            el.textContent = on ? (ids.length > 1 ? `${ids.length} bookmarked` : "Bookmarked") : "Bookmark removed";
-            el.classList.add("is-visible");
-            clearTimeout(timer);
-            timer = setTimeout(() => el.classList.remove("is-visible"), 1500);
-          };
-          document.addEventListener("bookmarks:changed", show);
-          pswp.on("destroy", () => { clearTimeout(timer); document.removeEventListener("bookmarks:changed", show); });
-        },
-      });
       ui.registerElement({
         name: "bookmark-button", order: 6, isButton: true, title: "Bookmark", ariaLabel: "Bookmark",
         html: `<svg class="pswp__icn" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M8 4h16v24l-8-6.5L8 28z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>`,

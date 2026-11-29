@@ -1,0 +1,15 @@
+{% if not photos %}
+<p class="muted sheet-empty">Nothing bookmarked yet. <a href="{{ url_for('gallery.albums') }}">Browse the albums</a> and tap the bookmark on a photo.</p>
+{% else %}
+<ul class="sheet-list">
+  {% for p in photos %}
+  <li class="sheet-item" x-data x-show="$store.bookmarks.has({{ p.id }})">
+    <a href="{{ url_for('gallery.album', slug=p.album_slug, at=p.id) }}#photo-{{ p.id }}" title="{{ p.album_title }}">
+      <img src="{{ photo_url(p, best_width(p, 400)) }}" width="{{ p.width }}" height="{{ p.height }}" loading="lazy" draggable="false"
+           alt="{{ p.alt or p.caption or ('Photo from ' ~ p.album_title) }}" style="background-image: url('{{ p.placeholder }}')">
+    </a>
+    <button class="sheet-remove" type="button" aria-label="Remove bookmark" @click="$store.bookmarks.set([{{ p.id }}], false)">&times;</button>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
