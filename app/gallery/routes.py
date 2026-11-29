@@ -1,6 +1,5 @@
-from flask import Blueprint, abort, current_app, g, jsonify, render_template, request, url_for
+from flask import Blueprint, abort, current_app, jsonify, render_template, request, url_for
 
-from .. import people
 from ..db import get_db
 from ..storage import get_storage
 from . import queries
@@ -65,16 +64,6 @@ def strip():
     return jsonify(tiles=strip_tiles(conn, seed, offset, queries.get_settings(conn)["strip_click"]))
 
 
-def highlight_data(conn, album):
-    """What the admin's framing dialog needs (None for everyone else)."""
-    if not g.get("admin"):
-        return None
-    slides, fallback = queries.album_slides(conn, album)
-    return {"slug": album["slug"], "fit": album["cover_fit"], "fallback": fallback,
-            "slides": [{"id": s["id"], "src": photo_url(s, best_width(s, 800)), "w": s["width"], "h": s["height"],
-                        "x": s["x"], "y": s["y"]} for s in slides]}
-
-
 @bp.get("/albums/")
 def albums():
     conn = get_db()
@@ -88,31 +77,22 @@ def page_of(album, offset):
     return photos, (offset + size if has_more else None)
 
 
-def visible_groups(groups):
-    """Dancer names are for sorting albums internally, never for the public: only admins get them."""
-    if g.get("admin"):
-        return groups
-    return {gid: {**info, "people": []} for gid, info in groups.items()}
-
-
 def group_context(layout, offset):
     """What the tile template needs to draw group headings for a page that starts at `offset`."""
-    ids, group_of, groups = layout
-    groups = visible_groups(groups)
-    return {"gmap": group_of, "ginfo": groups, "prev_gid": group_of.get(ids[offset - 1]) if 0 < offset <= len(ids) else None}
+    ids, group_of, _groups = layout
+    return {"gmap": group_of, "prev_gid": group_of.get(ids[offset - 1]) if 0 < offset <= len(ids) else None}
 
 
 def album_index(conn, album, layout):
-    """The highlights as an index of the album, in album order, each captioned with its group's dancers."""
-    ids, group_of, groups = layout
-    groups = visible_groups(groups)
+    """The highlights as an index of the album, in album order. Dancer names are never shown publicly: they only
+    appear on the admin album page."""
+    ids = layout[0]
     slides, fallback = queries.album_slides(conn, album)
     if fallback:
         return []
     slides.sort(key=lambda sl: ids.index(sl["id"]) if sl["id"] in ids else len(ids))
     return [{"id": sl["id"], "src": photo_url(sl, best_width(sl, 400)), "x": sl["x"], "y": sl["y"],
-             "w": sl["width"], "h": sl["height"], "placeholder": sl["placeholder"],
-             "people": groups[group_of[sl["id"]]]["people"] if group_of.get(sl["id"]) else []}
+             "w": sl["width"], "h": sl["height"], "placeholder": sl["placeholder"]}
             for sl in slides]
 
 
@@ -126,10 +106,7 @@ def album(slug):
     offset = ids.index(at) if at in ids else 0  # ?at=<photo> opens the album starting at that photo
     photos, next_offset = page_of(album, offset)
     return render_template("gallery/album.html", album=album, photos=photos, next_offset=next_offset,
-                           highlights=queries.highlight_ids(conn, album["id"]),
-                           highlight_data=highlight_data(conn, album), jumped=offset > 0,
-                           index=album_index(conn, album, layout),
-                           people_names=people.all_people(conn) if g.get("admin") else [],
+                           jumped=offset > 0, index=album_index(conn, album, layout),
                            **group_context(layout, 0))
 
 
@@ -142,7 +119,7 @@ def album_photos(slug):
     layout = queries.album_layout(conn, album["id"])
     photos, next_offset = page_of(album, offset)
     return render_template("gallery/_page.html", album=album, photos=photos, next_offset=next_offset,
-                           highlights=queries.highlight_ids(conn, album["id"]), **group_context(layout, offset))
+                           **group_context(layout, offset))
 
 
 @bp.get("/photo/<int:photo_id>")

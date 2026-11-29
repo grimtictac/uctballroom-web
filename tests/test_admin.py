@@ -66,7 +66,8 @@ def test_only_admin_members_get_the_admin_bits(adm, client):
     assert client.get("/admin/members").status_code == 404
     execute(adm, "UPDATE users SET admin = 'admin'")
     html = client.get("/albums/").text
-    assert 'id="admin-bar"' in html and "data-admin" in html and "js/admin.js" in html
+    assert 'id="admin-bar"' in html and "/admin/albums" in html  # a small nav, nothing else
+    assert "data-admin" not in html and "js/admin" not in html and "sel-delete" not in html
     assert client.get("/admin/members").status_code == 200
     execute(adm, "UPDATE users SET admin = NULL")  # appointment withdrawn: effective at once
     assert "admin-bar" not in client.get("/albums/").text
@@ -217,9 +218,11 @@ def test_highlights_drive_the_card_and_the_tile_badges(adm, client):
     assert html.count('class="slide') == 2  # only the highlights, not photo 1
     assert html.index("albums/a/k2/") < html.index("albums/a/k1/") and "albums/a/k0/" not in html
     assert html.count("is-active") == 1 and html.index("is-active") < html.index("albums/a/k1/")
-    album = client.get("/albums/a").text
-    assert album.count(" data-highlight") == 2
-    assert 'id="highlight-data"' in album and '"fallback": false' in album.replace('"fallback":false', '"fallback": false')
+    public = client.get("/albums/a").text
+    assert "data-highlight" not in public and "highlight-data" not in public  # the public tiles carry no admin marks
+    edit = client.get("/admin/albums/a").text
+    assert edit.count("is-highlight") == 2
+    assert 'id="highlight-data"' in edit and '"fallback": false' in edit.replace('"fallback":false', '"fallback": false')
 
 
 def test_deleting_a_photo_removes_it_from_the_highlights(adm, client):
@@ -315,13 +318,15 @@ def test_panel_is_admin_only_and_shows_the_current_settings(adm, client):
     assert 'class="album-list panel-preview"' in html and html.count('class="slide') == 2
 
 
-def test_album_page_offers_framing_data_only_to_the_admin(adm, client):
+def test_framing_data_is_on_the_admin_album_page_only(adm, client):
     make_album(adm, "a", 2)
     assert "highlight-data" not in client.get("/albums/a").text
     sign_in(client)
-    html = client.get("/albums/a").text
+    assert "highlight-data" not in client.get("/albums/a").text  # not on the public page, even for an admin
+    assert "Edit this album" in client.get("/albums/a").text and "/admin/albums/a" in client.get("/albums/a").text
+    html = client.get("/admin/albums/a").text
     assert 'id="highlight-data"' in html and '"slug": "a"' in html.replace('"slug":"a"', '"slug": "a"')
-    assert 'draggable="true" data-slug="a"' in client.get("/albums/").text
+    assert 'draggable="true"' not in client.get("/albums/").text  # reordering lives on /admin/albums now
 
 
 

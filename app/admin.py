@@ -22,6 +22,7 @@ from flask_login import current_user
 from . import accounts, people
 from .db import get_db
 from .gallery import queries
+from .gallery.routes import best_width, photo_url
 from .members import LEVELS, ROLES, proof_response, this_year
 from .storage import get_storage
 
@@ -222,6 +223,35 @@ def order_albums():
     conn.commit()
     alog("reordered albums: %s", ", ".join(slugs))
     return jsonify(ok=True)
+
+
+def highlight_data(conn, album):
+    """What the admin's framing dialog needs (None for everyone else)."""
+    if not g.get("admin"):
+        return None
+    slides, fallback = queries.album_slides(conn, album)
+    return {"slug": album["slug"], "fit": album["cover_fit"], "fallback": fallback,
+            "slides": [{"id": s["id"], "src": photo_url(s, best_width(s, 800)), "w": s["width"], "h": s["height"],
+                        "x": s["x"], "y": s["y"]} for s in slides]}
+
+
+@bp.get("/admin/albums")
+def albums():
+    """Every album, in the order the public page uses; drag the rows to reorder. Each links to its edit page."""
+    return render_template("admin/albums.html", albums=queries.list_albums(get_db(), exclude=""))
+
+
+@bp.get("/admin/albums/<slug>")
+def album_edit(slug):
+    """One album, all its photos on one page, with the tools: highlights, groups and dancer names, delete."""
+    conn = get_db()
+    album = queries.get_album(conn, slug) or abort(404)
+    _ids, group_of, groups = queries.album_layout(conn, album["id"])
+    photos = conn.execute(
+        f"SELECT p.* FROM photos p WHERE p.album_id = ? ORDER BY {queries.PHOTO_ORDER}", (album["id"],)).fetchall()
+    return render_template("admin/album.html", album=album, photos=photos, gmap=group_of, ginfo=groups,
+                           highlights=queries.highlight_ids(conn, album["id"]),
+                           highlight_data=highlight_data(conn, album), people_names=people.all_people(conn))
 
 
 def _album(slug):
