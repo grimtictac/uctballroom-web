@@ -10,3 +10,4 @@ data/*.db-*
 # Batch import lists (local folder paths); kept out of the public repo
 albums/
 import-batch.log
+goaccess-report.html
