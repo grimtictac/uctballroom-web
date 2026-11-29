@@ -38,6 +38,8 @@ def create_app(test_config=None):
         # Shown to members once their membership is approved.
         WHATSAPP_INVITE_URL=os.environ.get("WHATSAPP_INVITE_URL"),
         MAX_CONTENT_LENGTH=12 * 1024 * 1024,  # proof-of-payment uploads
+        JOIN_MIN_SECONDS=3,  # a join form posted sooner than this after it was shown is turned away
+        JOIN_FORM_MAX_AGE=24 * 3600,  # ...and so is one older than this
         SESSION_COOKIE_SECURE=os.environ.get("APP_ENV") == "production",
         SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=timedelta(hours=12),  # the admin password session

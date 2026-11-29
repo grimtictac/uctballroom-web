@@ -22,8 +22,8 @@ def drawer(client, path="/albums/"):
 def test_a_visitor_sees_no_menu_at_all(site, client):
     for path in ("/", "/albums/", "/albums/a"):
         html = client.get(path).text
-        assert "menu-button" not in html and 'id="drawer"' not in html  # nothing hints at sign-up or log-in
-        assert 'href="/join"' not in html and 'href="/login"' not in html
+        assert "menu-button" not in html and 'id="drawer"' not in html  # no menu: just the two header buttons
+        assert 'href="/join">Sign Up' in html and 'href="/login">Log in' in html
 
 
 def test_the_header_has_a_menu_button_that_opens_the_drawer(site, client):

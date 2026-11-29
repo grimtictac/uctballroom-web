@@ -181,17 +181,25 @@ def test_no_approval_status_or_whatsapp_on_the_member_page(app, client, sent):
     assert "chat.whatsapp.com" not in html and "approv" not in html.lower()
 
 
-def test_home_page_does_not_link_to_join(client):
-    assert 'href="/join"' not in client.get("/").text
+def test_a_visitor_sees_log_in_and_sign_up_in_the_header(client):
+    html = client.get("/").text
+    assert 'class="visitor-login" href="/login">Log in</a>' in html
+    assert 'class="btn btn-primary btn-sm" href="/join">Sign Up</a>' in html
+    assert "Your profile" not in html
 
 
-def test_header_shows_the_profile_circle_and_nothing_when_logged_out(app, client, sent):
-    for path in ("/", "/join"):
-        html = client.get(path).text
-        assert 'href="/login"' not in html and "Your profile" not in html
+def test_the_header_does_not_repeat_the_page_you_are_on(client):
+    join_page = client.get("/join").text
+    assert ">Log in</a>" in join_page and ">Sign Up</a>" not in join_page
+    login_page = client.get("/login").text
+    assert ">Sign Up</a>" in login_page and ">Log in</a>" not in login_page
+
+
+def test_header_shows_the_profile_circle_instead_once_logged_in(app, client, sent):
     join(client, full_name="Thandi van der Merwe")
     html = client.get("/").text
-    assert 'href="/me" aria-label="Your profile">TM</a>' in html and ">Log in<" not in html
+    assert 'href="/me" aria-label="Your profile">TM</a>' in html
+    assert ">Log in<" not in html and ">Sign Up<" not in html
 
 
 def test_reminders_banner(app, client, sent):

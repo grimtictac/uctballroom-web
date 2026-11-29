@@ -4,6 +4,7 @@ import io
 import logging
 import re
 import sqlite3
+import time
 from datetime import date
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from flask import (
     Blueprint,
     Response,
     abort,
+    current_app,
     redirect,
     render_template,
     request,
@@ -18,6 +20,7 @@ from flask import (
     url_for,
 )
 from flask_login import current_user, login_required
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import accounts
@@ -39,7 +42,45 @@ MAX_PDF = 5 * 1024 * 1024
 PROOF_MAX_SIDE = 2000
 STUDENT_NUMBER_RE = re.compile(r"^[A-Z]{6}[0-9]{3}$")  # UCT: 6 letters, 3 digits
 
-ip_joins = RateLimit("joins", limit=20, window=3600)  # registrations per address per hour
+ip_joins = RateLimit("joins", limit=10, window=3600)  # registrations per address per hour (a stall shares one address)
+
+# Two invisible checks against form-filling bots, no outside service: a field only a bot fills in (people never
+# see it), and a signed timestamp in the form, so a post that arrives faster than a person can type, or from a
+# form older than a day, is turned away.
+HONEYPOT = "website"
+
+
+def _form_clock():
+    return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt="join-form")
+
+
+def new_form_token():
+    return _form_clock().dumps("join")
+
+
+def form_problem(form):
+    """Why this join post looks automated, or None. Returns (reason, message_for_a_person)."""
+    if form.get(HONEYPOT):
+        return "honeypot field filled", "Something went wrong. Please try again."
+    try:
+        _, issued = _form_clock().loads(form.get("form_token", ""), max_age=current_app.config["JOIN_FORM_MAX_AGE"],
+                                        return_timestamp=True)
+    except SignatureExpired:
+        return "form expired", "This form has expired. Check your details and press Next again."
+    except BadSignature:
+        return "no valid form token", "Something went wrong. Please try again."
+    if time.time() - issued.timestamp() < current_app.config["JOIN_MIN_SECONDS"]:
+        return "submitted too fast", "That was quick! Please check your details and press Next again."
+    return None
+
+
+def form_token_for(form):
+    """The token to put in the form again after an error: keep the original so the clock isn't restarted."""
+    try:
+        _form_clock().loads(form.get("form_token", ""), max_age=current_app.config["JOIN_FORM_MAX_AGE"])
+        return form["form_token"]
+    except (BadSignature, KeyError):
+        return new_form_token()
 
 
 @bp.app_context_processor
@@ -174,7 +215,15 @@ def join():
     if current_user.is_authenticated:
         return redirect(url_for("members.me"))
     if request.method == "GET":
-        return render_template("members/join.html", **form_context(v={}, errors={}))
+        return render_template("members/join.html", **form_context(v={}, errors={}, form_token=new_form_token()))
+
+    problem = form_problem(request.form)
+    if problem:
+        reason, message = problem
+        log.info("Join turned away (%s): %s", request.remote_addr, reason)
+        v, _ = read_details(request.form, with_email=True)
+        return render_template("members/join.html", **form_context(
+            v=v, errors={"form": message}, form_token=form_token_for(request.form))), 400
 
     v, errors = read_details(request.form, with_email=True)
     conn = get_db()
@@ -194,7 +243,8 @@ def join():
     if errors:
         log.info("Join rejected (%s): %s", email or v.get("email"),
                  ", ".join(f"{k}: {msg}" for k, msg in errors.items()))
-        return render_template("members/join.html", **form_context(v=v, errors=errors)), 400
+        return render_template("members/join.html", **form_context(
+            v=v, errors=errors, form_token=form_token_for(request.form))), 400
 
     try:
         user_id = conn.execute(
@@ -207,7 +257,8 @@ def join():
         conn.rollback()
         log.info("Join lost a race: %s or its student number was registered a moment ago", email)
         errors["form"] = "That email or student number was just registered. Try logging in."
-        return render_template("members/join.html", **form_context(v=v, errors=errors)), 400
+        return render_template("members/join.html", **form_context(
+            v=v, errors=errors, form_token=form_token_for(request.form))), 400
     log.info("User %s joined (%s): %s, level %s, role %s", user_id, email, v["kind"], v["level"], v["role"])
     accounts.log_in(user_id)
     accounts.send_welcome(user_id, email)  # a failed email must not undo the registration
