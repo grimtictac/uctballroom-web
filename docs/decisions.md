@@ -214,3 +214,26 @@ every open), and the desktop. PhotoSwipe treats a mouse click as a click, not a 
 desktop route to liking is the heart button and, later, a Like button on hover (#59).
 
 **Why.** It feels like the apps people already use, without fighting the viewer or slowing the gallery down.
+
+## 2026-11-30 · Double-tap to like in the photo grid
+
+**Context.** The first version of double-tap to like only worked inside the photo viewer (#77). Members double-tap
+photos while scrolling the album, so the first tap had already opened the viewer by the time the second arrived.
+
+**Decision.** On a touch screen, a member's single tap on a photo in the grid now waits 250 ms for a second tap. A second
+tap on the same photo (within 25 px) likes it in place, with a heart on the tile, and the viewer never opens. If no second
+tap comes, the viewer opens as before. Like in the viewer, it only likes: a double-tap on a photo already liked leaves the
+like alone. A second tap on a different photo opens the first and is ignored. Tiles also get `touch-action: manipulation`
+so no phone browser reads a double-tap as a page zoom.
+
+**Not changed.** A mouse click or keyboard Enter opens at once; so does a visitor's tap (visitors cannot like, and the grid
+has none of this code for them). Long-press and selection mode work as before: a tap in selection mode chooses the photo
+at once. The home page's grid has no member tools and is unchanged.
+
+**Cost.** On a phone, a member's photo opens a quarter of a second later than before. That is the price of telling a
+double-tap from a tap. `DOUBLE_TAP_MS` in `likes.js` is the one number to tune.
+
+**Supersedes** the "Not changed: the photo grid" paragraph of the double-tap decision above.
+
+**Checking it.** `scripts/touch_check.py` drives a throwaway copy of the site in Chromium's phone mode and checks every
+case above. It is a manual check, not part of CI.
