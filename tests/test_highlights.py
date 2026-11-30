@@ -186,3 +186,10 @@ def test_the_title_and_heading_say_highlights(site, viewer):
     c, _ = viewer
     html = c.get("/highlights").text
     assert "<title>Highlights · UCT Ballroom</title>" in html and "<h1" in html and ">Highlights</h1>" in html
+
+
+def test_the_highlights_grid_has_the_size_pill(site, viewer):
+    c, uid = viewer
+    like(site, uid, 1)  # an empty feed has no grid, so no pill
+    html = c.get("/highlights").text
+    assert 'class="zoom-pill"' in html and "js/zoom.js" in html and 'data-zoom="large"' in html

@@ -10,6 +10,12 @@ bp = Blueprint("gallery", __name__)
 ROW_HEIGHT = 240  # target row height (px) of the justified grid; keep in sync with CSS
 ALL_MAX = 500  # an album up to this many photos sends everything after its first page in one go (see page_of)
 EAGER_TOP = 12  # the first photos of an album page load straight away; the rest of the grid loads lazily
+# Photo size in the grid (the zoom pill): each level multiplies the row height. The level is remembered in a cookie; with no
+# cookie a phone starts on medium and everything else on large.
+# Row heights of 240, 100 and 66 px: chosen so that even a 360 px wide phone shows 1, 2 and 3 landscape photos across
+# (a row fits as many photos as their widths allow at that height, then stretches them to fill the screen).
+ZOOM_LEVELS = {"large": 1.0, "medium": 0.42, "small": 0.275}
+ZOOM_PAGES = ("gallery.album", "gallery.album_photos", "gallery.highlights", "gallery.highlights_photos")
 
 
 def variants_of(photo):
@@ -33,9 +39,20 @@ def original_url(photo):
     return get_storage().public_url(f"{photo['base_key']}/original.{photo['original_ext']}")
 
 
+def zoom_level():
+    chosen = request.cookies.get("zoom")
+    if chosen in ZOOM_LEVELS:
+        return chosen
+    return "medium" if "Mobi" in request.headers.get("User-Agent", "") else "large"
+
+
 @bp.app_context_processor
 def helpers():
+    zoom = zoom_level() if request.endpoint in ZOOM_PAGES else "large"  # only the album and highlights grids zoom
     return {
+        "zoom": zoom,
+        "zoom_factor": ZOOM_LEVELS[zoom],
+        "zoom_levels": ZOOM_LEVELS,
         "photo_url": photo_url,
         "photo_srcset": photo_srcset,
         "best_width": best_width,
@@ -95,19 +112,6 @@ def group_context(layout, offset):
     return {"gmap": group_of, "prev_gid": group_of.get(ids[offset - 1]) if 0 < offset <= len(ids) else None}
 
 
-def album_index(conn, album, layout):
-    """The featured photos as an index of the album, in album order. Dancer names are never shown publicly: they only
-    appear on the admin album page."""
-    ids = layout[0]
-    slides, fallback = queries.album_slides(conn, album)
-    if fallback:
-        return []
-    slides.sort(key=lambda sl: ids.index(sl["id"]) if sl["id"] in ids else len(ids))
-    return [{"id": sl["id"], "src": photo_url(sl, best_width(sl, 400)), "x": sl["x"], "y": sl["y"],
-             "w": sl["width"], "h": sl["height"], "placeholder": sl["placeholder"]}
-            for sl in slides]
-
-
 @bp.get("/albums/<slug>")
 def album(slug):
     conn = get_db()
@@ -118,7 +122,7 @@ def album(slug):
     offset = ids.index(at) if at in ids else 0  # ?at=<photo> opens the album starting at that photo
     photos, next_offset = page_of(album, offset)
     return render_template("gallery/album.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
-                           jumped=offset > 0, index=album_index(conn, album, layout),
+                           jumped=offset > 0,
                            prefetch=True, eager_top=EAGER_TOP,  # the rest follows by itself once the top has loaded
                            total=len(ids),
                            **group_context(layout, 0))

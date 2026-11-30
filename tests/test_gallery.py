@@ -182,3 +182,50 @@ def test_the_rail_script_only_lets_a_mouse_drag_and_jumps_instantly(gallery, cli
     assert 'e.pointerType !== "mouse"' in js  # a finger only watches
     assert 'behavior: "instant"' in js  # the page scrolls smoothly; a drag must not trail the mouse
     assert "htmx:afterSettle" in js  # the rest of the album arriving makes the page longer
+
+
+PHONE = {"User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36"}
+
+
+def test_photo_size_defaults_to_medium_on_a_phone_and_large_elsewhere(gallery, client):
+    assert 'data-zoom="large"' in client.get("/albums/oweek").text
+    phone = client.get("/albums/oweek", headers=PHONE).text
+    assert 'data-zoom="medium"' in phone and "--zoom: 0.42" in phone
+
+
+def test_the_chosen_photo_size_comes_from_the_cookie_and_a_bad_value_is_ignored(gallery, client):
+    client.set_cookie("zoom", "small")
+    html = client.get("/albums/oweek", headers=PHONE).text
+    assert 'data-zoom="small"' in html and "--zoom: 0.275" in html
+    assert 'data-level="small" data-factor="0.275" aria-label="Smaller photos" title="Smaller photos" aria-pressed="true"' in html
+    client.set_cookie("zoom", "huge")
+    assert 'data-zoom="large"' in client.get("/albums/oweek").text
+
+
+def test_the_image_size_hint_follows_the_photo_size(gallery, client):
+    assert 'sizes="360px"' in client.get("/albums/oweek").text  # 3:2 photos at 240 px
+    client.set_cookie("zoom", "small")
+    assert 'sizes="99px"' in client.get("/albums/oweek").text  # 1.5 x 240 x 0.275
+    assert 'sizes="99px"' in client.get("/albums/oweek/photos?offset=3").text  # later pages too
+
+
+def test_the_size_pill_is_on_albums_and_highlights_but_not_the_front_page(gallery, client):
+    album = client.get("/albums/oweek").text
+    assert 'class="zoom-pill"' in album and "js/zoom.js" in album and album.count("data-level=") == 3
+    assert 'class="zoom-pill"' not in client.get("/").text and "zoom.js" not in client.get("/").text
+    conn = db.connect(gallery.config["DATABASE"])
+    aid = conn.execute("INSERT INTO albums (slug, title) VALUES ('home', 'Home')").lastrowid
+    conn.execute("""INSERT INTO photos (album_id, base_key, width, height, placeholder, original_ext, variants)
+                    VALUES (?, 'albums/home/k0', 1200, 800, 'data:image/webp;base64,AAAA', 'jpg', '400,800')""", (aid,))
+    conn.commit()
+    conn.close()
+    home = client.get("/").text
+    assert 'class="tile"' in home and "data-zoom=" not in home and 'sizes="360px"' in home  # the front page never zooms
+    client.set_cookie("zoom", "small")
+    assert 'sizes="360px"' in client.get("/").text
+
+
+def test_the_size_script_keeps_your_place_and_saves_the_choice(gallery, client):
+    js = client.get("/static/js/zoom.js").text
+    assert "document.cookie = `zoom=" in js and 'behavior: "instant"' in js and "zoom-changed" in js
+    assert 'img.sizes =' in js

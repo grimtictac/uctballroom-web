@@ -160,22 +160,15 @@ def test_the_home_page_grid_is_unaffected(adm, client):
     assert html.count('class="tile"') == 3 and "grid-break" not in html and "group-head" not in html
 
 
-def test_the_index_is_the_featured_photos_in_album_order_without_names(adm, client):
+def test_an_album_page_has_no_index_at_the_top_and_never_shows_dancer_names(adm, client):
     make_album(adm, "a", 8)
     sign_in(client)
     start_group(client, "a", 1, ["Alice Smith", "Bob Jones"])
-    start_group(client, "a", 5, ["Cara Lee", "Dan Wu"])
-    post(client, "/admin/albums/a/featured", {"add": [7, 2, 5]})  # added out of order
+    post(client, "/admin/albums/a/featured", {"add": [7, 2, 5]})  # featured photos no longer make an index (#83)
     html = client.get("/albums/a").text
-    assert "index-names" not in html and "Alice Smith" not in html  # no names, not even for an admin
-    links = re.findall(r'class="index-card" href="([^"]+)"', html)
-    assert links == ["/albums/a?at=2#grid", "/albums/a?at=5#grid", "/albums/a?at=7#grid"]
-    assert html.index("album-index") < html.index('id="grid"')
-
-
-def test_no_featured_photos_means_no_index(adm, client):
-    make_album(adm, "a", 3)
-    assert "album-index" not in adm.test_client().get("/albums/a").text
+    assert "album-index" not in html and "index-card" not in html
+    assert "Alice Smith" not in html  # no names, not even for an admin
+    assert 'id="grid"' in html
 
 
 def test_deleting_a_groups_first_photo_moves_the_marker_on(adm, client):

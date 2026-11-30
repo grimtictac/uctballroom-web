@@ -14,7 +14,7 @@
    data-pswp-src="{{ photo_url(p, big) }}" data-pswp-width="{{ big if big <= p.width else p.width }}"
    data-pswp-height="{{ ((big if big <= p.width else p.width) / ar) | round | int }}">
   <img src="{{ photo_url(p, best_width(p, 400)) }}" srcset="{{ photo_srcset(p) }}"
-       sizes="{{ (ar * row_height) | round | int }}px"
+       sizes="{{ (ar * row_height * zoom_factor) | round | int }}px"
        width="{{ p.width }}" height="{{ p.height }}" loading="{{ 'eager' if loop.index <= (eager_top or 0) else 'lazy' }}"{% if loop.index <= 4 and eager_top %} fetchpriority="high"{% endif %} decoding="async"
        alt="{{ p.alt or p.caption or ('Photo from ' ~ (p.album_title or album.title)) }}">
   {% if current_user.is_authenticated %}<span class="like-mark" aria-hidden="true" x-data x-show="$store.likes.has({{ p.id }})"{% if p.id not in marks %} style="display: none"{% endif %}>
