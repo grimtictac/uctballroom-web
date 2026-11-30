@@ -337,3 +337,13 @@ def test_the_words_say_like_not_bookmark(photos, member):
 def test_the_empty_states_point_at_the_heart(photos, member):
     assert "tap the heart to like it" in member.get("/likes").text
     assert "tap the heart on a photo" in member.get("/likes/strip").text
+
+
+def test_double_tap_in_the_lightbox_likes_and_never_unlikes(photos, member):
+    js = member.get("/static/js/gallery.js").text
+    assert "doubleTapAction" in js  # PhotoSwipe's double-tap now likes instead of zooming
+    start = js.index("const doubleTap = ")
+    body = js[start:js.index("const HASH_RE", start)]
+    assert "store.set([id], true)" in body and "toggle(" not in body.replace("toggleZoom", "")  # likes only
+    assert "toggleZoom" in body  # visitors without a likes store keep the old zoom
+    assert "pswp__like-pulse" in member.get("/static/css/site.css").text
