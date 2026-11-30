@@ -164,3 +164,21 @@ else. Members still never see counts or names, on any page or JSON response.
 
 **Why.** The admin already holds every member's details, and seeing likers helps with featuring and with
 questions from members. Keeping it on the admin-only page means members' anonymity is untouched.
+
+## 2026-11-30 · An admin version of the highlights page
+
+**Context.** Photos worth curating are scattered across albums, and finding the liked ones meant opening each album's edit
+page (#54). The admin also wants to see how popular a photo is and who liked it.
+
+**Decision.** `/admin/highlights` lists every photo any member has liked, from every album, most-liked first. Each tile
+shows its album, its like count, and (on click) who liked it, and the selection bar offers *Keep out of highlights* and
+*Allow in highlights*. It keeps photos that are opted out (marked) and the home page's own album, which the members' feed
+leaves out. The members' page and the album edit page are unchanged; the two highlights pages link to each other
+("Admin view" / "User view") and the admin menu gets a Highlights entry.
+
+**Not in this version.** Featuring a photo from here (the featured set belongs to one album, with its own order and
+framing, so that stays on the album edit page), browsing photos nobody has liked, and paging (the whole pool is on one
+page, with lazy images, which is fine at this size).
+
+**Why.** Explicit, separate member and admin pages are clearer than one page that changes with who looks. A background
+colour for admin pages and Admin / User view buttons everywhere are tracked in #70.
