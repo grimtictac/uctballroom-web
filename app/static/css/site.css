@@ -559,3 +559,6 @@ p { margin: 0 0 1em; }
   @keyframes like-pulse-still { 0%, 60% { opacity: 1; } 100% { opacity: 0; } } }
 /* A double-tap on a tile likes it, so the browser must not read it as "zoom the page". Scrolling and pinching still work. */
 .tile { touch-action: manipulation; }
+
+/* The footer of an album: how many photos there are, so the end is clear. */
+.album-end { margin: 0; }

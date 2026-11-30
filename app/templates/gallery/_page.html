@@ -1,5 +1,2 @@
 {% include "gallery/_tiles.html" %}
-<div id="more" hx-swap-oob="true">{% if more_url %}
-  <div class="more" hx-get="{{ more_url }}"
-       hx-trigger="revealed" hx-target="#grid" hx-swap="beforeend">Loading more&hellip;</div>
-{% endif %}</div>
+{% set oob = true %}{% include "gallery/_sentinel.html" %}
