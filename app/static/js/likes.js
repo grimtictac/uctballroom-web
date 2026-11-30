@@ -17,7 +17,7 @@ document.addEventListener("likes:changed", (e) => {
   const { ids, on, reverted } = e.detail ?? {};
   if (reverted || !ids?.length) return;
   const many = ids.length > 1;
-  toast(on ? (many ? `${ids.length} liked` : "Liked") : (many ? `${ids.length} likes removed` : "Like removed"));
+  toast(on ? (many ? `${ids.length} liked` : "Liked") : (many ? `${ids.length} unliked` : "Unliked"));
 });
 document.addEventListener("alpine:init", () => {
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? "";

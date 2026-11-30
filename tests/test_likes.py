@@ -331,7 +331,7 @@ def test_the_words_say_like_not_bookmark(photos, member):
     for path in ("/albums/", "/albums/oweek", "/photo/1", "/likes", "/likes/strip"):
         assert "ookmark" not in member.get(path).text, path
     js = member.get("/static/js/likes.js").text
-    assert '"Liked"' in js and '"Like removed"' in js and "likes removed" in js and "ookmark" not in js
+    assert '"Liked"' in js and '"Unliked"' in js and "unliked" in js and "ookmark" not in js
 
 
 def test_the_empty_states_point_at_the_heart(photos, member):
