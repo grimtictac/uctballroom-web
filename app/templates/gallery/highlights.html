@@ -8,6 +8,7 @@
 {% endblock %}
 {% block content %}
 <h1 class="rise" style="--d: 1">Highlights</h1>
+{% if g.admin %}<p class="rise" style="--d: 1"><a class="btn" href="{{ url_for('admin.highlights') }}">Admin view</a></p>{% endif %}
 <p class="muted rise" style="--d: 2">Photos members have liked.</p>
 <p class="muted rise" style="--d: 3">Photos from the home page's own selection don't appear here.</p>
 {% if photos %}

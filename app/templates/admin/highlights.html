@@ -3,6 +3,7 @@
 {% block scripts %}<script type="module" src="{{ asset('js/admin-highlights.js') }}"></script>{% endblock %}
 {% block content %}
 <h1>Highlights</h1>
+<p><a class="btn" href="{{ url_for('gallery.highlights') }}">User view</a></p>
 <p class="muted">Every photo a member has liked, most-liked first, from every album.
   Members never see counts or names. Photos you keep out of the highlights stay here, marked.</p>
 <script type="application/json" id="likers-data">{{ likers | tojson }}</script>
