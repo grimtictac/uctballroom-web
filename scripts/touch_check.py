@@ -128,7 +128,7 @@ with sync_playwright() as p:
     page.close()
 
     # A double-tap likes in place: no viewer, a heart on the tile.
-    for gap in (80, 150, 220):
+    for gap in (80, 120, 180):
         page = open_album(phone)
         x, y = centre(page)
         page.touchscreen.tap(x, y)
@@ -140,6 +140,27 @@ with sync_playwright() as p:
         check(f"double-tap ({gap} ms apart) likes the photo and stays in the grid",
               liked() == [1] and pulse and not page.evaluate(viewer_open), f"likes={liked()}")
         page.close()
+
+    # The Panel's setting is what decides how slow a double-tap may be.
+    def set_wait(ms):
+        c = db.connect(app.config["DATABASE"])
+        c.execute("INSERT INTO settings (key, value) VALUES ('double_tap_ms', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                  (str(ms),))
+        c.commit()
+        c.close()
+
+    for wait, gap, expect in ((350, 300, [1]), (150, 220, [])):
+        set_wait(wait)
+        page = open_album(phone)
+        x, y = centre(page)
+        page.touchscreen.tap(x, y)
+        page.wait_for_timeout(gap)
+        page.touchscreen.tap(x, y)
+        page.wait_for_timeout(900)
+        check(f"with the wait set to {wait} ms, a double-tap {gap} ms apart " + ("likes" if expect else "counts as two taps"),
+              liked() == expect, f"likes={liked()}")
+        page.close()
+    set_wait(200)
 
     # Already liked: pulses, but never unlikes.
     page = open_album(phone)
