@@ -146,7 +146,7 @@ def test_paging_uses_the_page_size_and_the_fragment_continues_it(site, viewer):
     first = c.get("/highlights").text
     assert shown(first) == [5, 4]
     assert 'hx-get="/highlights/photos?offset=2"' in first
-    assert "load from:window" not in first and 'loading="eager"' not in first  # the feed pages on scroll, as before
+    assert "album-ready" not in first and 'loading="eager"' not in first  # the feed pages on scroll, as before
     second = c.get("/highlights/photos?offset=2").text
     assert shown(second) == [3, 2] and 'hx-swap-oob="true"' in second and "offset=4" in second
     last = c.get("/highlights/photos?offset=4").text

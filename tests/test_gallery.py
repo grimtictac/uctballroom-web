@@ -52,7 +52,7 @@ def test_bad_offset_is_clamped(gallery, client):
 def test_a_small_album_sends_its_first_page_then_the_rest_in_one_request(gallery, client):
     first = client.get("/albums/oweek").text
     assert first.count('class="tile"') == 3  # the first request stays small, so the top is quick
-    assert 'hx-trigger="load from:window, revealed"' in first and 'hx-sync="this:drop"' in first
+    assert 'hx-trigger="album-ready from:document, revealed"' in first and 'hx-sync="this:drop"' in first
     rest = client.get("/albums/oweek/photos?offset=3").text
     assert rest.count('class="tile"') == 4  # everything that is left, at once
     assert "hx-get" not in rest  # nothing further to fetch: the album is complete
@@ -62,7 +62,12 @@ def test_a_big_album_keeps_paging_on_scroll(gallery, client):
     gallery.config["GALLERY_ALL_MAX"] = 5  # the album has 7 photos
     rest = client.get("/albums/oweek/photos?offset=3").text
     assert rest.count('class="tile"') == 3 and 'hx-get="/albums/oweek/photos?offset=6"' in rest
-    assert "load from:window" not in rest  # later pages load as you scroll, as before
+    assert "album-ready" not in rest  # later pages load as you scroll, as before
+
+
+def test_the_script_announces_when_the_top_has_loaded(gallery, client):
+    js = client.get("/static/js/gallery.js").text
+    assert 'new Event("album-ready")' in js and 'addEventListener("load"' in js
 
 
 def test_the_top_photos_load_straight_away_and_the_rest_lazily(gallery, client):
@@ -90,7 +95,7 @@ def test_only_the_first_twelve_are_eager_on_a_page(gallery, client):
 
 
 def test_the_front_page_grid_does_not_prefetch(gallery, client):
-    assert "load from:window" not in client.get("/").text
+    assert "album-ready" not in client.get("/").text
 
 
 def test_ordering_pinned_first_then_date(gallery, client):
