@@ -177,6 +177,19 @@ def highlight_photos(conn, limit, offset):
     return rows[:limit], len(rows) > limit
 
 
+def admin_highlight_photos(conn):
+    """Every photo any member has liked, for the admin's highlights screen: most-liked first, then newest-liked.
+
+    Unlike the members' feed this keeps the photos an admin has opted out (so the mark can be undone) and the front page's
+    own album, and says how many likes each has. Admin pages only: members never see counts."""
+    return conn.execute(
+        """SELECT p.*, a.slug AS album_slug, a.title AS album_title, l.likes
+           FROM (SELECT photo_id, COUNT(*) AS likes, MAX(created_at) AS last_liked FROM likes GROUP BY photo_id) l
+           JOIN photos p ON p.id = l.photo_id JOIN albums a ON a.id = p.album_id
+           ORDER BY l.likes DESC, l.last_liked DESC, p.id DESC"""
+    ).fetchall()
+
+
 def get_photo(conn, photo_id):
     return conn.execute(
         """SELECT p.*, a.slug AS album_slug, a.title AS album_title
