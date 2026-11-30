@@ -12,7 +12,9 @@ ALL_MAX = 500  # an album up to this many photos sends everything after its firs
 EAGER_TOP = 12  # the first photos of an album page load straight away; the rest of the grid loads lazily
 # Photo size in the grid (the zoom pill): each level multiplies the row height. The level is remembered in a cookie; with no
 # cookie a phone starts on medium and everything else on large.
-ZOOM_LEVELS = {"large": 1.0, "medium": 0.54, "small": 0.33}  # row heights of 240, about 130 and about 80 px
+# Row heights of 240, 100 and 66 px: chosen so that even a 360 px wide phone shows 1, 2 and 3 landscape photos across
+# (a row fits as many photos as their widths allow at that height, then stretches them to fill the screen).
+ZOOM_LEVELS = {"large": 1.0, "medium": 0.42, "small": 0.275}
 ZOOM_PAGES = ("gallery.album", "gallery.album_photos", "gallery.highlights", "gallery.highlights_photos")
 
 

@@ -54,6 +54,7 @@ if (rail && grid) {
   window.addEventListener("scroll", () => { schedule(); wake(); }, { passive: true });
   window.addEventListener("resize", schedule);
   document.addEventListener("htmx:afterSettle", schedule); // the rest of the album has arrived: the page got longer
+  document.addEventListener("zoom-changed", schedule); // the photos changed size: so did the page
   window.addEventListener("load", schedule);
   update();
 
