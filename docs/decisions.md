@@ -140,3 +140,15 @@ is a single switch an admin can flip when someone asks.
 **Supersedes** the wording in the 2026-11-25 entry on members-only photo features, "Highlights stay public and
 read-only": that meant the admin's picks, now called featured photos (that line was reworded when they were
 renamed).
+
+## 2026-11-30 · Admins can see who liked a photo
+
+**Context.** Likes are anonymous to members, but the admin picks featured photos and handles opt-out requests,
+and wants to know how popular a photo is and who liked it (#56).
+
+**Decision.** On an album's edit page an admin sees a heart count on each liked photo, and clicking it lists the
+members (name and email) who liked it. This lives only on the admin pages, which look missing (404) to everyone
+else. Members still never see counts or names, on any page or JSON response.
+
+**Why.** The admin already holds every member's details, and seeing likers helps with featuring and with
+questions from members. Keeping it on the admin-only page means members' anonymity is untouched.
