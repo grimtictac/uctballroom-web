@@ -346,3 +346,25 @@ def test_strip_click_setting_saves_and_validates(adm, client):
     assert post(client, "/admin/settings", {**base, "strip_click": "photo"}).status_code == 200
     assert post(client, "/admin/settings", {**base, "strip_click": "nope"}).status_code == 400
     assert queries.get_settings(db.connect(adm.config["DATABASE"]))["strip_click"] == "photo"
+
+
+def test_the_double_tap_wait_is_a_panel_setting_with_a_default_and_limits(adm, client):
+    from app.gallery import queries
+    assert queries.get_settings(db.connect(adm.config["DATABASE"]))["double_tap_ms"] == 200
+    sign_in(client)
+    base = {"mode": "fade", "seconds": 4}
+    assert post(client, "/admin/settings", {**base, "double_tap_ms": 300}).status_code == 200
+    assert queries.get_settings(db.connect(adm.config["DATABASE"]))["double_tap_ms"] == 300
+    assert post(client, "/admin/settings", base).status_code == 200  # leaving it out changes nothing
+    assert queries.get_settings(db.connect(adm.config["DATABASE"]))["double_tap_ms"] == 300
+    for bad in (149, 401, 0, -200, 250.5, "200", None, True):
+        assert post(client, "/admin/settings", {**base, "double_tap_ms": bad}).status_code == 400, bad
+    assert queries.get_settings(db.connect(adm.config["DATABASE"]))["double_tap_ms"] == 300
+
+
+def test_the_panel_shows_the_double_tap_wait(adm, client):
+    sign_in(client)
+    html = client.get("/admin/panel").text
+    assert 'name="double_tap_ms"' in html and 'min="150"' in html and 'max="400"' in html and 'value="200"' in html
+    post(client, "/admin/settings", {"mode": "fade", "seconds": 4, "double_tap_ms": 260})
+    assert 'value="260"' in client.get("/admin/panel").text and "260 ms" in client.get("/admin/panel").text
