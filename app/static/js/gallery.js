@@ -13,6 +13,13 @@ if (grid) {
     // It only ever likes: a double-tap on a photo you already like leaves the like alone. A mouse click is not a tap, so
     // click-to-zoom on desktop is untouched. Visitors without a likes store keep the old double-tap zoom.
     doubleTapAction: (point) => doubleTap(point),
+    // A tap on the dark area around the photo closes the viewer (a mouse click there already does); a tap on the photo
+    // itself still shows or hides the buttons, as PhotoSwipe's own "toggle-controls" would.
+    tapAction: (point, e) => {
+      const pswp = lightbox.pswp;
+      if (e.target.closest(".pswp__img")) pswp.element.classList.toggle("pswp--ui-visible");
+      else pswp.close();
+    },
     // Tiles are appended by htmx as you scroll; children are looked up on each click.
   });
 

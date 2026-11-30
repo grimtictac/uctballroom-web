@@ -190,6 +190,20 @@ with sync_playwright() as p:
     check("double-tap inside the viewer likes the photo", liked() == [1] and not zoomed, f"likes={liked()}")
     page.close()
 
+    # In the viewer, a tap on the dark area above or below the photo closes it; a tap on the photo does not.
+    page = open_album(phone)
+    x, y = centre(page)
+    page.touchscreen.tap(x, y)
+    page.wait_for_selector(".pswp--open", timeout=3000)
+    page.wait_for_timeout(1200)
+    page.touchscreen.tap(206, 450)  # on the photo
+    page.wait_for_timeout(700)
+    still_open = page.evaluate(viewer_open)
+    page.touchscreen.tap(206, 120)  # the dark area above it
+    page.wait_for_timeout(1200)
+    check("a tap on the dark area closes the viewer; a tap on the photo does not", still_open and not page.evaluate(viewer_open))
+    page.close()
+
     # A mouse opens at once, and a double-click does not like.
     desk = browser.new_context(viewport={"width": 1200, "height": 800})
     desk.add_cookies(cookies)

@@ -363,3 +363,10 @@ def test_double_tap_in_the_grid_likes_and_never_unlikes(photos, member):
 def test_visitors_get_a_grid_with_no_double_tap_code(photos, app):
     page = app.test_client().get("/albums/oweek").text
     assert "gridTools" not in page and "likes.js" not in page  # nothing to wait for: taps open at once
+
+
+def test_a_tap_on_the_dark_area_closes_the_lightbox_but_a_tap_on_the_photo_does_not(photos, member):
+    js = member.get("/static/js/gallery.js").text
+    start = js.index("tapAction:")
+    body = js[start:js.index("},", js.index("pswp.close()", start))]
+    assert 'closest(".pswp__img")' in body and "pswp--ui-visible" in body and "pswp.close()" in body
