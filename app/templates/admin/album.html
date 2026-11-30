@@ -7,6 +7,8 @@
 <p class="muted">{{ album.photo_count }} photo{{ '' if album.photo_count == 1 else 's' }} ·
   <a href="{{ url_for('gallery.album', slug=album.slug) }}">View the public album</a></p>
 {% if featured_data %}<script type="application/json" id="featured-data">{{ featured_data | tojson }}</script>{% endif %}
+<script type="application/json" id="likers-data">{{ likers | tojson }}</script>
+<div id="likers-panel" class="admin-actions" role="region" aria-label="Who liked this photo" hidden></div>
 <datalist id="people-list">{% for name in people_names %}<option value="{{ name }}">{% endfor %}</datalist>
 
 <div class="admin-toolbar" id="admin-toolbar">
@@ -45,6 +47,7 @@
     <img src="{{ photo_url(p, best_width(p, 400)) }}" width="{{ p.width }}" height="{{ p.height }}" loading="lazy" decoding="async"
          alt="{{ p.alt or p.caption or ('Photo ' ~ p.id) }}" draggable="false">
     {% if p.no_feature %}<span class="atile-blocked" title="Kept out of the highlights and the featured photos" role="img" aria-label="Kept out of the highlights and the featured photos">Opted out</span>{% endif %}
+    {% if likers.get(p.id) %}<button type="button" class="atile-likes" title="Who liked this photo (members never see this)">♥ {{ likers[p.id] | length }}</button>{% endif %}
     <a class="atile-open" href="{{ url_for('gallery.photo', photo_id=p.id) }}" target="_blank" rel="noopener" title="Open the photo" aria-label="Open the photo">↗</a>
   </div>
   {% endfor %}

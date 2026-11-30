@@ -36,8 +36,19 @@ const toggle = (tile) => {
   refresh();
 };
 
+// Admin only: the ♥ count on a tile opens the list of members who liked that photo.
+const likers = JSON.parse($("likers-data")?.textContent ?? "{}");
+const panel = $("likers-panel");
+const showLikers = (tile) => {
+  const id = tile.dataset.photoId;
+  panel.textContent = `Photo ${id} liked by ${likers[id].length}: ` + likers[id].map((l) => `${l.name} <${l.email}>`).join(", ");
+  panel.hidden = false;
+};
+
 grid.addEventListener("click", (e) => {
   const tile = e.target.closest(".atile");
+  const likes = e.target.closest(".atile-likes");
+  if (likes) return showLikers(likes.closest(".atile"));
   if (!tile || e.target.closest(".atile-open")) return; // the ↗ link opens the photo instead
   toggle(tile);
 });

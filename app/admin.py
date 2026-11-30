@@ -250,8 +250,19 @@ def album_edit(slug):
     photos = conn.execute(
         f"SELECT p.* FROM photos p WHERE p.album_id = ? ORDER BY {queries.PHOTO_ORDER}", (album["id"],)).fetchall()
     return render_template("admin/album.html", album=album, photos=photos, gmap=group_of, ginfo=groups,
+                           likers=_likers(conn, album["id"]),
                            featured=queries.featured_ids(conn, album["id"]),
                            featured_data=featured_data(conn, album), people_names=people.all_people(conn))
+
+
+def _likers(conn, album_id):
+    """{photo id: [{name, email}, ...]} for the album's liked photos. Admin pages only: likes are anonymous to members."""
+    out = {}
+    for r in conn.execute(
+            "SELECT l.photo_id, u.full_name, u.email FROM likes l JOIN photos p ON p.id = l.photo_id "
+            "JOIN users u ON u.id = l.user_id WHERE p.album_id = ? ORDER BY u.full_name COLLATE NOCASE", (album_id,)):
+        out.setdefault(r["photo_id"], []).append({"name": r["full_name"], "email": r["email"]})
+    return out
 
 
 def _album(slug):
