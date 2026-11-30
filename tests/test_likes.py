@@ -346,4 +346,4 @@ def test_double_tap_in_the_lightbox_likes_and_never_unlikes(photos, member):
     body = js[start:js.index("const HASH_RE", start)]
     assert "store.set([id], true)" in body and "toggle(" not in body.replace("toggleZoom", "")  # likes only
     assert "toggleZoom" in body  # visitors without a likes store keep the old zoom
-    assert "pswp__like-pulse" in member.get("/static/css/site.css").text
+    assert ".like-pulse" in member.get("/static/css/site.css").text
