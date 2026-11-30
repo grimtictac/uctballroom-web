@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Admin highlights · UCT Ballroom{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('js/admin-highlights.js') }}"></script>{% endblock %}
+{% block content %}
+<h1>Highlights</h1>
+<p class="muted">Every photo a member has liked, most-liked first, from every album.
+  Members never see counts or names. Photos you keep out of the highlights stay here, marked.</p>
+<script type="application/json" id="likers-data">{{ likers | tojson }}</script>
+<div id="likers-panel" class="admin-actions" role="region" aria-label="Who liked this photo" hidden></div>
+
+{% if photos %}
+<div class="admin-toolbar" id="admin-toolbar">
+  <span class="muted">{{ photos | length }} liked photo{{ '' if photos | length == 1 else 's' }} · click photos to select them</span>
+  <button type="button" id="sel-all">Select all</button>
+</div>
+
+<div class="admin-actions" id="sel-bar" role="region" aria-label="Selected photos" hidden>
+  <span id="sel-count" role="status">0 selected</span>
+  <button type="button" id="sel-block" title="The person in these photos would rather not be featured: keeps them out of the highlights and the featured photos">Keep out of highlights</button>
+  <button type="button" id="sel-allow" title="Allow these photos in the highlights and the featured photos again">Allow in highlights</button>
+  <button type="button" id="sel-none">Clear</button>
+</div>
+
+<div id="grid" class="admin-grid">
+  {% for p in photos %}
+  <div class="atile{% if p.no_feature %} is-blocked{% endif %}" data-photo-id="{{ p.id }}" tabindex="0" role="checkbox" aria-checked="false"
+       style="background-image: url('{{ p.placeholder }}')">
+    <img src="{{ photo_url(p, best_width(p, 400)) }}" width="{{ p.width }}" height="{{ p.height }}" loading="lazy" decoding="async"
+         alt="{{ p.alt or p.caption or ('Photo ' ~ p.id) }}" draggable="false">
+    <span class="atile-album" title="{{ p.album_title }}">{{ p.album_title }}</span>
+    {% if p.no_feature %}<span class="atile-blocked" title="Kept out of the highlights and the featured photos" role="img" aria-label="Kept out of the highlights and the featured photos">Opted out</span>{% endif %}
+    <button type="button" class="atile-likes" title="Who liked this photo (members never see this)">♥ {{ p.likes }}</button>
+    <a class="atile-open" href="{{ url_for('gallery.photo', photo_id=p.id) }}" target="_blank" rel="noopener" title="Open the photo" aria-label="Open the photo">↗</a>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p class="muted">Nothing here yet. When members like photos, they will appear here.</p>
+{% endif %}
+{% endblock %}

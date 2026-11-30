@@ -516,3 +516,7 @@ p { margin: 0 0 1em; }
 .admin-actions .danger { border-color: #c25b5b; }
 .admin-grid { padding-bottom: 7rem; }  /* so the last row can scroll clear of the bar */
 .atile-likes { position: absolute; z-index: 1; right: .4rem; bottom: .4rem; padding: .1rem .45rem; border: 0; border-radius: 999px; background: rgba(0,0,0,.65); color: #fff; font-size: .75rem; cursor: pointer; }
+
+/* Admin highlights: which album each photo belongs to, top left of the tile. */
+.atile-album { position: absolute; z-index: 1; left: .4rem; top: .4rem; max-width: calc(100% - 2.6rem); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; padding: .1rem .45rem; border-radius: 999px; background: rgb(0 0 0 / .6); color: #fff; font-size: .7rem; pointer-events: none; }

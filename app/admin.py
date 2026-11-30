@@ -241,6 +241,14 @@ def albums():
     return render_template("admin/albums.html", albums=queries.list_albums(get_db(), exclude=""))
 
 
+@bp.get("/admin/highlights")
+def highlights():
+    """The members' highlights, across every album, with the admin's tools: how many likes and who liked each photo, and
+    keeping photos out of (or allowing them back into) the highlights. The album edit page stays as it is."""
+    conn = get_db()
+    return render_template("admin/highlights.html", photos=queries.admin_highlight_photos(conn), likers=_likers(conn))
+
+
 @bp.get("/admin/albums/<slug>")
 def album_edit(slug):
     """One album, all its photos on one page, with the tools: featured photos, groups and dancer names, delete."""
@@ -255,12 +263,14 @@ def album_edit(slug):
                            featured_data=featured_data(conn, album), people_names=people.all_people(conn))
 
 
-def _likers(conn, album_id):
-    """{photo id: [{name, email}, ...]} for the album's liked photos. Admin pages only: likes are anonymous to members."""
+def _likers(conn, album_id=None):
+    """{photo id: [{name, email}, ...]} for liked photos: one album's, or all of them. Admin pages only: likes are
+    anonymous to members."""
     out = {}
+    where, args = ("WHERE p.album_id = ?", (album_id,)) if album_id is not None else ("", ())
     for r in conn.execute(
             "SELECT l.photo_id, u.full_name, u.email FROM likes l JOIN photos p ON p.id = l.photo_id "
-            "JOIN users u ON u.id = l.user_id WHERE p.album_id = ? ORDER BY u.full_name COLLATE NOCASE", (album_id,)):
+            f"JOIN users u ON u.id = l.user_id {where} ORDER BY u.full_name COLLATE NOCASE", args):
         out.setdefault(r["photo_id"], []).append({"name": r["full_name"], "email": r["email"]})
     return out
 
