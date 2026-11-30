@@ -347,3 +347,19 @@ def test_double_tap_in_the_lightbox_likes_and_never_unlikes(photos, member):
     assert "store.set([id], true)" in body and "toggle(" not in body.replace("toggleZoom", "")  # likes only
     assert "toggleZoom" in body  # visitors without a likes store keep the old zoom
     assert ".like-pulse" in member.get("/static/css/site.css").text
+
+
+def test_double_tap_in_the_grid_likes_and_never_unlikes(photos, member):
+    js = member.get("/static/js/likes.js").text
+    assert "DOUBLE_TAP_MS = 250" in js and "likeByDoubleTap" in js
+    start = js.index("likeByDoubleTap(tile, e) {")
+    body = js[start:js.index("\n    },", start)]
+    assert "likes.set([id], true)" in body and "false" not in body and "toggle(" not in body  # likes only
+    assert "e.detail === 0" in js and 'this.lastType !== "touch"' in js  # mouse and keyboard still open at once
+    page = member.get("/albums/oweek").text
+    assert 'x-data="gridTools"' in page and "likePulse" in js and ".tile { touch-action: manipulation; }" in member.get("/static/css/site.css").text
+
+
+def test_visitors_get_a_grid_with_no_double_tap_code(photos, app):
+    page = app.test_client().get("/albums/oweek").text
+    assert "gridTools" not in page and "likes.js" not in page  # nothing to wait for: taps open at once
