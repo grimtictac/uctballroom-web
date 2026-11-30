@@ -8,7 +8,7 @@
       <img src="{{ photo_url(p, best_width(p, 400)) }}" width="{{ p.width }}" height="{{ p.height }}" loading="lazy" draggable="false"
            alt="{{ p.alt or p.caption or ('Photo from ' ~ p.album_title) }}" style="background-image: url('{{ p.placeholder }}')">
     </a>
-    <button class="sheet-remove" type="button" aria-label="Remove like" @click="$store.likes.set([{{ p.id }}], false)">&times;</button>
+    <button class="sheet-remove" type="button" aria-label="Unlike" @click="$store.likes.set([{{ p.id }}], false)">&times;</button>
   </li>
   {% endfor %}
 </ul>

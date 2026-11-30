@@ -57,7 +57,7 @@ if (grid) {
             const on = store().has(photoId(pswp));
             el.classList.toggle("is-liked", on);
             el.setAttribute("aria-pressed", on);
-            el.title = el.ariaLabel = on ? "Remove like" : "Like";
+            el.title = el.ariaLabel = on ? "Unlike" : "Like";
           };
           pswp.on("change", sync);
           document.addEventListener("likes:changed", sync);
