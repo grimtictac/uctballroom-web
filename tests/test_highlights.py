@@ -103,6 +103,11 @@ def test_the_front_pages_own_album_is_left_out(site, viewer):
     assert shown(c.get("/highlights").text) == [1]
 
 
+def test_the_page_tells_members_the_home_pages_own_selection_is_not_shown(site, viewer):
+    c, _ = viewer
+    assert "home page's own selection" in c.get("/highlights").text.replace("&#39;", "'")
+
+
 def test_photos_from_every_album_mix_and_each_names_its_own_album_in_its_alt_text(site, viewer):
     c, sam = viewer
     like(site, sam, 1)

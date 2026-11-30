@@ -13,7 +13,7 @@
 <div class="select-bar" x-data x-show="$store.selection.active" style="display: none" role="region" aria-label="Selected photos">
   <span class="select-count" role="status"><span x-text="$store.selection.count">0</span> selected</span>
   <button type="button" class="btn btn-primary btn-sm" :disabled="$store.selection.count === 0" @click="$store.selection.apply(true)">Like</button>
-  <button type="button" class="btn btn-sm" :disabled="$store.selection.count === 0" @click="$store.selection.apply(false)">Remove like</button>
+  <button type="button" class="btn btn-sm" :disabled="$store.selection.count === 0" @click="$store.selection.apply(false)">Unlike</button>
   <button type="button" class="select-done" @click="$store.selection.done()">Done</button>
 </div>
 {% endif %}
@@ -27,7 +27,7 @@
 </div>
 {% if current_user.is_authenticated %}
 <div id="tile-menu" class="tile-menu" popover x-data role="menu" aria-label="Photo options">
-  <button type="button" role="menuitem" @click="$store.menu.toggleLike()" x-text="$store.menu.liked() ? 'Remove like' : 'Like'">Like</button>
+  <button type="button" role="menuitem" @click="$store.menu.toggleLike()" x-text="$store.menu.liked() ? 'Unlike' : 'Like'">Like</button>
   <button type="button" role="menuitem" @click="$store.menu.select()">Select</button>
   <a role="menuitem" :href="$store.menu.original" target="_blank" rel="noopener" download @click="$store.menu.hide()">Download original</a>
 </div>
