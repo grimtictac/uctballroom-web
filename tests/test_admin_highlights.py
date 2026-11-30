@@ -106,3 +106,12 @@ def test_the_page_uses_the_whole_width_of_the_screen(site, client):
     sign_in(client)
     assert "page--wide" in client.get("/admin/highlights").text
     assert "page--wide" not in client.get("/admin/albums").text
+
+
+def test_both_admin_photo_pages_have_the_whole_or_cropped_toggle_and_each_photos_proportions(site, client):
+    likes(site)
+    sign_in(client)
+    for path in ("/admin/highlights", "/admin/albums/a"):
+        html = client.get(path).text
+        assert 'data-pref="shape" data-value="whole"' in html and 'data-pref="shape" data-value="crop"' in html, path
+        assert 'data-shape="whole"' in html and "--ar:" in html and "admin-view.js" in html, path
