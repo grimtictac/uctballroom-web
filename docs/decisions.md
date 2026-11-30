@@ -287,3 +287,28 @@ barely scrolls.
 The native scrollbar is untouched.
 
 **Why.** The aim is that an album feels like a certain number of photos, not an endless feed.
+
+## 2026-12-01 · Photo size levels, and no highlights index on albums
+
+**Context.** Even at its true length, a phone album is a long wall of large photos (#58). Separately, the strip of featured
+photos at the top of some albums was being clicked by accident (#83).
+
+**Decision: photo size.** The photo grid (albums and Highlights) has three sizes, chosen with a pill of three box icons at the
+bottom centre of the screen: *large* (today's 240 px rows), *medium* (100 px) and *small* (66 px). Rows fit as many photos
+as their widths allow and stretch to fill the screen, so on a phone the levels give about 1, 2 and 3 photos across (checked
+on 360 and 412 px wide screens) and an album of 200 photos goes from about 50,000 px tall to about 12,000 and 5,500; on a
+desktop, about 3 to 4, 7 and 11 across. The change is instant, keeps the photo at the top of the screen where it was, and is
+remembered in a cookie that the server reads, so the page is drawn at the right size from the first byte. With no cookie a
+phone (a "Mobi" user agent) starts on medium and everything else on large. The levels are one table in `routes.py`
+(`ZOOM_LEVELS`), and the image `sizes` hint follows the level so the browser downloads fitting images. The pill hides while
+photos are being selected, because the selection bar takes the bottom of the screen. Hearts and check marks on tiles shrink at
+the smaller levels. The front page grid does not zoom.
+
+**Known cost.** At small, tiles are about 120 px wide but the smallest image we make is 400 px, so each screenful costs more
+mobile data than it needs to. A smaller variant is #82, to be done with the re-upload in #8.
+
+**Decision: highlights index.** The cards at the top of an album that jumped to a featured photo were removed (#83), with
+their code and styles. Featured photos still make up the album's card, and `?at=` jumps still work. Showing only liked
+photos is captured as an idea in #84.
+
+**Why.** Photo size is the cheapest way to make a long album short, and the pill puts it where a thumb can reach.
