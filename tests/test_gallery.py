@@ -58,6 +58,30 @@ def test_a_small_album_sends_its_first_page_then_the_rest_in_one_request(gallery
     assert "hx-get" not in rest  # nothing further to fetch: the album is complete
 
 
+def test_the_end_of_an_album_says_how_many_photos_there_are(gallery, client):
+    first = client.get("/albums/oweek").text
+    assert "album-end" not in first  # more is on its way
+    rest = client.get("/albums/oweek/photos?offset=3").text
+    assert "That&#39;s all 7 photos" in rest and 'hx-swap-oob="true"' in rest
+    gallery.config["GALLERY_PAGE_SIZE"] = 10  # a short album fits on its first page
+    assert "That&#39;s all 7 photos" in client.get("/albums/oweek").text
+    assert "album-end" not in client.get("/albums/oweek/photos?offset=0").text.split('id="more"')[0]
+
+
+def test_a_one_photo_album_says_so(gallery, client):
+    conn = db.connect(gallery.config["DATABASE"])
+    aid = conn.execute("INSERT INTO albums (slug, title) VALUES ('one', 'One')").lastrowid
+    conn.execute("""INSERT INTO photos (album_id, base_key, width, height, placeholder, original_ext, variants)
+                    VALUES (?, 'albums/one/k0', 1200, 800, 'data:image/webp;base64,AAAA', 'jpg', '400,800')""", (aid,))
+    conn.commit()
+    conn.close()
+    assert "That&#39;s the only photo" in client.get("/albums/one").text
+
+
+def test_the_footer_only_belongs_to_albums(gallery, client):
+    assert "album-end" not in client.get("/").text
+
+
 def test_a_big_album_keeps_paging_on_scroll(gallery, client):
     gallery.config["GALLERY_ALL_MAX"] = 5  # the album has 7 photos
     rest = client.get("/albums/oweek/photos?offset=3").text
