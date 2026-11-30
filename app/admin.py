@@ -410,6 +410,12 @@ def save_settings():
         if data["strip_click"] not in queries.STRIP_CLICKS:
             abort(400)
         values.append(("strip_click", data["strip_click"]))
+    if "double_tap_ms" in data:  # optional, like shuffle
+        ms = data["double_tap_ms"]
+        low, high = queries.DOUBLE_TAP_RANGE
+        if not isinstance(ms, int) or isinstance(ms, bool) or not low <= ms <= high:
+            abort(400)
+        values.append(("double_tap_ms", str(ms)))
     conn = get_db()
     for key, value in values:
         conn.execute("INSERT INTO settings (key, value) VALUES (?, ?) "

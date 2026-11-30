@@ -124,7 +124,7 @@ def album(slug):
     return render_template("gallery/album.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
                            jumped=offset > 0,
                            prefetch=True, eager_top=EAGER_TOP,  # the rest follows by itself once the top has loaded
-                           total=len(ids),
+                           total=len(ids), double_tap_ms=queries.get_settings(conn)["double_tap_ms"],
                            **group_context(layout, 0))
 
 
@@ -152,7 +152,8 @@ def _highlights_page(offset):
 def highlights():
     """Photos members have liked, as a feed: for logged-in members only, with no counts and no names."""
     photos, more = _highlights_page(0)
-    return render_template("gallery/highlights.html", photos=photos, more_url=more)
+    return render_template("gallery/highlights.html", photos=photos, more_url=more,
+                           double_tap_ms=queries.get_settings(get_db())["double_tap_ms"])
 
 
 @bp.get("/highlights/photos")

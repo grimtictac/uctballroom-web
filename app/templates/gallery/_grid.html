@@ -18,7 +18,7 @@
 </div>
 {% endif %}
 <div id="grid" class="grid" data-zoom="{{ zoom }}" style="--zoom: {{ zoom_factor }}"{% if current_user.is_authenticated %}
-     x-data="gridTools" @click.capture="onClick($event)" :class="{ selecting: $store.selection.active }"
+     x-data="gridTools" data-double-tap="{{ double_tap_ms }}" @click.capture="onClick($event)" :class="{ selecting: $store.selection.active }"
      @pointerdown="pressStart($event)" @pointermove="pressMove($event); hover($event)" @pointerup="cancel()" @pointercancel="cancel()"
      @pointerleave="leave()" @scroll.window="leave()" @contextmenu="onContextMenu($event)"{% endif %}>
   {% if current_user.is_authenticated %}<button class="tile-more" type="button" aria-label="Photo options" aria-haspopup="menu" x-show="more.visible"

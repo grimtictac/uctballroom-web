@@ -138,9 +138,10 @@ document.addEventListener("alpine:init", () => {
   const TIP_KEY = "uct-press-tip"; // set once someone has used a long-press or dismissed the tip
   const LONG_PRESS_MS = 500; // how long to hold
   const MOVE_TOLERANCE = 10; // px a finger may drift and still count as holding
-  // A double-tap on a photo likes it (touch only), so a single tap on a photo waits this long to see whether a second
-  // tap follows before it opens the photo. Two taps this close together (px) count as a double-tap.
-  const DOUBLE_TAP_MS = 250;
+  // A double-tap on a photo likes it (touch only), so a single tap on a photo waits to see whether a second tap follows
+  // before it opens the photo. The wait is the admin's setting (the grid's data-double-tap, in the Panel); this is the
+  // fallback. Two taps this close together (px) count as a double-tap.
+  const DOUBLE_TAP_MS = 200;
   const DOUBLE_TAP_SLOP = 25;
   // The "press and hold" tip (touch devices only, by CSS): shown until dismissed or until a long-press has been used.
   Alpine.data("pressTip", () => ({
@@ -239,7 +240,8 @@ document.addEventListener("alpine:init", () => {
       e.stopPropagation();
       const first = this.tap;
       if (!first) {
-        this.tap = { tile, x: e.clientX, y: e.clientY, timer: setTimeout(() => this.openHeld(), DOUBLE_TAP_MS) };
+        const wait = Number(this.$el.dataset.doubleTap) || DOUBLE_TAP_MS;
+        this.tap = { tile, x: e.clientX, y: e.clientY, timer: setTimeout(() => this.openHeld(), wait) };
       } else if (first.tile === tile && Math.hypot(e.clientX - first.x, e.clientY - first.y) <= DOUBLE_TAP_SLOP) {
         clearTimeout(first.timer);
         this.tap = null;

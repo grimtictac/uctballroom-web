@@ -10,7 +10,9 @@ PHOTO_ORDER = "p.sort_order IS NULL, p.sort_order, p.taken_at IS NULL, p.taken_a
 
 
 MAX_FEATURED = 200  # a safety limit; slides load on demand, so a big album can have one per couple
-DEFAULT_SETTINGS = {"featured_mode": "fade", "featured_seconds": "4", "featured_shuffle": "1", "strip_click": "top"}
+DEFAULT_SETTINGS = {"featured_mode": "fade", "featured_seconds": "4", "featured_shuffle": "1", "strip_click": "top",
+                    "double_tap_ms": "200"}
+DOUBLE_TAP_RANGE = (150, 400)  # ms: how long a tap on a photo waits for a second tap (a double-tap likes the photo)
 STRIP_CLICKS = ("top", "photo")  # where a tapped strip photo leads: the album's start, or that photo
 FEATURED_MODES = ("fade", "slide", "off")
 
@@ -19,7 +21,8 @@ def get_settings(conn):
     """The admin's display settings, with defaults for anything not set yet."""
     values = {**DEFAULT_SETTINGS, **{r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings")}}
     return {"mode": values["featured_mode"], "seconds": float(values["featured_seconds"]),
-            "shuffle": values["featured_shuffle"] == "1", "strip_click": values["strip_click"]}
+            "shuffle": values["featured_shuffle"] == "1", "strip_click": values["strip_click"],
+            "double_tap_ms": int(values["double_tap_ms"])}
 
 
 def shuffled(albums, settings):
