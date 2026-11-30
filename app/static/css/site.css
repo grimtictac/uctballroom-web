@@ -177,7 +177,7 @@ p { margin: 0 0 1em; }
 .grid--bleed .tile { border-radius: 0; }
 .grid--bleed::after { display: none; }  /* front page: the last row stretches to the full width too */
 .grid::after { content: ""; flex-grow: 1000000; }  /* keeps the last row from stretching */
-.tile { --row-h: 240px; display: block; position: relative; overflow: hidden; border-radius: 3px;
+.tile { --row-h: calc(240px * var(--zoom, 1));  /* 240px is ROW_HEIGHT in routes.py; --zoom is the grid's photo size level */ display: block; position: relative; overflow: hidden; border-radius: 3px;
   flex: calc(var(--ar) * 100) 1 calc(var(--ar) * var(--row-h)); aspect-ratio: var(--ar);
   background: var(--surface) center / cover no-repeat; }
 .tile img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .5s var(--ease), filter .3s; }
@@ -570,3 +570,18 @@ p { margin: 0 0 1em; }
   .rail-thumb { cursor: grab; }
   .rail.is-dragging, .rail.is-dragging .rail-thumb { cursor: grabbing; }
 }
+
+/* ---- Photo size pill (zoom.js): three levels of photo size in the grid, at the bottom of the screen ---- */
+.zoom-pill { position: fixed; z-index: 45; left: 50%; bottom: 1rem; transform: translateX(-50%); display: flex; gap: .15rem; padding: .3rem;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); }
+.zoom-pill button { display: grid; place-items: center; width: 2.6rem; height: 2.2rem; border: 0; border-radius: 999px; background: none;
+  color: var(--muted); cursor: pointer; }
+.zoom-pill button:hover { color: var(--text); }
+.zoom-pill button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.grid.selecting ~ .zoom-pill { display: none; }  /* the selection bar takes the bottom of the screen */
+/* Smaller photos, smaller marks on them. */
+.grid[data-zoom="medium"] .like-mark { width: 1.4rem; height: 1.4rem; right: .3rem; bottom: .3rem; }
+.grid[data-zoom="small"] .like-mark { width: 1.1rem; height: 1.1rem; right: .2rem; bottom: .2rem; }
+.grid[data-zoom="medium"] .like-mark svg { width: 13px; height: 13px; }
+.grid[data-zoom="small"] .like-mark svg { width: 10px; height: 10px; }
+.grid[data-zoom="small"] .tile.is-picked::after { width: 1.2rem; height: 1.2rem; top: .2rem; right: .2rem; font-size: .75rem; }

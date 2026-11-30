@@ -10,6 +10,10 @@ bp = Blueprint("gallery", __name__)
 ROW_HEIGHT = 240  # target row height (px) of the justified grid; keep in sync with CSS
 ALL_MAX = 500  # an album up to this many photos sends everything after its first page in one go (see page_of)
 EAGER_TOP = 12  # the first photos of an album page load straight away; the rest of the grid loads lazily
+# Photo size in the grid (the zoom pill): each level multiplies the row height. The level is remembered in a cookie; with no
+# cookie a phone starts on medium and everything else on large.
+ZOOM_LEVELS = {"large": 1.0, "medium": 0.54, "small": 0.33}  # row heights of 240, about 130 and about 80 px
+ZOOM_PAGES = ("gallery.album", "gallery.album_photos", "gallery.highlights", "gallery.highlights_photos")
 
 
 def variants_of(photo):
@@ -33,9 +37,20 @@ def original_url(photo):
     return get_storage().public_url(f"{photo['base_key']}/original.{photo['original_ext']}")
 
 
+def zoom_level():
+    chosen = request.cookies.get("zoom")
+    if chosen in ZOOM_LEVELS:
+        return chosen
+    return "medium" if "Mobi" in request.headers.get("User-Agent", "") else "large"
+
+
 @bp.app_context_processor
 def helpers():
+    zoom = zoom_level() if request.endpoint in ZOOM_PAGES else "large"  # only the album and highlights grids zoom
     return {
+        "zoom": zoom,
+        "zoom_factor": ZOOM_LEVELS[zoom],
+        "zoom_levels": ZOOM_LEVELS,
         "photo_url": photo_url,
         "photo_srcset": photo_srcset,
         "best_width": best_width,

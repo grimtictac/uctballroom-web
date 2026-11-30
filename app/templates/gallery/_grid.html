@@ -17,7 +17,7 @@
   <button type="button" class="select-done" @click="$store.selection.done()">Done</button>
 </div>
 {% endif %}
-<div id="grid" class="grid" style="--row-h: {{ row_height }}px"{% if current_user.is_authenticated %}
+<div id="grid" class="grid" data-zoom="{{ zoom }}" style="--zoom: {{ zoom_factor }}"{% if current_user.is_authenticated %}
      x-data="gridTools" @click.capture="onClick($event)" :class="{ selecting: $store.selection.active }"
      @pointerdown="pressStart($event)" @pointermove="pressMove($event); hover($event)" @pointerup="cancel()" @pointercancel="cancel()"
      @pointerleave="leave()" @scroll.window="leave()" @contextmenu="onContextMenu($event)"{% endif %}>
@@ -33,3 +33,11 @@
 </div>
 {% endif %}
 {% include "gallery/_sentinel.html" %}
+{# The photo size pill: how big the photos are in the grid. Three levels, remembered in a cookie (zoom.js). It hides while
+   photos are being selected, because the selection bar takes the bottom of the screen. #}
+{% macro boxes(n) %}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">{% set gap = 2 %}{% set size = (24 - gap * (n - 1)) / n %}{% for r in range(n) %}{% for c in range(n) %}<rect x="{{ c * (size + gap) }}" y="{{ r * (size + gap) }}" width="{{ size }}" height="{{ size }}" rx="1.5" fill="currentColor"/>{% endfor %}{% endfor %}</svg>{% endmacro %}
+<div class="zoom-pill" role="group" aria-label="Photo size" data-row="{{ row_height }}">
+  {% for level, label, n in (("large", "Larger photos", 2), ("medium", "Medium photos", 3), ("small", "Smaller photos", 4)) %}
+  <button type="button" data-level="{{ level }}" data-factor="{{ zoom_levels[level] }}" aria-label="{{ label }}" title="{{ label }}" aria-pressed="{{ 'true' if zoom == level else 'false' }}">{{ boxes(n) }}</button>
+  {% endfor %}
+</div>
