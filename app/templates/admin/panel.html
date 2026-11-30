@@ -27,6 +27,13 @@
       {% endfor %}
     </div>
   </fieldset>
+  <fieldset>
+    <legend>Photo grid</legend>
+    <label class="panel-speed" title="A single tap on a photo waits this long for a second tap (a double-tap likes the photo) before it opens the photo. Shorter opens photos sooner but makes a slow double-tap count as two taps.">Double-tap wait
+      <input type="range" name="double_tap_ms" min="{{ double_tap_range[0] }}" max="{{ double_tap_range[1] }}" step="10" value="{{ settings.double_tap_ms }}">
+      <output id="panel-double-tap">{{ settings.double_tap_ms }} ms</output>
+    </label>
+  </fieldset>
   <div class="panel-actions"><button class="btn btn-primary" type="submit">Save</button><span id="panel-status" role="status"></span></div>
 </form>
 {% if preview %}

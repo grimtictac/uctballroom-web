@@ -387,7 +387,7 @@ def panel():
     conn = get_db()
     settings = queries.get_settings(conn)
     albums = queries.shuffled(queries.list_albums(conn), settings)
-    return render_template("admin/panel.html", settings=settings,
+    return render_template("admin/panel.html", settings=settings, double_tap_range=queries.DOUBLE_TAP_RANGE,
                            preview=next((a for a in albums if len(a["slides"]) > 1), None))
 
 
