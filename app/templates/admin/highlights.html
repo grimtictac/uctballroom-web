@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Admin highlights · UCT Ballroom{% endblock %}
-{% block scripts %}<script type="module" src="{{ asset('js/admin-highlights.js') }}"></script>{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('js/admin-highlights.js') }}"></script>
+<script type="module" src="{{ asset('js/admin-view.js') }}"></script>{% endblock %}
+{% block page_class %} page--wide{% endblock %}
 {% block content %}
 <h1>Highlights</h1>
 <p><a class="btn" href="{{ url_for('gallery.highlights') }}">User view</a></p>
@@ -12,6 +14,14 @@
 {% if photos %}
 <div class="admin-toolbar" id="admin-toolbar">
   <span class="muted">{{ photos | length }} liked photo{{ '' if photos | length == 1 else 's' }} · click photos to select them</span>
+  <span class="seg" role="group" aria-label="View">
+    <button type="button" data-pref="view" data-value="list" title="Names of who liked each photo, under it">List</button>
+    <button type="button" data-pref="view" data-value="grid" title="Compact: just the photos and their counts">Grid</button>
+  </span>
+  <span class="seg" role="group" aria-label="Photo shape">
+    <button type="button" data-pref="shape" data-value="whole" title="Show every photo whole, in its own proportions">Whole photos</button>
+    <button type="button" data-pref="shape" data-value="crop" title="Uniform tiles; the edges of some photos are cut off">Cropped</button>
+  </span>
   <button type="button" id="sel-all">Select all</button>
 </div>
 
@@ -22,8 +32,9 @@
   <button type="button" id="sel-none">Clear</button>
 </div>
 
-<div id="grid" class="admin-grid">
+<div id="grid" class="admin-grid" data-shape="whole" data-view="list">
   {% for p in photos %}
+  <div class="aitem" style="--ar: {{ '%.4f' | format(p.width / p.height if p.height else 1) }}">
   <div class="atile{% if p.no_feature %} is-blocked{% endif %}" data-photo-id="{{ p.id }}" tabindex="0" role="checkbox" aria-checked="false"
        style="background-image: url('{{ p.placeholder }}')">
     <img src="{{ photo_url(p, best_width(p, 400)) }}" width="{{ p.width }}" height="{{ p.height }}" loading="lazy" decoding="async"
@@ -32,6 +43,11 @@
     {% if p.no_feature %}<span class="atile-blocked" title="Kept out of the highlights and the featured photos" role="img" aria-label="Kept out of the highlights and the featured photos">Opted out</span>{% endif %}
     <button type="button" class="atile-likes" title="Who liked this photo (members never see this)">♥ {{ p.likes }}</button>
     <a class="atile-open" href="{{ url_for('gallery.photo', photo_id=p.id) }}" target="_blank" rel="noopener" title="Open the photo" aria-label="Open the photo">↗</a>
+  </div>
+  <div class="acap">
+    <div class="acap-top"><span class="acap-count">♥ {{ p.likes }}</span> · <span class="acap-album">{{ p.album_title }}</span></div>
+    <div class="acap-names">{% for l in likers.get(p.id, []) %}<span title="{{ l.email }}">{{ l.name }}</span>{{ ", " if not loop.last }}{% endfor %}</div>
+  </div>
   </div>
   {% endfor %}
 </div>

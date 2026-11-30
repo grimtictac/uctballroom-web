@@ -99,3 +99,30 @@ def test_keeping_a_photo_out_from_here_uses_the_existing_endpoint(site, client):
     r = client.post("/admin/photos/no-feature", json={"ids": [1], "on": True}, headers={"X-CSRF-Token": token})
     assert r.status_code == 200
     assert query(site, "SELECT no_feature FROM photos WHERE id = 1")[0][0] == 1
+
+
+def test_the_page_uses_the_whole_width_of_the_screen(site, client):
+    likes(site)
+    sign_in(client)
+    assert "page--wide" in client.get("/admin/highlights").text
+    assert "page--wide" not in client.get("/admin/albums").text
+
+
+def test_both_admin_photo_pages_have_the_whole_or_cropped_toggle_and_each_photos_proportions(site, client):
+    likes(site)
+    sign_in(client)
+    for path in ("/admin/highlights", "/admin/albums/a"):
+        html = client.get(path).text
+        assert 'data-pref="shape" data-value="whole"' in html and 'data-pref="shape" data-value="crop"' in html, path
+        assert 'data-shape="whole"' in html and "--ar:" in html and "admin-view.js" in html, path
+
+
+def test_list_view_shows_the_names_under_each_photo_with_the_email_on_hover(site, client):
+    likes(site)
+    sign_in(client)
+    html = client.get("/admin/highlights").text
+    assert 'data-view="list"' in html and 'data-pref="view" data-value="list"' in html and 'data-pref="view" data-value="grid"' in html
+    assert html.count('class="acap"') == 4  # one caption per liked photo
+    assert '<span title="amy@example.com">Amy Adams</span>, <span title="zed@example.com">Zed Zulu</span>' in html  # photo 5, by name
+    caption = html[html.index('class="acap"'):]
+    assert "♥ 2" in caption and "Bravo" in caption
