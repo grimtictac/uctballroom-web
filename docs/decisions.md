@@ -237,3 +237,12 @@ double-tap from a tap. `DOUBLE_TAP_MS` in `likes.js` is the one number to tune.
 
 **Checking it.** `scripts/touch_check.py` drives a throwaway copy of the site in Chromium's phone mode and checks every
 case above. It is a manual check, not part of CI.
+
+## 2026-12-01 · Tap outside the photo to close the viewer
+
+**Context.** On a touch screen the viewer could only be closed with its close button: PhotoSwipe's tap action showed or
+hid the buttons wherever you tapped, and only a mouse click on the background closed it.
+
+**Decision.** A tap on the dark area around the photo closes the viewer; a tap on the photo itself still shows or hides
+the buttons. It uses PhotoSwipe's `tapAction` option with a small function. The close button, the Back button and
+swiping down still work.
