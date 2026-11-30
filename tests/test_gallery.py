@@ -33,7 +33,8 @@ def test_album_page_first_page_and_sentinel(gallery, client):
     assert "k0/400.webp" in html  # smallest variant as src
 
 
-def test_fragment_paging_to_the_end(gallery, client):
+def test_fragment_paging_to_the_end_for_a_big_album(gallery, client):
+    gallery.config["GALLERY_ALL_MAX"] = 0  # an album too big to send in one go keeps paging
     html = client.get("/albums/oweek/photos?offset=3").text
     assert html.count('class="tile"') == 3
     assert 'hx-swap-oob="true"' in html and "offset=6" in html
@@ -43,8 +44,58 @@ def test_fragment_paging_to_the_end(gallery, client):
 
 
 def test_bad_offset_is_clamped(gallery, client):
+    gallery.config["GALLERY_ALL_MAX"] = 0
     assert client.get("/albums/oweek/photos?offset=-5").text.count('class="tile"') == 3
     assert client.get("/albums/oweek/photos?offset=abc").status_code == 200
+
+
+def test_a_small_album_sends_its_first_page_then_the_rest_in_one_request(gallery, client):
+    first = client.get("/albums/oweek").text
+    assert first.count('class="tile"') == 3  # the first request stays small, so the top is quick
+    assert 'hx-trigger="album-ready from:document, revealed"' in first and 'hx-sync="this:drop"' in first
+    rest = client.get("/albums/oweek/photos?offset=3").text
+    assert rest.count('class="tile"') == 4  # everything that is left, at once
+    assert "hx-get" not in rest  # nothing further to fetch: the album is complete
+
+
+def test_a_big_album_keeps_paging_on_scroll(gallery, client):
+    gallery.config["GALLERY_ALL_MAX"] = 5  # the album has 7 photos
+    rest = client.get("/albums/oweek/photos?offset=3").text
+    assert rest.count('class="tile"') == 3 and 'hx-get="/albums/oweek/photos?offset=6"' in rest
+    assert "album-ready" not in rest  # later pages load as you scroll, as before
+
+
+def test_the_script_announces_when_the_top_has_loaded(gallery, client):
+    js = client.get("/static/js/gallery.js").text
+    assert 'new Event("album-ready")' in js and 'addEventListener("load"' in js
+
+
+def test_the_top_photos_load_straight_away_and_the_rest_lazily(gallery, client):
+    first = client.get("/albums/oweek").text
+    assert first.count('loading="eager"') == 3 and 'loading="lazy"' not in first  # all 3 shown are at the top
+    assert first.count('fetchpriority="high"') == 3
+    rest = client.get("/albums/oweek/photos?offset=3").text
+    assert 'loading="eager"' not in rest and "fetchpriority" not in rest and rest.count('loading="lazy"') == 4
+
+
+def test_only_the_first_twelve_are_eager_on_a_page(gallery, client):
+    gallery.config["GALLERY_PAGE_SIZE"] = 20
+    conn = db.connect(gallery.config["DATABASE"])
+    for i in range(7, 20):
+        conn.execute(
+            """INSERT INTO photos (album_id, base_key, width, height, taken_at, placeholder, original_ext, variants)
+               VALUES (1, ?, 1200, 800, ?, 'data:image/webp;base64,AAAA', 'jpg', '400,800')""",
+            (f"albums/oweek/k{i}", f"2027-02-20T21:{i:02d}:00"))
+    conn.commit()
+    conn.close()
+    html = client.get("/albums/oweek").text
+    assert html.count('class="tile"') == 20
+    assert html.count('loading="eager"') == 12 and html.count('loading="lazy"') == 8
+    assert html.count('fetchpriority="high"') == 4
+
+
+def test_the_front_page_grid_does_not_prefetch(gallery, client):
+    assert "album-ready" not in client.get("/").text
 
 
 def test_ordering_pinned_first_then_date(gallery, client):

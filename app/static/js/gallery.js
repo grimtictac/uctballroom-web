@@ -3,6 +3,12 @@ import PhotoSwipeLightbox from "../vendor/photoswipe/photoswipe-lightbox.esm.min
 
 const grid = document.getElementById("grid");
 
+// Tell the album's paging marker that the page, with its first photos, has finished loading: it then fetches the rest of
+// the album. (htmx's own "load" trigger fires as soon as the marker exists, before those photos have arrived.)
+const topLoaded = () => document.dispatchEvent(new Event("album-ready"));
+if (document.readyState === "complete") topLoaded();
+else window.addEventListener("load", topLoaded, { once: true });
+
 if (grid) {
   const lightbox = new PhotoSwipeLightbox({
     gallery: grid,

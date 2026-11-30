@@ -246,3 +246,26 @@ hid the buttons wherever you tapped, and only a mouse click on the background cl
 **Decision.** A tap on the dark area around the photo closes the viewer; a tap on the photo itself still shows or hides
 the buttons. It uses PhotoSwipe's `tapAction` option with a small function. The close button, the Back button and
 swiping down still work.
+
+## 2026-12-01 · An album loads in two requests: the top first, then the rest
+
+**Context.** An album's tiles were paged by scrolling (60 at a time), so the native scrollbar was a moving target and the
+photo viewer only knew the photos already scrolled to (#58). Albums top out around 200 to 300 photos.
+
+**Decision.** The first request is unchanged: the first page of 60 tiles. The first 12 photos on it load eagerly (the first 4
+at high priority); everything lower is lazy. When the page has finished loading (its own load event, which waits for those
+eager photos), the page asks for the rest of the album in one request, without any scrolling, and the scroll marker stays as
+a fallback. An album bigger than `GALLERY_ALL_MAX` (500) keeps paging 60 at a time as you scroll. The photo viewer now knows
+every photo in a small album, and the scrollbar is honest within a moment of opening.
+
+**Measured.** A 200-photo album's tiles are about 350 KB of HTML, about 52 KB compressed (Caddy compresses), against about
+16 KB for the first 60: so about 35 KB is added, and it travels after the top has loaded. The blur previews are most of that
+(about 39 KB compressed) and stay: they cost nothing on the critical path now. Checked in a phone-sized Chromium with a
+slowed image server: the 12 top photos are requested immediately, the rest of the tiles follow only after they arrive, and
+no other photo is downloaded until you scroll.
+
+**Not changed.** The front page and the Highlights feed still page on scroll. A shared link to a photo beyond the first page
+still opens that photo's own page, because the rest has not arrived when the link is read.
+
+**Why.** The top of the page is what people judge speed by, so nothing else competes with it; the cost of the rest lands
+afterwards, off the critical path.
