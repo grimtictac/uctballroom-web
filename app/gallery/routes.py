@@ -95,19 +95,6 @@ def group_context(layout, offset):
     return {"gmap": group_of, "prev_gid": group_of.get(ids[offset - 1]) if 0 < offset <= len(ids) else None}
 
 
-def album_index(conn, album, layout):
-    """The featured photos as an index of the album, in album order. Dancer names are never shown publicly: they only
-    appear on the admin album page."""
-    ids = layout[0]
-    slides, fallback = queries.album_slides(conn, album)
-    if fallback:
-        return []
-    slides.sort(key=lambda sl: ids.index(sl["id"]) if sl["id"] in ids else len(ids))
-    return [{"id": sl["id"], "src": photo_url(sl, best_width(sl, 400)), "x": sl["x"], "y": sl["y"],
-             "w": sl["width"], "h": sl["height"], "placeholder": sl["placeholder"]}
-            for sl in slides]
-
-
 @bp.get("/albums/<slug>")
 def album(slug):
     conn = get_db()
@@ -118,7 +105,7 @@ def album(slug):
     offset = ids.index(at) if at in ids else 0  # ?at=<photo> opens the album starting at that photo
     photos, next_offset = page_of(album, offset)
     return render_template("gallery/album.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
-                           jumped=offset > 0, index=album_index(conn, album, layout),
+                           jumped=offset > 0,
                            prefetch=True, eager_top=EAGER_TOP,  # the rest follows by itself once the top has loaded
                            total=len(ids),
                            **group_context(layout, 0))
