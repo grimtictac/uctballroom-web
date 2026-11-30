@@ -351,7 +351,7 @@ def test_double_tap_in_the_lightbox_likes_and_never_unlikes(photos, member):
 
 def test_double_tap_in_the_grid_likes_and_never_unlikes(photos, member):
     js = member.get("/static/js/likes.js").text
-    assert "DOUBLE_TAP_MS = 250" in js and "likeByDoubleTap" in js
+    assert "DOUBLE_TAP_MS = 200" in js and "dataset.doubleTap" in js and "likeByDoubleTap" in js
     start = js.index("likeByDoubleTap(tile, e) {")
     body = js[start:js.index("\n    },", start)]
     assert "likes.set([id], true)" in body and "false" not in body and "toggle(" not in body  # likes only
@@ -370,3 +370,10 @@ def test_a_tap_on_the_dark_area_closes_the_lightbox_but_a_tap_on_the_photo_does_
     start = js.index("tapAction:")
     body = js[start:js.index("},", js.index("pswp.close()", start))]
     assert 'closest(".pswp__img")' in body and "pswp--ui-visible" in body and "pswp.close()" in body
+
+
+def test_the_grid_carries_the_double_tap_wait_for_members_only(photos, member, app):
+    assert 'data-double-tap="200"' in member.get("/albums/oweek").text
+    execute(app, "INSERT INTO settings (key, value) VALUES ('double_tap_ms', '320')")
+    assert 'data-double-tap="320"' in member.get("/albums/oweek").text
+    assert "data-double-tap" not in app.test_client().get("/albums/oweek").text  # a visitor's grid has no double-tap code

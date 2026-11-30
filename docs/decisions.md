@@ -312,3 +312,18 @@ their code and styles. Featured photos still make up the album's card, and `?at=
 photos is captured as an idea in #84.
 
 **Why.** Photo size is the cheapest way to make a long album short, and the pill puts it where a thumb can reach.
+
+## 2026-12-01 · The double-tap wait is a Panel setting, 200 ms by default
+
+**Context.** A single tap on a photo waits for a possible second tap before it opens the viewer (#60). The wait was a constant of
+250 ms in the code. Shorter opens photos sooner, but a slower double-tap then counts as two taps and opens the viewer, which is
+the very thing the feature is meant to prevent.
+
+**Decision.** The wait is a setting: *Double-tap wait* in a *Photo grid* section of the admin Panel, saved with the other panel
+settings, from 150 to 400 ms, 200 by default. The album and Highlights pages put it on the grid (`data-double-tap`) and the
+grid script reads it on each tap, so a change takes effect without a deploy. A value outside the range, or not a whole number,
+is refused. The constant in the script stays only as a fallback. It is site-wide, not per phone.
+
+**Supersedes** the 250 ms in the grid double-tap decision above.
+
+**Why.** The right number depends on real thumbs, so it should be tunable with testers, not guessed and deployed.
