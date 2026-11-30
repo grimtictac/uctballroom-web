@@ -269,3 +269,21 @@ still opens that photo's own page, because the rest has not arrived when the lin
 
 **Why.** The top of the page is what people judge speed by, so nothing else competes with it; the cost of the rest lands
 afterwards, off the critical path.
+
+## 2026-12-01 · A position rail and an end-of-album footer
+
+**Context.** After albums became their real length (the two-request load), the native scrollbar was accurate but thin, and
+on a phone it is a system overlay that a site cannot restyle (#58).
+
+**Decision.** Each album page has its own rail: a thin bar down the right edge, faintly visible all the time and bright while
+you scroll, showing where you are in the page. Beside it, while you scroll and for a moment after, a counter shows the photo
+at the top of the screen ("47 / 212"), measured against the album's real size even before the rest of it has arrived. A mouse
+can drag the rail or click it to jump; a finger only watches it, because the screen edge is where Android's Back gesture
+lives. Dragging jumps instantly, because the site scrolls smoothly and a smooth scroll would trail the mouse. After the last
+photo a footer says "That's all 212 photos" (or "That's the only photo"), so the end is plain. The rail hides on a page that
+barely scrolls.
+
+**Not changed.** The front page and the Highlights feed have no rail or footer: they page on scroll and have no fixed size.
+The native scrollbar is untouched.
+
+**Why.** The aim is that an album feels like a certain number of photos, not an endless feed.
