@@ -368,7 +368,7 @@ p { margin: 0 0 1em; }
   place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .atile.is-featured::before { content: "★"; position: absolute; z-index: 1; top: .4rem; left: .4rem; width: 1.6rem; height: 1.6rem; display: grid;
   place-items: center; border-radius: 50%; background: rgb(0 0 0 / .6); color: #ffd666; }
-.atile-open { position: absolute; z-index: 1; right: .4rem; bottom: .4rem; width: 1.6rem; height: 1.6rem; display: none; place-items: center;
+.atile-open { position: absolute; z-index: 1; right: .4rem; bottom: 2.3rem;  /* above the ♥ count, not on top of it */ width: 1.6rem; height: 1.6rem; display: none; place-items: center;
   border-radius: 50%; background: rgb(0 0 0 / .6); color: #fff; text-decoration: none; }
 .atile:hover .atile-open, .atile:focus-within .atile-open { display: grid; }
 
