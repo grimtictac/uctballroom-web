@@ -515,3 +515,4 @@ p { margin: 0 0 1em; }
 .admin-actions button:disabled { opacity: .4; cursor: default; }
 .admin-actions .danger { border-color: #c25b5b; }
 .admin-grid { padding-bottom: 7rem; }  /* so the last row can scroll clear of the bar */
+.atile-likes { position: absolute; z-index: 1; right: .4rem; bottom: .4rem; padding: .1rem .45rem; border: 0; border-radius: 999px; background: rgba(0,0,0,.65); color: #fff; font-size: .75rem; cursor: pointer; }
