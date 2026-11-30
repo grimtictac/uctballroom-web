@@ -18,6 +18,10 @@ dev = ["pytest>=8.0", "ruff>=0.5"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+filterwarnings = [
+    # Flask-Login 0.6.3 (the latest release) calls datetime.utcnow(), deprecated since Python 3.12: 245 identical warnings per run.
+    "ignore:datetime.datetime.utcnow\\(\\) is deprecated:DeprecationWarning:flask_login",
+]
 
 [tool.ruff]
 line-length = 100
