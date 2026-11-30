@@ -1,4 +1,7 @@
+{# The paging marker. With `prefetch` (the first page of an album) it also fires once the page, with its first photos,
+   has finished loading, so the rest of the album arrives without scrolling; "revealed" stays as the fallback, and
+   hx-sync drops a second request while one is in flight. #}
 <div id="more">{% if more_url %}
   <div class="more" hx-get="{{ more_url }}"
-       hx-trigger="revealed" hx-target="#grid" hx-swap="beforeend">Loading more&hellip;</div>
+       hx-trigger="{{ 'load from:window, revealed' if prefetch else 'revealed' }}"{% if prefetch %} hx-sync="this:drop"{% endif %} hx-target="#grid" hx-swap="beforeend">Loading more&hellip;</div>
 {% endif %}</div>

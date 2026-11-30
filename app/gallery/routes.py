@@ -8,6 +8,8 @@ from . import queries
 bp = Blueprint("gallery", __name__)
 
 ROW_HEIGHT = 240  # target row height (px) of the justified grid; keep in sync with CSS
+ALL_MAX = 500  # an album up to this many photos sends everything after its first page in one go (see page_of)
+EAGER_TOP = 12  # the first photos of an album page load straight away; the rest of the grid loads lazily
 
 
 def variants_of(photo):
@@ -72,8 +74,12 @@ def albums():
     return render_template("gallery/albums.html", albums=queries.shuffled(queries.list_albums(conn), hl), hl=hl)
 
 
-def page_of(album, offset):
+def page_of(album, offset, rest_of=None):
+    """One page of an album's tiles. For the follow-up request (`rest_of` = how many photos the album has) a small
+    album returns everything after the first page at once, so the scrollbar is honest and the viewer knows every photo."""
     size = current_app.config.get("GALLERY_PAGE_SIZE", 60)
+    if rest_of is not None and rest_of <= current_app.config.get("GALLERY_ALL_MAX", ALL_MAX):
+        size = max(size, rest_of)
     photos, has_more = queries.album_photos(get_db(), album["id"], size, offset)
     return photos, (offset + size if has_more else None)
 
@@ -113,6 +119,7 @@ def album(slug):
     photos, next_offset = page_of(album, offset)
     return render_template("gallery/album.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
                            jumped=offset > 0, index=album_index(conn, album, layout),
+                           prefetch=True, eager_top=EAGER_TOP,  # the rest follows by itself once the top has loaded
                            **group_context(layout, 0))
 
 
@@ -123,7 +130,7 @@ def album_photos(slug):
     album = queries.get_album(conn, slug) or abort(404)
     offset = max(0, request.args.get("offset", 0, type=int))
     layout = queries.album_layout(conn, album["id"])
-    photos, next_offset = page_of(album, offset)
+    photos, next_offset = page_of(album, offset, rest_of=len(layout[0]))
     return render_template("gallery/_page.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
                            **group_context(layout, offset))
 
