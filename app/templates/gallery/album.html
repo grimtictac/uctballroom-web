@@ -5,6 +5,7 @@
 {% endblock %}
 {% block scripts %}
   <script type="module" src="{{ asset('js/gallery.js') }}"></script>
+  <script type="module" src="{{ asset('js/rail.js') }}"></script>
 {% endblock %}
 {% block content %}
 <p class="eyebrow rise" style="--d: 0"><a href="{{ url_for('gallery.albums') }}" aria-label="Back to the albums">&larr;</a></p>
@@ -27,4 +28,5 @@
 <a class="back-fab btn btn-primary" href="{{ url_for('gallery.album', slug=album.slug) }}">&larr; Back to start</a>
 {% endif %}
 {% include "gallery/_grid.html" %}
+<div id="rail" class="rail" data-total="{{ total }}" aria-hidden="true" hidden><div class="rail-thumb"><span class="rail-count"></span></div></div>
 {% endblock %}
