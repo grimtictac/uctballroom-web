@@ -168,6 +168,8 @@ def highlight_photos(conn, limit, offset):
         """SELECT p.*, a.slug AS album_slug, a.title AS album_title
            FROM (SELECT photo_id, MAX(created_at) AS last_liked FROM likes GROUP BY photo_id) l
            JOIN photos p ON p.id = l.photo_id JOIN albums a ON a.id = p.album_id
+           -- The home album is left out on purpose (the front page is curated separately from likes, and the
+           -- Highlights page says so). It is expected to be replaced later: revisit this and that note then.
            WHERE p.no_feature = 0 AND a.slug != ?
            ORDER BY l.last_liked DESC, p.id DESC LIMIT ? OFFSET ?""",
         (HOME_ALBUM, limit + 1, offset),

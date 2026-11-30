@@ -140,3 +140,15 @@ is a single switch an admin can flip when someone asks.
 **Supersedes** the wording in the 2026-11-25 entry on members-only photo features, "Highlights stay public and
 read-only": that meant the admin's picks, now called featured photos (that line was reworded when they were
 renamed).
+
+## 2026-11-30 · Highlights leave out the home page's own album
+
+**Context.** Photos in the front page's own album (the "home" album) can be liked but never appear on the
+Highlights page, because the query deliberately excludes that album (#55).
+
+**Decision.** Keep the exclusion, and say so: the Highlights page carries a short line telling members that
+photos from the home page's own selection do not appear there. The front page is curated separately from the
+likes pool, so mixing them would blur the two.
+
+**Revisit.** The home-page album is expected to be removed later and replaced with something different. When
+that happens, revisit the exclusion (a comment marks it in `highlight_photos()`) and the note on the page.
