@@ -9,8 +9,28 @@ if (grid) {
     children: "a.tile",
     bgOpacity: 0.96,
     pswpModule: () => import("../vendor/photoswipe/photoswipe.esm.min.js"),
+    // A double-tap on a phone likes the photo, as on Instagram (it used to zoom; pinch and the zoom button still do).
+    // It only ever likes: a double-tap on a photo you already like leaves the like alone. A mouse click is not a tap, so
+    // click-to-zoom on desktop is untouched. Visitors without a likes store keep the old double-tap zoom.
+    doubleTapAction: (point) => doubleTap(point),
     // Tiles are appended by htmx as you scroll; children are looked up on each click.
   });
+
+  const doubleTap = (point) => {
+    const pswp = lightbox.pswp;
+    const store = window.Alpine?.store("likes");
+    if (!store) return pswp.currSlide?.toggleZoom(point);
+    const id = Number(pswp.currSlide?.data.element?.dataset.photoId);
+    if (!id) return;
+    if (!store.has(id)) store.set([id], true); // the toast says "Liked"; an already-liked photo only pulses
+    const heart = document.createElement("div");
+    heart.className = "pswp__like-pulse";
+    heart.style.left = `${point.x}px`;
+    heart.style.top = `${point.y}px`;
+    heart.innerHTML = `<svg viewBox="0 0 24 24" width="96" height="96" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="currentColor"/></svg>`;
+    heart.addEventListener("animationend", () => heart.remove());
+    pswp.element.append(heart);
+  };
 
   const HASH_RE = /^#photo-(\d+)$/;
   const tileData = (pswp) => pswp.currSlide?.data.element?.dataset ?? {};

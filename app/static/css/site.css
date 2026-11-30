@@ -547,3 +547,11 @@ p { margin: 0 0 1em; }
 .acap-names span { cursor: help; }  /* the email shows on hover */
 .admin-grid[data-view="grid"] .acap { display: none; }
 .admin-grid[data-view="list"] .atile-likes, .admin-grid[data-view="list"] .atile-album { display: none; }
+
+/* A heart that pops where you double-tapped a photo in the lightbox to like it. */
+.pswp__like-pulse { position: absolute; z-index: 10; width: 96px; height: 96px; margin: -48px 0 0 -48px; color: #fff; pointer-events: none;
+  filter: drop-shadow(0 2px 8px rgb(0 0 0 / .5)); animation: like-pulse .7s ease-out forwards; }
+@keyframes like-pulse { 0% { transform: scale(.4); opacity: 0; } 25% { transform: scale(1.1); opacity: 1; } 60% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.15); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pswp__like-pulse { animation-name: like-pulse-still; }
+  @keyframes like-pulse-still { 0%, 60% { opacity: 1; } 100% { opacity: 0; } } }
