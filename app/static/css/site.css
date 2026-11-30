@@ -520,3 +520,6 @@ p { margin: 0 0 1em; }
 /* Admin highlights: which album each photo belongs to, top left of the tile. */
 .atile-album { position: absolute; z-index: 1; left: .4rem; top: .4rem; max-width: calc(100% - 2.6rem); overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; padding: .1rem .45rem; border-radius: 999px; background: rgb(0 0 0 / .6); color: #fff; font-size: .7rem; pointer-events: none; }
+
+/* A page that uses the whole width of the screen (the admin highlights). */
+.container.page--wide { max-width: none; }

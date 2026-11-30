@@ -99,3 +99,10 @@ def test_keeping_a_photo_out_from_here_uses_the_existing_endpoint(site, client):
     r = client.post("/admin/photos/no-feature", json={"ids": [1], "on": True}, headers={"X-CSRF-Token": token})
     assert r.status_code == 200
     assert query(site, "SELECT no_feature FROM photos WHERE id = 1")[0][0] == 1
+
+
+def test_the_page_uses_the_whole_width_of_the_screen(site, client):
+    likes(site)
+    sign_in(client)
+    assert "page--wide" in client.get("/admin/highlights").text
+    assert "page--wide" not in client.get("/admin/albums").text

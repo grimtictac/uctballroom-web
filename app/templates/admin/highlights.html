@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Admin highlights · UCT Ballroom{% endblock %}
 {% block scripts %}<script type="module" src="{{ asset('js/admin-highlights.js') }}"></script>{% endblock %}
+{% block page_class %} page--wide{% endblock %}
 {% block content %}
 <h1>Highlights</h1>
 <p><a class="btn" href="{{ url_for('gallery.highlights') }}">User view</a></p>
