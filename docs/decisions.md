@@ -182,3 +182,19 @@ page, with lazy images, which is fine at this size).
 
 **Why.** Explicit, separate member and admin pages are clearer than one page that changes with who looks. A background
 colour for admin pages and Admin / User view buttons everywhere are tracked in #70.
+
+## 2026-11-30 · Admin photo pages: whole photos, and likers at a glance
+
+**Context.** On the first admin highlights page the admin had to click each photo to see who liked it, the page used a
+narrow column, and every photo was forced into a 3:4 tile that cut people off at the sides.
+
+**Decision.** The admin highlights page uses the full width of the screen. Its default *List* view writes the likers'
+names under each photo (the email shows on hover), with the like count and album; the *Grid* view is the compact tile
+view with the count on the tile. Both admin photo pages (highlights and an album's edit page) have a *Whole photos /
+Cropped* toggle. *Whole photos* is the default: rows of equal height where each photo keeps its own proportions, so
+nobody is cut off. *Cropped* is the uniform tile. Choices live on the page, are remembered in the browser, and are not
+site-wide settings: these are admin-only pages. On an album's edit page, where group headings break the rows, whole
+photos share one height and the rows are not stretched to the full width.
+
+**Why.** An admin needs to see things at a glance, and an admin tool should not hide the information behind a click or
+crop out the people in the photo. Member-facing pages are unchanged.
