@@ -1,5 +1,5 @@
-from fakes import FakeClient
 import pytest
+from fakes import FakeClient
 from members_helpers import execute, join, png, query
 from test_admin import make_album, sign_in
 
