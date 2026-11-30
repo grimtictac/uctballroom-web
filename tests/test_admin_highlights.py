@@ -115,3 +115,14 @@ def test_both_admin_photo_pages_have_the_whole_or_cropped_toggle_and_each_photos
         html = client.get(path).text
         assert 'data-pref="shape" data-value="whole"' in html and 'data-pref="shape" data-value="crop"' in html, path
         assert 'data-shape="whole"' in html and "--ar:" in html and "admin-view.js" in html, path
+
+
+def test_list_view_shows_the_names_under_each_photo_with_the_email_on_hover(site, client):
+    likes(site)
+    sign_in(client)
+    html = client.get("/admin/highlights").text
+    assert 'data-view="list"' in html and 'data-pref="view" data-value="list"' in html and 'data-pref="view" data-value="grid"' in html
+    assert html.count('class="acap"') == 4  # one caption per liked photo
+    assert '<span title="amy@example.com">Amy Adams</span>, <span title="zed@example.com">Zed Zulu</span>' in html  # photo 5, by name
+    caption = html[html.index('class="acap"'):]
+    assert "♥ 2" in caption and "Bravo" in caption

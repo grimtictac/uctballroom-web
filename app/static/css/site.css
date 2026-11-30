@@ -540,3 +540,10 @@ p { margin: 0 0 1em; }
 /* Where group headings break the rows (an album's edit page), photos keep one height and rows are not stretched to fill. */
 .admin-grid--groups[data-shape="whole"] > .atile { flex: 0 0 auto; height: var(--row); }
 .admin-grid--groups[data-shape="whole"]::after { display: none; }
+
+/* Admin highlights, List view: who liked each photo, in text under it. Grid view hides it and shows the pills on the tile. */
+.acap { padding: .3rem .15rem .2rem; font-size: .85rem; line-height: 1.35; overflow-wrap: anywhere; }
+.acap-top { color: var(--muted); }
+.acap-names span { cursor: help; }  /* the email shows on hover */
+.admin-grid[data-view="grid"] .acap { display: none; }
+.admin-grid[data-view="list"] .atile-likes, .admin-grid[data-view="list"] .atile-album { display: none; }
