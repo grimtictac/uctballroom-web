@@ -198,3 +198,19 @@ photos share one height and the rows are not stretched to the full width.
 
 **Why.** An admin needs to see things at a glance, and an admin tool should not hide the information behind a click or
 crop out the people in the photo. Member-facing pages are unchanged.
+
+## 2026-11-30 · Double-tap to like
+
+**Context.** Members asked for double-tap to like, as on Instagram (#60). PhotoSwipe already used double-tap to zoom.
+
+**Decision.** In the photo viewer (lightbox), a double-tap on a touch screen likes the photo and shows a brief heart where
+you tapped. It only likes: a double-tap on a photo you already like leaves the like alone, so a stray double-tap never
+removes one (the heart button, the menu and *Unlike* still do). It uses PhotoSwipe's own `doubleTapAction` option, not a
+workaround. Double-tap zoom goes away for members; pinch-to-zoom and the zoom button remain. Visitors, who cannot like,
+keep double-tap zoom.
+
+**Not changed.** The photo grid (one tap already opens a photo at once; waiting to tell a double-tap apart would slow
+every open), and the desktop. PhotoSwipe treats a mouse click as a click, not a tap, so click-to-zoom is untouched; the
+desktop route to liking is the heart button and, later, a Like button on hover (#59).
+
+**Why.** It feels like the apps people already use, without fighting the viewer or slowing the gallery down.
