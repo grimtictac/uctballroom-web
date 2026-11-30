@@ -58,6 +58,30 @@ def test_a_small_album_sends_its_first_page_then_the_rest_in_one_request(gallery
     assert "hx-get" not in rest  # nothing further to fetch: the album is complete
 
 
+def test_the_end_of_an_album_says_how_many_photos_there_are(gallery, client):
+    first = client.get("/albums/oweek").text
+    assert "album-end" not in first  # more is on its way
+    rest = client.get("/albums/oweek/photos?offset=3").text
+    assert "That&#39;s all 7 photos" in rest and 'hx-swap-oob="true"' in rest
+    gallery.config["GALLERY_PAGE_SIZE"] = 10  # a short album fits on its first page
+    assert "That&#39;s all 7 photos" in client.get("/albums/oweek").text
+    assert "album-end" not in client.get("/albums/oweek/photos?offset=0").text.split('id="more"')[0]
+
+
+def test_a_one_photo_album_says_so(gallery, client):
+    conn = db.connect(gallery.config["DATABASE"])
+    aid = conn.execute("INSERT INTO albums (slug, title) VALUES ('one', 'One')").lastrowid
+    conn.execute("""INSERT INTO photos (album_id, base_key, width, height, placeholder, original_ext, variants)
+                    VALUES (?, 'albums/one/k0', 1200, 800, 'data:image/webp;base64,AAAA', 'jpg', '400,800')""", (aid,))
+    conn.commit()
+    conn.close()
+    assert "That&#39;s the only photo" in client.get("/albums/one").text
+
+
+def test_the_footer_only_belongs_to_albums(gallery, client):
+    assert "album-end" not in client.get("/").text
+
+
 def test_a_big_album_keeps_paging_on_scroll(gallery, client):
     gallery.config["GALLERY_ALL_MAX"] = 5  # the album has 7 photos
     rest = client.get("/albums/oweek/photos?offset=3").text
@@ -141,3 +165,20 @@ def test_album_page_wires_lightbox(gallery, client):
     assert 'data-caption="Caption 0"' in html and 'data-credit="Sam"' in html
     assert 'data-pswp-src="https://cdn.example/albums/oweek/k0/800.webp"' in html
     assert 'data-pswp-width="800"' in html and 'data-pswp-height="533"' in html
+
+
+def test_an_album_page_has_the_position_rail_with_the_total(gallery, client):
+    html = client.get("/albums/oweek").text
+    assert 'id="rail"' in html and 'data-total="7"' in html and "js/rail.js" in html
+    assert 'class="rail-count"' in html and 'aria-hidden="true"' in html.split('id="rail"')[1].split(">")[0]
+
+
+def test_the_rail_belongs_to_albums_only(gallery, client):
+    assert 'id="rail"' not in client.get("/").text and "rail.js" not in client.get("/").text
+
+
+def test_the_rail_script_only_lets_a_mouse_drag_and_jumps_instantly(gallery, client):
+    js = client.get("/static/js/rail.js").text
+    assert 'e.pointerType !== "mouse"' in js  # a finger only watches
+    assert 'behavior: "instant"' in js  # the page scrolls smoothly; a drag must not trail the mouse
+    assert "htmx:afterSettle" in js  # the rest of the album arriving makes the page longer

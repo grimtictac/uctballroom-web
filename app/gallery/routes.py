@@ -120,6 +120,7 @@ def album(slug):
     return render_template("gallery/album.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
                            jumped=offset > 0, index=album_index(conn, album, layout),
                            prefetch=True, eager_top=EAGER_TOP,  # the rest follows by itself once the top has loaded
+                           total=len(ids),
                            **group_context(layout, 0))
 
 
@@ -132,7 +133,7 @@ def album_photos(slug):
     layout = queries.album_layout(conn, album["id"])
     photos, next_offset = page_of(album, offset, rest_of=len(layout[0]))
     return render_template("gallery/_page.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
-                           **group_context(layout, offset))
+                           total=len(layout[0]), **group_context(layout, offset))
 
 
 def _highlights_page(offset):

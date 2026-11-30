@@ -1,7 +1,9 @@
-{# The paging marker. With `prefetch` (the first page of an album) it also fires on `album-ready` (sent by gallery.js when the page, with its first photos,
-   has finished loading), so the rest of the album arrives without scrolling; "revealed" stays as the fallback, and
-   hx-sync drops a second request while one is in flight. #}
-<div id="more">{% if more_url %}
+{# The paging marker, and at the end of an album the footer that says how many photos there are (`total`, album pages only).
+   With `prefetch` (the first page of an album) the marker also fires on `album-ready` (sent by gallery.js when the page,
+   with its first photos, has finished loading), so the rest of the album arrives without scrolling; "revealed" stays as the
+   fallback, and hx-sync drops a second request while one is in flight. `oob`: sent as a replacement from a fragment. #}
+<div id="more"{% if oob %} hx-swap-oob="true"{% endif %}>{% if more_url %}
   <div class="more" hx-get="{{ more_url }}"
        hx-trigger="{{ 'album-ready from:document, revealed' if prefetch else 'revealed' }}"{% if prefetch %} hx-sync="this:drop"{% endif %} hx-target="#grid" hx-swap="beforeend">Loading more&hellip;</div>
+{% elif total %}<p class="more album-end">{{ "That's the only photo" if total == 1 else "That's all " ~ total ~ " photos" }}</p>
 {% endif %}</div>

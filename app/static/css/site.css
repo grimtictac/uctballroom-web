@@ -559,3 +559,21 @@ p { margin: 0 0 1em; }
   @keyframes like-pulse-still { 0%, 60% { opacity: 1; } 100% { opacity: 0; } } }
 /* A double-tap on a tile likes it, so the browser must not read it as "zoom the page". Scrolling and pinching still work. */
 .tile { touch-action: manipulation; }
+
+/* The position rail of an album (rail.js): where you are in the page, and which photo is at the top of the screen. It stays
+   faintly visible, brightens while you scroll, and shows a counter beside the thumb. */
+.rail { position: fixed; z-index: 40; right: 3px; bottom: .75rem; width: 6px; border-radius: 3px; background: rgb(128 128 128 / .2); pointer-events: none; }
+.rail[hidden] { display: none; }
+.rail-thumb { position: absolute; left: 0; right: 0; top: 0; border-radius: 3px; background: var(--accent); opacity: .6; transition: opacity .2s; }
+.rail.is-active .rail-thumb, .rail.is-dragging .rail-thumb { opacity: 1; }
+.rail-count { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); white-space: nowrap; padding: .2rem .65rem; border-radius: 999px;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: .85rem;
+  font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .2s; }
+.rail.is-active .rail-count { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {  /* a mouse: a wider rail that can be dragged or clicked */
+  .rail { width: 12px; pointer-events: auto; cursor: pointer; }
+  .rail:hover .rail-thumb { opacity: 1; }
+  .rail:hover .rail-count { opacity: 1; }
+  .rail-thumb { cursor: grab; }
+  .rail.is-dragging, .rail.is-dragging .rail-thumb { cursor: grabbing; }
+}
