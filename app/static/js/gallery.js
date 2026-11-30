@@ -13,6 +13,13 @@ if (grid) {
     // It only ever likes: a double-tap on a photo you already like leaves the like alone. A mouse click is not a tap, so
     // click-to-zoom on desktop is untouched. Visitors without a likes store keep the old double-tap zoom.
     doubleTapAction: (point) => doubleTap(point),
+    // A tap on the dark area around the photo closes the viewer (a mouse click there already does); a tap on the photo
+    // itself still shows or hides the buttons, as PhotoSwipe's own "toggle-controls" would.
+    tapAction: (point, e) => {
+      const pswp = lightbox.pswp;
+      if (e.target.closest(".pswp__img")) pswp.element.classList.toggle("pswp--ui-visible");
+      else pswp.close();
+    },
     // Tiles are appended by htmx as you scroll; children are looked up on each click.
   });
 
@@ -23,13 +30,7 @@ if (grid) {
     const id = Number(pswp.currSlide?.data.element?.dataset.photoId);
     if (!id) return;
     if (!store.has(id)) store.set([id], true); // the toast says "Liked"; an already-liked photo only pulses
-    const heart = document.createElement("div");
-    heart.className = "pswp__like-pulse";
-    heart.style.left = `${point.x}px`;
-    heart.style.top = `${point.y}px`;
-    heart.innerHTML = `<svg viewBox="0 0 24 24" width="96" height="96" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="currentColor"/></svg>`;
-    heart.addEventListener("animationend", () => heart.remove());
-    pswp.element.append(heart);
+    window.likePulse?.(pswp.element, point.x, point.y);
   };
 
   const HASH_RE = /^#photo-(\d+)$/;

@@ -12,6 +12,17 @@ function toast(message) {
   toastTimer = setTimeout(() => toastEl.hidePopover(), 1500);
 }
 
+// A heart that pops at (x, y) inside `parent` (a tile, or the lightbox) and then removes itself.
+window.likePulse = (parent, x, y) => {
+  const heart = document.createElement("div");
+  heart.className = "like-pulse";
+  heart.style.left = `${x}px`;
+  heart.style.top = `${y}px`;
+  heart.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="currentColor"/></svg>`;
+  heart.addEventListener("animationend", () => heart.remove());
+  parent.append(heart);
+};
+
 // What each change says. A change that was rolled back says nothing (the alert already explained).
 document.addEventListener("likes:changed", (e) => {
   const { ids, on, reverted } = e.detail ?? {};
@@ -127,6 +138,10 @@ document.addEventListener("alpine:init", () => {
   const TIP_KEY = "uct-press-tip"; // set once someone has used a long-press or dismissed the tip
   const LONG_PRESS_MS = 500; // how long to hold
   const MOVE_TOLERANCE = 10; // px a finger may drift and still count as holding
+  // A double-tap on a photo likes it (touch only), so a single tap on a photo waits this long to see whether a second
+  // tap follows before it opens the photo. Two taps this close together (px) count as a double-tap.
+  const DOUBLE_TAP_MS = 250;
+  const DOUBLE_TAP_SLOP = 25;
   // The "press and hold" tip (touch devices only, by CSS): shown until dismissed or until a long-press has been used.
   Alpine.data("pressTip", () => ({
     show: false,
@@ -144,6 +159,8 @@ document.addEventListener("alpine:init", () => {
     press: null,
     lastType: "",
     suppressClick: false,
+    tap: null, // a first tap waiting to see whether it becomes a double-tap: { tile, x, y, timer }
+    sendingOpen: false, // true while we re-send a held-back tap so that it opens the photo
     more: { visible: false, x: 0, y: 0, tile: null }, // the "..." button that follows the mouse (desktop)
 
     // Long-press: touch and pen only. A mouse has the "..." button instead.
@@ -197,10 +214,13 @@ document.addEventListener("alpine:init", () => {
     },
 
     // A tap on a photo: swallowed right after a long-press, and in selection mode it chooses the photo instead of
-    // opening it. Runs in the capture phase, before PhotoSwipe (listening on the grid, bubbling) sees the click.
+    // opening it. On a touch screen a tap waits a moment so that a second tap can like the photo instead (a double-tap,
+    // as on Instagram); with a mouse or keyboard it opens at once. Runs in the capture phase, before PhotoSwipe
+    // (listening on the grid, bubbling) sees the click.
     onClick(e) {
       const tile = e.target.closest("a.tile");
       if (!tile) return;
+      if (this.sendingOpen) return; // our own re-sent tap: let PhotoSwipe open the photo
       const selection = Alpine.store("selection");
       if (this.suppressClick) {
         this.suppressClick = false;
@@ -208,10 +228,44 @@ document.addEventListener("alpine:init", () => {
         e.stopPropagation();
         return;
       }
-      if (!selection.active) return;
+      if (selection.active) {
+        e.preventDefault();
+        e.stopPropagation();
+        selection.toggle(tile.dataset.photoId);
+        return;
+      }
+      if (this.lastType !== "touch" || e.detail === 0) return; // a mouse click or a keyboard Enter opens at once
       e.preventDefault();
       e.stopPropagation();
-      selection.toggle(tile.dataset.photoId);
+      const first = this.tap;
+      if (!first) {
+        this.tap = { tile, x: e.clientX, y: e.clientY, timer: setTimeout(() => this.openHeld(), DOUBLE_TAP_MS) };
+      } else if (first.tile === tile && Math.hypot(e.clientX - first.x, e.clientY - first.y) <= DOUBLE_TAP_SLOP) {
+        clearTimeout(first.timer);
+        this.tap = null;
+        this.likeByDoubleTap(tile, e);
+      } else {
+        this.openHeld(); // a second tap somewhere else: open the first photo and ignore this one
+      }
+    },
+
+    // The held-back first tap was a single tap after all: open the photo, as it would have at once.
+    openHeld() {
+      const { tile, timer } = this.tap;
+      clearTimeout(timer);
+      this.tap = null;
+      this.sendingOpen = true;
+      try { tile.click(); } finally { this.sendingOpen = false; }
+    },
+
+    // Double-tap: like the photo and show a heart where it was tapped. Only ever likes, so a stray double-tap
+    // cannot remove a like (the menu and the lightbox button still do).
+    likeByDoubleTap(tile, e) {
+      const likes = Alpine.store("likes");
+      const id = Number(tile.dataset.photoId);
+      if (!likes.has(id)) likes.set([id], true);
+      const r = tile.getBoundingClientRect();
+      window.likePulse?.(tile, e.clientX - r.left, e.clientY - r.top);
     },
   }));
 });
