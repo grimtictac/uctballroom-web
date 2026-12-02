@@ -29,7 +29,6 @@ ACTIONS = {
     "join.known_email": ("Tried to join with an email we know (login code sent)", ()),
     "member.logged_in": ("Logged in", ("method",)),
     "member.logged_out": ("Logged out", ()),
-    "member.logged_out_everywhere": ("Logged out on every device", ("sessions",)),
     "login.requested": ("Asked for a login email", ()),
     "login.code_failed": ("Login code refused", ("reason",)),
     "email.confirmed": ("Confirmed their email", ()),
