@@ -7,7 +7,7 @@ from PIL import Image
 from app import db
 
 DETAILS = {"full_name": "Sam Dancer", "kind": "student", "student_number": "dncsam001",
-           "phone": "082 123 4567", "level": "beginner", "role": "both"}
+           "phone": "082 123 4567", "level": "beginner", "role": "both", "privacy": "1"}
 
 
 def csrf_of(client, path="/join"):
