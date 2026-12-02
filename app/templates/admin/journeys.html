@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Journeys · UCT Ballroom{% endblock %}
+{% block page_class %} page--wide{% endblock %}
+{% block content %}
+<h1>Journeys</h1>
+<p class="muted">Which albums members open, and how far and how long they look through them. Kept for 180 days.</p>
+{% if not enabled %}<p class="status">Recording is switched off (JOURNEYS_ENABLED is not set), so nothing new is being collected.</p>{% endif %}
+{% include "admin/_journey_filters.html" %}
+
+{% if data.albums %}
+<p class="muted">The albums list was opened {{ data.list_opens }} time{{ '' if data.list_opens == 1 else 's' }}.</p>
+<div class="audit-scroll">
+<table class="audit-table">
+  <thead><tr><th>Album</th><th>Opened</th><th>By members</th><th>Visits recorded</th><th>Typically got to</th><th>Typical time</th><th>Phone / desktop</th></tr></thead>
+  <tbody>
+  {% for a in data.albums %}
+  <tr>
+    <td><a href="{{ url_for('admin.journeys_album', slug=a.slug, days=f.days, admins='1' if f.include_admin else None) }}">{{ a.title }}</a></td>
+    <td>{{ a.opens }}</td><td>{{ a.members }}</td><td>{{ a.visits }}</td>
+    <td>{% if a.reached_pct is not none %}{{ '%.0f' | format(a.reached_pct) }}% of the album{% else %}<span class="muted">–</span>{% endif %}</td>
+    <td>{% if a.seconds is not none %}{{ '%.0f' | format(a.seconds) }} s{% else %}<span class="muted">–</span>{% endif %}</td>
+    <td>{{ a.phones }} / {{ a.desktops }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">"Typically" is the median across visits. A visit is one time someone opened the page.</p>
+{% else %}
+<p class="muted">Nothing recorded yet for these filters.</p>
+{% endif %}
+{% endblock %}

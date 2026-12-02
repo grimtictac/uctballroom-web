@@ -23,6 +23,8 @@
 <p class="status">Not registered for {{ year }}</p>
 {% endif %}
 
+<p><a href="{{ url_for('admin.journeys_member', user_id=user.id) }}">What {{ user.full_name.split()[0] }} looks at &rarr;</a></p>
+
 <dl class="details">
   <dt>Type</dt><dd>{{ membership.kind | capitalize if membership else '—' }}</dd>
   {% if user.student_number %}<dt>Student number</dt><dd>{{ user.student_number }}</dd>{% endif %}

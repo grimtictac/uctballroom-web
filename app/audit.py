@@ -89,6 +89,11 @@ def when(ts):
     return datetime.strptime(ts, "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC).astimezone(SAST)
 
 
+def sast(ts):
+    """Template filter: a stored UTC timestamp as 'dd Mon HH:MM:SS' South African time."""
+    return when(ts).strftime("%d %b %H:%M:%S")
+
+
 def describe(detail, skip=()):
     """An event's detail as one short readable line: 'fields: level, phone · album: oweek'. Empty values and the keys in
     `skip` (already shown elsewhere) are left out."""

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ user.full_name }} · What they look at{% endblock %}
+{% block page_class %} page--wide{% endblock %}
+{% block content %}
+<p class="eyebrow"><a href="{{ url_for('admin.member', user_id=user.id) }}">&larr; {{ user.full_name }}</a></p>
+<h1>What {{ user.full_name.split()[0] }} looks at</h1>
+{% include "admin/_journey_filters.html" %}
+{% if items %}
+<div class="audit-scroll">
+<table class="audit-table">
+  <thead><tr><th>When</th><th>What</th></tr></thead>
+  <tbody>
+  {% for i in items %}
+  <tr><td class="audit-when" title="{{ i.ts }} UTC">{{ i.ts | sast }}</td>
+      <td>{{ i.what }}{% if i.admin %} <span class="muted">(as admin)</span>{% endif %}{% if i.detail %} <span class="muted">· {{ i.detail }}</span>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">Nothing recorded for the last {{ f.days }} days.</p>
+{% endif %}
+{% endblock %}
