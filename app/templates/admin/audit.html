@@ -37,7 +37,7 @@
     <td>{{ e.label }}
       {% if e.target_type == 'member' and e.target_name %}<a href="{{ url_for('admin.member', user_id=e.target_id) }}">{{ e.target_name }}</a>
       {% elif e.target_type == 'photo' %}<a href="{{ url_for('gallery.photo', photo_id=e.target_id) }}" target="_blank" rel="noopener">photo {{ e.target_id }}</a>
-      {% elif e.target_type == 'album' %}album {{ e.target_id }}{% endif %}
+      {% elif e.target_type == 'album' %}<a href="{{ url_for('admin.album_edit', slug=e.album_name) }}">{{ e.album_name }}</a>{% endif %}
       {% if e.text %}<span class="muted">· {{ e.text }}</span>{% endif %}</td>
   </tr>
   {% endfor %}

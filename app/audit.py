@@ -42,13 +42,16 @@ ACTIONS = {
     # admin actions
     "admin.appointed": ("Made a member an admin", ()),
     "admin.removed": ("Removed a member as an admin", ()),
-    "admin.membership_set": ("Approved or unapproved a membership", ("approved", "year")),
-    "admin.competitive_set": ("Marked or unmarked a member as competitive", ("competitive",)),
+    "admin.membership_approved": ("Approved a membership", ("year",)),
+    "admin.membership_unapproved": ("Undid a membership approval", ("year",)),
+    "admin.competitive_marked": ("Marked a member as competitive", ()),
+    "admin.competitive_unmarked": ("Unmarked a member as competitive", ()),
     "admin.email_changed": ("Changed a member's email", ()),
     "admin.member_logged_out": ("Logged a member out on every device", ()),
     "admin.proof_viewed": ("Viewed a member's proof of payment", ("year",)),
     "admin.albums_reordered": ("Reordered the albums", ("slugs",)),
-    "admin.photos_opt_out": ("Kept photos out of, or allowed them back into, the highlights", ("on", "ids")),
+    "admin.photos_opted_out": ("Kept photos out of the highlights", ("ids",)),
+    "admin.photos_allowed": ("Allowed photos back into the highlights", ("ids",)),
     "admin.featured_changed": ("Changed an album's featured photos", ("album", "added", "removed")),
     "admin.featured_reframed": ("Reframed an album's featured photos", ("album", "fit")),
     "admin.settings_changed": ("Changed the Panel settings", ("changes",)),
@@ -75,11 +78,16 @@ def when(ts):
     return datetime.strptime(ts, "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC).astimezone(SAST)
 
 
-def describe(detail):
-    """An event's detail as one short readable line: 'fields: level, phone · album: oweek'."""
+def describe(detail, skip=()):
+    """An event's detail as one short readable line: 'fields: level, phone · album: oweek'. Empty values and the keys in
+    `skip` (already shown elsewhere) are left out."""
     parts = []
     for key, value in (detail or {}).items():
-        if isinstance(value, list):
+        if key in skip or value in (None, "", [], {}):
+            continue
+        if isinstance(value, bool):
+            shown = "yes" if value else "no"
+        elif isinstance(value, list):
             shown = ", ".join(map(str, value[:8])) + (f" (+{len(value) - 8} more)" if len(value) > 8 else "")
         elif isinstance(value, dict):
             shown = ", ".join(f"{k}={v}" for k, v in value.items())

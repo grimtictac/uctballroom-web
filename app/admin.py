@@ -162,9 +162,12 @@ def approve(user_id):
         conn.execute("UPDATE memberships SET approved_at = NULL, approved_by = NULL WHERE id = ?",
                      (membership["id"],))
     conn.commit()
-    approved = request.form.get("approve") == "1"
-    alog("admin.membership_set", "%s the %s membership of user %s", "approved" if approved else "undid approval of", year,
-         user_id, target=("member", user_id), approved=approved, year=year)
+    if request.form.get("approve") == "1":
+        alog("admin.membership_approved", "approved the %s membership of user %s", year, user_id,
+             target=("member", user_id), year=year)
+    else:
+        alog("admin.membership_unapproved", "undid approval of the %s membership of user %s", year, user_id,
+             target=("member", user_id), year=year)
     if request.form.get("approve") == "1":  # on to the next person in the queue, or back to the list
         nxt = conn.execute(
             "SELECT m.user_id FROM memberships m JOIN proofs p ON p.membership_id = m.id "
@@ -183,9 +186,10 @@ def set_competitive(user_id):
     conn.execute("UPDATE users SET competitive = ?, updated_at = datetime('now') WHERE id = ?",
                  (1 if request.form.get("competitive") == "1" else 0, user_id))
     conn.commit()
-    competitive = request.form.get("competitive") == "1"
-    alog("admin.competitive_set", "%s user %s as competitive", "marked" if competitive else "unmarked", user_id,
-         target=("member", user_id), competitive=competitive)
+    if request.form.get("competitive") == "1":
+        alog("admin.competitive_marked", "marked user %s as competitive", user_id, target=("member", user_id))
+    else:
+        alog("admin.competitive_unmarked", "unmarked user %s as competitive", user_id, target=("member", user_id))
     return redirect(url_for("admin.member", user_id=user_id))
 
 
@@ -289,8 +293,13 @@ def audit():
         + ("WHERE " + " AND ".join(where) if where else "") + " ORDER BY e.id DESC LIMIT ?", [*args, AUDIT_PAGE + 1]).fetchall()
     more = len(rows) > AUDIT_PAGE
     rows = rows[:AUDIT_PAGE]
-    events = [{**dict(r), "when": when(r["ts"]), "label": ACTIONS.get(r["action"], (r["action"],))[0],
-               "text": describe(json.loads(r["detail"]) if r["detail"] else None)} for r in rows]
+    events = []
+    for r in rows:
+        detail = json.loads(r["detail"]) if r["detail"] else None
+        album = r["target_type"] == "album"  # an album target shows its name, so the detail need not repeat it
+        events.append({**dict(r), "when": when(r["ts"]), "label": ACTIONS.get(r["action"], (r["action"],))[0],
+                       "album_name": (detail or {}).get("album") if album else None,
+                       "text": describe(detail, skip=("album",) if album else ())})
     filters = {k: v for k, v in (("member", member), ("action", action), ("from", since), ("to", until)) if v}
     return render_template("admin/audit.html", events=events, filters=filters, groups=GROUPS, actions=ACTIONS,
                            older=rows[-1]["id"] if more else None)
@@ -358,7 +367,10 @@ def set_no_feature():
     if on:
         conn.execute(f"DELETE FROM album_featured WHERE photo_id IN ({marks})", ids)
     conn.commit()
-    alog("admin.photos_opt_out", "%s photos %s", "kept out of highlights:" if on else "allowed in highlights:", ids, on=on, ids=ids)
+    if on:
+        alog("admin.photos_opted_out", "photos kept out of highlights: %s", ids, ids=ids)
+    else:
+        alog("admin.photos_allowed", "photos allowed in highlights: %s", ids, ids=ids)
     return jsonify(ok=True, count=len(ids))
 
 
