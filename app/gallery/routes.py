@@ -2,6 +2,7 @@ from flask import Blueprint, abort, current_app, jsonify, render_template, reque
 from flask_login import login_required
 
 from ..db import get_db
+from ..journeys import came_from, enabled, record_view
 from ..storage import get_storage
 from . import queries
 
@@ -86,6 +87,7 @@ def strip():
 
 @bp.get("/albums/")
 def albums():
+    record_view("view.albums")
     conn = get_db()
     hl = queries.get_settings(conn)
     return render_template("gallery/albums.html", albums=queries.shuffled(queries.list_albums(conn), hl), hl=hl)
@@ -116,6 +118,7 @@ def group_context(layout, offset):
 def album(slug):
     conn = get_db()
     album = queries.get_album(conn, slug) or abort(404)
+    record_view("view.album", target=("album", album["id"]), album=slug, came_from=came_from())
     layout = queries.album_layout(conn, album["id"])
     ids = layout[0]
     at = request.args.get("at", type=int)
@@ -125,7 +128,7 @@ def album(slug):
                            jumped=offset > 0,
                            prefetch=True, eager_top=EAGER_TOP,  # the rest follows by itself once the top has loaded
                            total=len(ids), double_tap_ms=queries.get_settings(conn)["double_tap_ms"],
-                           **group_context(layout, 0))
+                           journey_page=slug if enabled() else None, **group_context(layout, 0))
 
 
 @bp.get("/albums/<slug>/photos")
@@ -152,7 +155,9 @@ def _highlights_page(offset):
 def highlights():
     """Photos members have liked, as a feed: for logged-in members only, with no counts and no names."""
     photos, more = _highlights_page(0)
+    record_view("view.highlights", came_from=came_from())
     return render_template("gallery/highlights.html", photos=photos, more_url=more,
+                           journey_page="@highlights" if enabled() else None,
                            double_tap_ms=queries.get_settings(get_db())["double_tap_ms"])
 
 
@@ -168,5 +173,6 @@ def highlights_photos():
 def photo(photo_id):
     conn = get_db()
     photo = queries.get_photo(conn, photo_id) or abort(404)
+    record_view("view.photo", target=("photo", photo_id), album=photo["album_slug"], came_from=came_from())
     prev_id, next_id = queries.neighbours(conn, photo["album_id"], photo_id)
     return render_template("gallery/photo.html", photo=photo, prev_id=prev_id, next_id=next_id)

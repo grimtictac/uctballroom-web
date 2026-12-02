@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ album.title }} · Journeys{% endblock %}
+{% block page_class %} page--wide{% endblock %}
+{% block content %}
+<p class="eyebrow"><a href="{{ url_for('admin.journeys', days=f.days) }}">&larr; Journeys</a></p>
+<h1>{{ album.title }}</h1>
+{% set zoom_device = true %}{% include "admin/_journey_filters.html" %}
+
+{% if data.visits %}
+<p>{{ data.visits }} visit{{ '' if data.visits == 1 else 's' }} by {{ data.members }} member{{ '' if data.members == 1 else 's' }}
+  · typically got to photo {{ '%.0f' | format(data.median_reached) }} of {{ data.total }}
+  · typically {{ '%.0f' | format(data.median_seconds) }} s on the page
+  · {{ data.phones }} on a phone, {{ data.desktops }} on a desktop</p>
+
+<h2>Where they got to, and how long each photo was on screen</h2>
+<div class="audit-scroll">
+<table class="audit-table journey-blocks">
+  <thead><tr><th>Photos</th><th>Visits that got this far</th><th></th><th>Seconds on screen, per photo</th><th></th></tr></thead>
+  <tbody>
+  {% set top = (data.blocks | map(attribute='seconds_per_photo') | select('number') | list | max) or 1 %}
+  {% for b in data.blocks %}
+  <tr>
+    <td class="audit-when">{{ b.start }}–{{ b.end }}</td>
+    <td>{{ '%.0f' | format(b.reached_pct) }}% <span class="muted">({{ b.visits }})</span></td>
+    <td class="journey-bar"><span style="width: {{ '%.0f' | format(b.reached_pct) }}%"></span></td>
+    <td>{% if b.seconds_per_photo is not none %}{{ '%.1f' | format(b.seconds_per_photo) }} s{% else %}<span class="muted">–</span>{% endif %}</td>
+    <td class="journey-bar journey-bar--b"><span style="width: {{ '%.0f' | format(100 * (b.seconds_per_photo or 0) / top) }}%"></span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">A photo counts as looked at once it has been mostly on screen for at least a third of a second. Photos never on screen count as 0.
+  At the Small photo size many photos are on screen at once, so time on screen is not the same as attention: use the Photo size filter.
+  Photos are in album order, so a photo's position and how good it is go together.</p>
+
+<h2>Where they came from</h2>
+<p>{% for place, n in data.came_from %}{{ place }}: {{ n }}{{ ' · ' if not loop.last }}{% else %}<span class="muted">–</span>{% endfor %}</p>
+
+<h2>Most looked-at photos</h2>
+<p>{% for pid, position, secs in data.top_photos %}<a href="{{ url_for('gallery.photo', photo_id=pid) }}" target="_blank" rel="noopener">photo {{ position or pid }}</a> ({{ '%.0f' | format(secs) }} s){{ ' · ' if not loop.last }}{% else %}<span class="muted">–</span>{% endfor %}
+  <span class="muted">(time on screen plus time in the viewer, all visits added together)</span></p>
+{% else %}
+<p class="muted">No visits recorded for these filters.</p>
+{% endif %}
+{% endblock %}

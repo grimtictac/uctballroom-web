@@ -165,7 +165,13 @@ if (grid) {
     pushed = !HASH_RE.test(location.hash); // opened from a click, not from a shared link
     setHash(pswp, !pushed);
     pswp.on("change", () => setHash(pswp, true));
+    // Tell the page (journey.js) which photo is in the viewer, and when it closes, so time in the viewer is counted apart.
+    const announce = () => document.dispatchEvent(new CustomEvent("viewer:photo", { detail: { id: Number(tileData(pswp).photoId) } }));
+    announce(); // the photo it opened on (its first "change" came before this listener existed), then each one swiped to
+    pswp.on("change", announce);
   });
+
+  lightbox.on("destroy", () => document.dispatchEvent(new Event("viewer:close")));
 
   lightbox.on("close", () => {
     if (closingFromPop) return;

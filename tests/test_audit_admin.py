@@ -139,10 +139,10 @@ def test_groups_and_panel_settings_are_recorded(site, admin):
 
 
 def test_admin_actions_that_change_nothing_are_not_recorded(site, admin):
-    before = len(events(site))
+    before = len(events(site, "admin."))
     post(admin, "/admin/photos/no-feature", {"ids": [999], "on": True})  # refused: the photo does not exist
     form(admin, "/admin/admins", email="nobody@example.com")
-    assert len(events(site)) == before
+    assert len(events(site, "admin.")) == before
 
 
 def test_every_action_code_in_the_code_is_known_and_every_known_one_is_used():
@@ -150,6 +150,6 @@ def test_every_action_code_in_the_code_is_known_and_every_known_one_is_used():
     for path in Path("app").rglob("*.py"):
         if path.name == "audit.py":
             continue
-        used |= set(re.findall(r'(?:record_event|alog)\([^"\n]*"([a-z_]+\.[a-z_]+)"', path.read_text()))
+        used |= set(re.findall(r'(?:record_event|record_view|alog)\([^"\n]*"([a-z_]+\.[a-z_]+)"', path.read_text()))
     assert used <= set(ACTIONS), sorted(used - set(ACTIONS))
     assert set(ACTIONS) <= used, sorted(set(ACTIONS) - used)  # a listed action nothing records is a gap

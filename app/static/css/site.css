@@ -596,3 +596,14 @@ p { margin: 0 0 1em; }
 .audit-table th { text-align: left; font-weight: 600; color: var(--muted); padding: .4rem .7rem; border-bottom: 1px solid var(--line); }
 .audit-table td { padding: .4rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 .audit-when { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* A tick box with its label on one line (the privacy note on the join form). */
+.field--check label { display: flex; gap: .6rem; align-items: flex-start; font-weight: 400; }
+.field--check input { margin-top: .25rem; }
+
+/* ---- Admin journeys screens ---- */
+.journey-check { grid-auto-flow: column; align-items: center; justify-content: start; gap: .4rem; }
+.journey-bar { width: 22%; min-width: 6rem; }
+.journey-bar span { display: block; height: .7rem; border-radius: 3px; background: var(--accent); opacity: .85; }
+.journey-bar--b span { background: #ffd666; }
+.journey-blocks td { vertical-align: middle; }

@@ -6,6 +6,7 @@
 {% block scripts %}
   <script type="module" src="{{ asset('js/gallery.js') }}"></script>
   <script type="module" src="{{ asset('js/zoom.js') }}"></script>
+  {% if journey_page %}<script type="module" src="{{ asset('js/journey.js') }}"></script>{% endif %}
   <script type="module" src="{{ asset('js/rail.js') }}"></script>
 {% endblock %}
 {% block content %}
