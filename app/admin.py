@@ -337,8 +337,9 @@ def audit():
         detail = json.loads(r["detail"]) if r["detail"] else None
         album = r["target_type"] == "album"  # an album target shows its name, so the detail need not repeat it
         events.append({**dict(r), "when": when(r["ts"]), "label": ACTIONS.get(r["action"], (r["action"],))[0],
-                       "album_name": (detail or {}).get("album") if album else None,
-                       "text": describe(detail, skip=("album",) if album else ())})
+                       "album_name": ((detail or {}).get("album") or (detail or {}).get("page")) if album else None,
+                       "text": describe(detail, skip=(("album", "page") if album else ())
+                                        + (("dwell", "viewer", "visit") if r["action"] == "visit.page" else ()))})
     filters = {k: v for k, v in (("member", member), ("action", action), ("from", since), ("to", until)) if v}
     return render_template("admin/audit.html", events=events, filters=filters, groups=GROUPS, actions=ACTIONS,
                            older=rows[-1]["id"] if more else None)
