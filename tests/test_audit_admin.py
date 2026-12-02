@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from fakes import FakeClient
-from members_helpers import csrf_of, execute, join, png, query
+from members_helpers import csrf_of, join, png, query
 from test_admin import make_album, post, sign_in, token
 
 from app.audit import ACTIONS
