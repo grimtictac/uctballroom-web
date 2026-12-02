@@ -134,7 +134,7 @@ def test_the_prune_command(app):
     result = app.test_cli_runner().invoke(args=["prune-events"])
     assert "Deleted 1 events" in result.output and len(events(app)) == 1
     old(app, 20)
-    assert "Deleted 1 events older than 10 days" in app.test_cli_runner().invoke(args=["prune-events", "--days", "10"]).output
+    assert "Deleted 1 events (audit older than 10 days" in app.test_cli_runner().invoke(args=["prune-events", "--days", "10"]).output
 
 
 # ---- members, logins and account changes ---------------------------------------------------------------------------
