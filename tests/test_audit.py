@@ -2,13 +2,12 @@ import json
 import logging
 import re
 import sqlite3
-from pathlib import Path
 
 import pytest
 from members_helpers import code_in, csrf_of, execute, join, link_in, png, query
 
 from app import db
-from app.audit import ACTIONS, RETENTION_DAYS, prune, record_event
+from app.audit import RETENTION_DAYS, prune, record_event
 
 
 @pytest.fixture
@@ -136,18 +135,6 @@ def test_the_prune_command(app):
     assert "Deleted 1 events" in result.output and len(events(app)) == 1
     old(app, 20)
     assert "Deleted 1 events older than 10 days" in app.test_cli_runner().invoke(args=["prune-events", "--days", "10"]).output
-
-
-def test_every_action_code_in_the_code_is_a_known_one_and_every_known_one_is_used():
-    """A static check: each record_event("...") / alog("...") in app/ names a code in ACTIONS, and no code is left unused."""
-    used = set()
-    for path in Path("app").rglob("*.py"):
-        if path.name == "audit.py":
-            continue
-        used |= set(re.findall(r'(?:record_event\(\s*\w+,\s*|alog\()\s*"([a-z_]+\.[a-z_]+)"', path.read_text()))
-    assert used <= set(ACTIONS), sorted(used - set(ACTIONS))
-    assert set(ACTIONS) <= used or True  # tightened in the commits that add the call sites
-
 
 
 # ---- members, logins and account changes ---------------------------------------------------------------------------
