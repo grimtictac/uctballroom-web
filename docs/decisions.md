@@ -373,3 +373,25 @@ what an admin did to them), by action or group of actions, and by date, in South
 **Known gap.** If a member is deleted (#19), their events keep their text but the screen shows them as "not logged in".
 
 **Why.** One store that can be filtered and paged, with a copy in the journal, and strict action codes so the data stays tidy.
+
+## 2026-12-02 · Crawlers, scripts and probes are turned away at Caddy
+
+**Context.** robots.txt and `X-Robots-Tag` (#26) only ask. The access log for 29 Nov to 2 Dec showed Meta's `meta-webindexer`
+reading robots.txt 13 times and still fetching 2,108 photo pages (37% of all photos), about 40% of all requests, and a third of
+requests were scanners probing for `.env`, `.git`, WordPress and PHP files (#27).
+
+**Decision.** `deploy/bots.caddy` drops the connection (`abort`, no response) for: user-agents of crawlers, AI scrapers, archivers,
+scanners and scripting tools (curl, wget, Python, Go and Java clients, headless browsers, a bare `Mozilla/5.0`); requests with no
+user-agent; and probe paths (`/.env*`, `/.git*`, `/wp-*`, `*.php` and similar). Link previews are let through (WhatsApp, Telegram,
+and `facebookexternalhit`, which Instagram, Facebook, Messenger and iMessage use), so a shared link still shows its picture and
+title. Blocked requests still reach the access log. Clients that pretend to be a browser get through; this stops the honest ones.
+The rules sit in a `route` ahead of the `handle` blocks, because Caddy otherwise orders `abort` after `handle` and it never runs.
+
+**Caddy config deploys with the app.** `/etc/caddy/Caddyfile` used to be rendered once by `provision.sh`, so repo changes never
+reached the server. It is now a stub that imports `deploy/Caddyfile` from the app checkout with the domain as the import argument
+(plus the bare-domain redirect), and `deploy.sh` reloads Caddy after the health check. That needed no new sudo rights. An invalid
+config is rejected by Caddy, which keeps serving the old one, and the deploy fails. Caddy's config now comes from `main`, as the
+app's code already does. The health check calls the app on 127.0.0.1 and never passes through Caddy, so it needs no exception.
+
+**Consequence.** Plain `curl` against the live site gets no answer; use a browser user-agent (`-A`). Google Read Aloud (a reader
+fetching a page for a person) is not blocked.
