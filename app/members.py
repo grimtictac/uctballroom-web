@@ -92,7 +92,7 @@ def reminders():
         return {"reminders": []}
     items = []
     membership = current_membership(get_db(), current_user.id)
-    if membership and not membership["proof_type"]:
+    if current_app.config["PROOF_UPLOAD_ENABLED"] and membership and not membership["proof_type"]:
         items.append(("Add your proof of payment", url_for("members.me") + "#proof"))
     return {"reminders": items}
 
@@ -179,7 +179,7 @@ def read_details(form, with_email):
 
 def read_proof(errors):
     upload = request.files.get("proof")
-    if not upload or not upload.filename:
+    if not current_app.config["PROOF_UPLOAD_ENABLED"] or not upload or not upload.filename:
         return None
     try:
         return process_proof(upload.read(), upload.filename)
@@ -262,7 +262,8 @@ def join():
     log.info("User %s joined (%s): %s, level %s, role %s", user_id, email, v["kind"], v["level"], v["role"])
     accounts.log_in(user_id)
     accounts.send_welcome(user_id, email)  # a failed email must not undo the registration
-    return redirect(url_for("members.welcome"))
+    # The welcome step only asks about payment, so without proof uploads (#87) joining ends here.
+    return redirect(url_for("members.welcome" if current_app.config["PROOF_UPLOAD_ENABLED"] else "pages.home"))
 
 
 @bp.route("/welcome", methods=["GET", "POST"])
@@ -271,7 +272,7 @@ def welcome():
     """Straight after joining: welcome; have you paid? Upload the proof now, or later."""
     conn = get_db()
     membership = current_membership(conn, current_user.id)
-    if not membership or membership["proof_type"]:
+    if not current_app.config["PROOF_UPLOAD_ENABLED"] or not membership or membership["proof_type"]:
         return redirect(url_for("pages.home"))
     errors = {}
     if request.method == "POST":

@@ -327,3 +327,18 @@ is refused. The constant in the script stays only as a fallback. It is site-wide
 **Supersedes** the 250 ms in the grid double-tap decision above.
 
 **Why.** The right number depends on real thumbs, so it should be tunable with testers, not guessed and deployed.
+
+## 2026-12-02 · No proof of payment while testing
+
+**Context.** The proof of payment is not needed while the site is being tested, so members should not be asked for it (#87).
+
+**Decision.** One switch, `PROOF_UPLOAD_ENABLED`, off unless the environment sets it to `1`. With it off: joining goes straight to
+the front page (the welcome step only asked about payment), the upload is gone from *Your details*, the reminder to add a proof is
+gone, and a proof posted anyway is ignored. Nothing is deleted: the `proofs` table, every proof already uploaded and the admin
+views of them are unchanged, so the admin's *No proof yet* list now holds everyone for the time being. To bring it back, set
+`PROOF_UPLOAD_ENABLED=1`; no code needs reverting.
+
+**Not decided yet.** How members are approved without a proof to check, and what the admin list should show instead (#87, #15).
+
+**Why.** One switch is easier to flip back than a revert across several files, and keeping the data keeps the option open
+(retention is #17).

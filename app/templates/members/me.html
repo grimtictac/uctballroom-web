@@ -17,6 +17,7 @@
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <p class="muted">{{ user.email }}</p>
   {% include "members/_fields.html" %}
+  {% if config.PROOF_UPLOAD_ENABLED %}
   <div class="field">
     <label for="proof">Proof of payment</label>
     <p class="field-hint" id="proof-hint">Students: a PeopleSoft screenshot. Non-students: your EFT proof.</p>
@@ -26,6 +27,7 @@
     <p class="muted">Proof uploaded {{ membership.proof_uploaded_at[:10] }}. <a href="{{ url_for('members.own_proof') }}" target="_blank" rel="noopener">View</a></p>
     {% endif %}
   </div>
+  {% endif %}
   <button class="btn btn-primary" type="submit">Save</button>
 </form>
 
