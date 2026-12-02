@@ -138,6 +138,13 @@ def journey():
         marks = ",".join("?" * len(ids))
         sql = f"SELECT id FROM photos WHERE id IN ({marks})" + (" AND album_id = ?" if album else "")
         known = {r[0] for r in conn.execute(sql, [*ids, album["id"]] if album else ids)}
+    if album:  # on an album the server knows the true size and where in the album the furthest photo is
+        from .gallery import queries
+        order = queries.album_layout(conn, album["id"])[0]
+        detail["total"] = len(order)
+        furthest = data.get("furthest")
+        if isinstance(furthest, int) and not isinstance(furthest, bool) and furthest in order:
+            detail["reached"] = order.index(furthest) + 1
     detail["dwell"] = _pairs(data.get("dwell"), known)
     detail["viewer"] = _pairs(data.get("viewer"), known)
     if g.get("admin"):
