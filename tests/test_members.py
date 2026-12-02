@@ -252,3 +252,50 @@ def test_logout_everywhere_command(app, client, sent):
     assert not logged_in(client) and logged_in(other)  # only that member
     assert runner.invoke(args=["logout-everywhere", "--all"]).exit_code == 0
     assert not logged_in(other)
+
+
+# ---- Proof of payment is switched off for now (#87) ----------------------------------------------------------------
+
+def test_the_proof_upload_is_off_unless_the_environment_turns_it_on(monkeypatch, tmp_path):
+    from app import create_app
+    monkeypatch.delenv("PROOF_UPLOAD_ENABLED", raising=False)
+    assert create_app({"TESTING": True, "DATABASE": str(tmp_path / "a.db")}).config["PROOF_UPLOAD_ENABLED"] is False
+    monkeypatch.setenv("PROOF_UPLOAD_ENABLED", "1")
+    assert create_app({"TESTING": True, "DATABASE": str(tmp_path / "b.db")}).config["PROOF_UPLOAD_ENABLED"] is True
+
+
+def test_joining_without_the_proof_upload_goes_straight_home(app, client, sent):
+    app.config["PROOF_UPLOAD_ENABLED"] = False
+    r = join(client)
+    assert r.status_code == 302 and r.headers["Location"] == "/"  # no welcome step asking about payment
+    assert query(app, "SELECT COUNT(*) FROM users")[0][0] == 1 and logged_in(client)
+    assert client.get("/welcome").status_code == 302 and client.get("/welcome").headers["Location"] == "/"
+
+
+def test_nobody_is_asked_for_a_proof_when_it_is_off(app, client, sent):
+    app.config["PROOF_UPLOAD_ENABLED"] = False
+    join(client)
+    for path in ("/", "/me", "/albums/"):
+        html = client.get(path).text
+        assert "proof of payment" not in html.lower() and "PeopleSoft" not in html and 'type="file"' not in html, path
+    assert "Add your proof" not in client.get("/").text  # not even in the reminder banner
+
+
+def test_a_proof_posted_to_your_details_is_ignored_when_it_is_off(app, client, sent):
+    app.config["PROOF_UPLOAD_ENABLED"] = False
+    join(client)
+    page = client.get("/me").text
+    data = {"csrf": csrf_of(client, "/me"), "full_name": "Sam Dancer", "kind": "student", "student_number": "dncsam001",
+            "phone": "082 123 4567", "level": "beginner", "role": "both", "proof": png()}
+    r = client.post("/me", data=data, content_type="multipart/form-data")
+    assert r.status_code == 302 and "Your details" in page
+    assert query(app, "SELECT COUNT(*) FROM proofs")[0][0] == 0
+
+
+def test_an_existing_proof_is_kept_and_admins_can_still_see_it_when_the_upload_is_off(app, client, sent):
+    join(client, proof=png())  # uploaded while the switch was on
+    app.config["PROOF_UPLOAD_ENABLED"] = False
+    assert query(app, "SELECT COUNT(*) FROM proofs")[0][0] == 1
+    execute(app, "UPDATE users SET admin = 'admin'")
+    assert client.get("/admin/members").status_code == 200  # the no-proof list is as it was
+    assert client.get("/admin/members/1").status_code == 200
