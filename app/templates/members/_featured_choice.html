@@ -1,0 +1,11 @@
+{# Are photos of the member OK on the home page? Needs: v, errors, and `required` (true on the join form, which needs an answer). #}
+<div class="field">
+  <label for="featured_ok">Photos of me on the home page</label>
+  <select id="featured_ok" name="featured_ok"{% if required %} required{% endif %}{% if errors.get('featured_ok') %} aria-describedby="featured_ok-error"{% endif %}>
+    <option value=""{% if not v.get('featured_ok') %} selected{% endif %}{% if required %} disabled{% endif %}>Choose&hellip;</option>
+    {% for value, label in featured_choices %}
+    <option value="{{ value }}"{% if v.get('featured_ok') == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  {% if errors.get('featured_ok') %}<p class="form-error" id="featured_ok-error" role="alert">{{ errors['featured_ok'] }}</p>{% endif %}
+</div>

@@ -41,7 +41,12 @@ KINDS = [("student", "Student"), ("non-student", "Non-student")]
 MAX_NAME = 100
 MAX_PDF = 5 * 1024 * 1024
 PROOF_MAX_SIDE = 2000
-PRIVACY_VERSION = 1  # bump when the "How we use your data" notice changes: members are then asked to read it again
+PRIVACY_VERSION = 1  # the version of the "How we use your data" notice a new member accepts by ticking the box when joining
+# Are photos of the member OK on the home page (the featured photos)? Group photos may still be used either way.
+FEATURED_CHOICES = (("yes", "Yes, you can use photos of me"),
+                    ("no", "No, please don't use photos of me. (Group photos may still be used.)"))
+FEATURED_VALUE = {"yes": 1, "no": 0}
+FEATURED_WORD = {1: "yes", 0: "no", None: ""}
 STUDENT_NUMBER_RE = re.compile(r"^[A-Z]{6}[0-9]{3}$")  # UCT: 6 letters, 3 digits
 
 ip_joins = RateLimit("joins", limit=10, window=3600)  # registrations per address per hour (a stall shares one address)
@@ -93,8 +98,6 @@ def reminders():
             or request.endpoint in ("members.me", "members.welcome")):  # pages that ask for it already
         return {"reminders": []}
     items = []
-    if (current_user["privacy_version"] or 0) < PRIVACY_VERSION and request.endpoint != "members.privacy":
-        items.append(("Read how the site uses your data", url_for("members.privacy")))
     membership = current_membership(get_db(), current_user.id)
     if current_app.config["PROOF_UPLOAD_ENABLED"] and membership and not membership["proof_type"]:
         items.append(("Add your proof of payment", url_for("members.me") + "#proof"))
@@ -156,6 +159,7 @@ def read_details(form, with_email):
         "phone": " ".join((form.get("phone") or "").split()),
         "level": form.get("level") or "",
         "role": form.get("role") or "",
+        "featured_ok": form.get("featured_ok") or "",
     }
     errors = {}
     if with_email:
@@ -180,6 +184,8 @@ def read_details(form, with_email):
         errors["level"] = "Choose your level."
     if v["role"] not in dict(ROLES):
         errors["role"] = "Choose lead, follow or both."
+    if v["featured_ok"] and v["featured_ok"] not in FEATURED_VALUE:
+        errors["featured_ok"] = "Choose yes or no."
     return v, errors
 
 
@@ -213,7 +219,7 @@ def student_number_taken(conn, number, user_id=None):
 
 
 def form_context(**kw):
-    return {"levels": LEVELS, "roles": ROLES, "kinds": KINDS, **kw}
+    return {"levels": LEVELS, "roles": ROLES, "kinds": KINDS, "featured_choices": FEATURED_CHOICES, **kw}
 
 
 @bp.route("/join", methods=["GET", "POST"])
@@ -246,6 +252,8 @@ def join():
             return render_template("auth/sent.html", email=email, known=True)
     if student_number_taken(conn, v["student_number"]):
         errors["student_number"] = "This student number is already registered. Log in with the email you used."
+    if not v["featured_ok"]:  # joining needs an answer (either one); the details page can leave it for later
+        errors["featured_ok"] = "Please choose whether we can use photos of you on the home page."
     v["privacy"] = bool(request.form.get("privacy"))
     if not v["privacy"]:
         errors["privacy"] = "Please confirm that you have read how the site uses your data."
@@ -259,14 +267,15 @@ def join():
 
     try:
         user_id = conn.execute(
-            "INSERT INTO users (email, full_name, phone, student_number, level, role, privacy_version, privacy_accepted_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))",
+            "INSERT INTO users (email, full_name, phone, student_number, level, role, privacy_version, privacy_accepted_at, "
+            "featured_ok, featured_ok_at) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, datetime('now'))",
             (email, v["full_name"], v["phone"], v["student_number"] or None, v["level"], v["role"],
-             PRIVACY_VERSION)).lastrowid
+             PRIVACY_VERSION, FEATURED_VALUE[v["featured_ok"]])).lastrowid
         conn.execute("INSERT INTO memberships (user_id, year, kind) VALUES (?, ?, ?)",
                      (user_id, this_year(), v["kind"]))
         record_event(conn, "member.joined", user_id=user_id, kind=v["kind"], level=v["level"], role=v["role"])
         record_event(conn, "privacy.accepted", user_id=user_id, version=PRIVACY_VERSION, where="join")
+        record_event(conn, "member.featured_choice", user_id=user_id, answer=v["featured_ok"], where="join")
         conn.commit()
     except sqlite3.IntegrityError:  # someone registered the same email or number a moment ago
         conn.rollback()
@@ -283,20 +292,8 @@ def join():
 
 @bp.get("/privacy")
 def privacy():
-    """How the site uses members' data: what is recorded, why, who sees it, for how long."""
-    accepted = current_user.is_authenticated and (current_user["privacy_version"] or 0) >= PRIVACY_VERSION
-    return render_template("members/privacy.html", accepted=accepted, contact=current_app.config["PRIVACY_CONTACT"])
-
-
-@bp.post("/privacy/accept")
-@login_required
-def accept_privacy():
-    conn = get_db()
-    conn.execute("UPDATE users SET privacy_version = ?, privacy_accepted_at = datetime('now') WHERE id = ?",
-                 (PRIVACY_VERSION, current_user.id))
-    record_event(conn, "privacy.accepted", version=PRIVACY_VERSION, where="page")
-    conn.commit()
-    return redirect(url_for("pages.home"))
+    """How the site uses members' data."""
+    return render_template("members/privacy.html", contact=current_app.config["PRIVACY_CONTACT"])
 
 
 @bp.route("/welcome", methods=["GET", "POST"])
@@ -336,7 +333,8 @@ def render_me(status=200, **kw):
     user = conn.execute("SELECT * FROM users WHERE id = ?", (current_user.id,)).fetchone()
     membership = current_membership(conn, current_user.id)
     v = kw.pop("v", None) or {**dict(user), "kind": membership["kind"] if membership else "",
-                               "student_number": user["student_number"] or ""}
+                               "student_number": user["student_number"] or "",
+                               "featured_ok": FEATURED_WORD[user["featured_ok"]]}
     return render_template("members/me.html", **form_context(
         user=user, membership=membership, year=this_year(), v=v, errors=kw.pop("errors", {}), **kw)), status
 
@@ -379,6 +377,10 @@ def save():
     if proof:
         save_proof(conn, membership_id, proof)
         record_event(conn, "member.proof_added")
+    if v["featured_ok"] and FEATURED_VALUE[v["featured_ok"]] != before["featured_ok"]:  # left blank: no change
+        conn.execute("UPDATE users SET featured_ok = ?, featured_ok_at = datetime('now') WHERE id = ?",
+                     (FEATURED_VALUE[v["featured_ok"]], current_user.id))
+        record_event(conn, "member.featured_choice", answer=v["featured_ok"], where="details")
     record_event(conn, "member.profile_saved", fields=changed)
     conn.commit()
     log.info("User %s saved their profile: %s%s; %s", current_user.id,

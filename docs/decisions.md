@@ -411,3 +411,28 @@ and how long it is kept. The join form has a required tick box; the version and 
 (`PRIVACY_VERSION` in app/members.py); members who joined before it get a reminder in the banner until they read it. The text is a
 draft for the owner to edit, and `PRIVACY_CONTACT` sets the address for data requests. Recording should only be switched on once the
 notice is live. The audit (#23, #64) already records member actions, so the notice covers that too.
+
+## 2026-12-02 · A two-sentence privacy notice, and a photos-on-the-home-page choice
+
+**Context.** The first privacy notice (journeys, #89) was longer than the owner wanted and came with a reminder banner and an email address.
+The owner also needs to know whether members are happy for photos of them to be used in the featured photos on the home page.
+
+**Decision: the notice.** `/privacy` says one thing in two sentences: we track how albums and photos are viewed, to see what is most popular,
+and to see or delete your data, ask a committee member. The wording describes the tracking as how albums and photos are *viewed*, which covers
+scroll depth and time on screen without listing each measure. It does not list retention periods or who can see the data, and it carries no
+email address (an address on a public page attracts spam; `PRIVACY_CONTACT` still shows one if it is ever set). The reminder banner and its
+"OK, I've read it" step are gone; the footer link and the required tick box on the join form stay, and the version and date a member accepted
+are still kept on the member. Members who joined before the notice have no accepted-notice date: they are told by hand.
+
+**Decision: the photos choice.** A required drop-down on the join form, *Photos of me on the home page*, with a placeholder that cannot be
+submitted and two answers: *Yes, you can use photos of me* and *No, please don't use photos of me. (Group photos may still be used.)*. A drop-down,
+not a tick box, because an empty box cannot tell "no" from "did not see it". Either answer is fine; joining needs one. The answer and its date are
+kept on the member (`featured_ok`: 1 yes, 0 no, NULL not asked, which counts as unknown and never as yes), recorded in the audit, shown on the
+member's admin page, and can be changed on *Your details*, where existing members are asked and may leave it for later.
+
+**What a "no" means in practice.** The featured photos are curated by hand, and the site can only keep out whole photos (the opt-out mark), never one
+person from within a photo. A "no" therefore means: do not feature photos of that person, but group photos with everybody may still be used, as the
+wording says. The site cannot yet tell which photos a member appears in: only couples' names are typed against groups. Tagging people in photos
+(photo_tags exists, with no screen) would let it warn when a photo includes someone who said no.
+
+**Not built yet.** A request form for "remove my account and data" and "remove photos of me" (with a per-photo button), and the member-deletion tool (#19).

@@ -3,31 +3,6 @@
 {% block content %}
 <h1>How we use your data</h1>
 <div class="prose">
-  <p>We're a student society, and we want this site to work well for you. To do that, we keep a record of how it's used. Here's what, and what we do with it.</p>
-
-  <h2>What we record</h2>
-  <ul>
-    <li>The details you give when you join, and any changes you make to them.</li>
-    <li>What you do on the site: logging in, liking photos, and things our admins do to your account.</li>
-    <li>Which albums and photos you look at, how far down an album you scroll, roughly how long photos are on your screen, and the size of your screen.</li>
-  </ul>
-
-  <h2>Why</h2>
-  <p>To see which albums and photos people enjoy, to make the site better, and to keep a record of changes so we can fix mistakes.</p>
-
-  <h2>Who can see it</h2>
-  <p>Only the site's admins, who are committee members. None of it is shared with anyone outside the society, and no advertising or analytics company receives any of it. It is all kept on our own server.</p>
-
-  <h2>How long we keep it</h2>
-  <p>What you look at is kept for 180 days. The record of logins, likes and changes is kept for 90 days. Your membership details are kept while you are a member.</p>
-
-  <h2>Your choices</h2>
-  <p>You can ask to see your data, or to have it deleted, by emailing {% if contact %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% else %}the committee{% endif %}.</p>
+  <p>We track how albums and photos are viewed, to see what is most popular. To see or delete your data, ask a committee member{% if contact %}, or email <a href="mailto:{{ contact }}">{{ contact }}</a>{% endif %}.</p>
 </div>
-{% if current_user.is_authenticated and not accepted %}
-<form method="post" action="{{ url_for('members.accept_privacy') }}">
-  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-  <button class="btn btn-primary" type="submit">OK, I've read it</button>
-</form>
-{% endif %}
 {% endblock %}
