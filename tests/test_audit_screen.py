@@ -1,4 +1,5 @@
 """The admin audit screen: who can see it, what it shows, the filters and the paging."""
+import html as htmllib
 import re
 
 import pytest
@@ -40,7 +41,7 @@ def rows(html):
     """(when, who, what) text of each row, newest first."""
     out = []
     for tr in re.findall(r"<tr>(.*?)</tr>", html, re.DOTALL)[0:]:
-        cells = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", c)).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.DOTALL)]
+        cells = [re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", "", c))).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.DOTALL)]
         if cells:
             out.append(cells)
     return out
@@ -59,11 +60,11 @@ def test_only_admins_can_open_the_audit_screen(site, client, sent):
 def test_it_lists_events_newest_first_with_who_and_what(site, admin):
     pat = member(site, "pat@example.com", "Pat Plain", "PATPAT001")
     add_event(site, "2026-12-01 10:00:00", "photo.liked", pat, ("photo", 2), '{"album": "a"}')
-    add_event(site, "2026-12-01 11:00:00", "admin.membership_set", 1, ("member", pat), '{"approved": true, "year": 2026}')
+    add_event(site, "2026-12-01 11:00:00", "admin.membership_approved", 1, ("member", pat), '{"year": 2026}')
     add_event(site, "2026-12-01 12:00:00", "member.logged_out", None)
     got = rows(admin.get("/admin/audit").text)
     assert got[0] == ["01 Dec 14:00:00", "not logged in", "Logged out"]  # 12:00 UTC is 14:00 in South Africa
-    assert got[1][1] == got[1][1] and "Approved or unapproved a membership Pat Plain" in got[1][2] and "approved: True" in got[1][2]
+    assert got[1][2] == "Approved a membership Pat Plain · year: 2026"
     assert got[2][1] == "Pat Plain" and got[2][2] == "Liked a photo photo 2 · album: a"
     assert 'href="/photo/2"' in admin.get("/admin/audit").text and f'/admin/members/{pat}"' in admin.get("/admin/audit").text
 
@@ -79,7 +80,7 @@ def test_filter_by_member_finds_what_they_did_and_what_was_done_to_them(site, ad
     lee = member(site, "lee@example.com", "Lee Other", "LEEOTH001")
     add_event(site, "2026-12-01 10:00:00", "photo.liked", pat, ("photo", 1), '{"album": "a"}')
     add_event(site, "2026-12-01 10:01:00", "photo.liked", lee, ("photo", 2), '{"album": "a"}')
-    add_event(site, "2026-12-01 10:02:00", "admin.competitive_set", 1, ("member", pat), '{"competitive": true}')
+    add_event(site, "2026-12-01 10:02:00", "admin.competitive_marked", 1, ("member", pat))
     for query_text in ("Pat", "pat@example", str(pat), "pat plain"[:3]):
         got = rows(admin.get("/admin/audit", query_string={"member": query_text}).text)
         whats = [r[2] for r in got]
@@ -136,3 +137,10 @@ def test_the_empty_screen_says_so(site, admin):
 def test_every_action_is_in_exactly_one_filter_group():
     grouped = [code for _, codes in GROUPS.values() for code in codes]
     assert sorted(grouped) == sorted(ACTIONS) and len(grouped) == len(set(grouped))
+
+
+def test_an_album_event_shows_the_album_once_and_empty_details_are_left_out(site, admin):
+    add_event(site, "2026-12-01 10:00:00", "admin.featured_changed", 1, ("album", 1), '{"album": "a", "added": [3, 4], "removed": []}')
+    [row] = rows(admin.get("/admin/audit").text)
+    assert row[2] == "Changed an album's featured photos a · added: 3, 4"  # the album once; the empty 'removed' is not shown
+    assert 'href="/admin/albums/a"' in admin.get("/admin/audit").text

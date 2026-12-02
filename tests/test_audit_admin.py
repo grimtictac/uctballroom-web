@@ -94,11 +94,13 @@ def test_member_admin_actions_are_recorded_against_the_member(site, admin):
     uid = other_member(site, proof=True)
     year = query(site, "SELECT year FROM memberships WHERE user_id = ?", uid)[0][0]
     form(admin, f"/admin/members/{uid}/approve", approve="1", year=year)
-    assert last(site) == ("admin.membership_set", 1, "member", uid, {"approved": True, "year": year})
+    assert last(site) == ("admin.membership_approved", 1, "member", uid, {"year": year})
     form(admin, f"/admin/members/{uid}/approve", approve="0", year=year)
-    assert last(site)[4]["approved"] is False
+    assert last(site) == ("admin.membership_unapproved", 1, "member", uid, {"year": year})
     form(admin, f"/admin/members/{uid}/competitive", competitive="1")
-    assert last(site) == ("admin.competitive_set", 1, "member", uid, {"competitive": True})
+    assert last(site) == ("admin.competitive_marked", 1, "member", uid, None)
+    form(admin, f"/admin/members/{uid}/competitive", competitive="0")
+    assert last(site) == ("admin.competitive_unmarked", 1, "member", uid, None)
     form(admin, f"/admin/members/{uid}/email", email="new@example.com")
     assert last(site) == ("admin.email_changed", 1, "member", uid, None)
     assert "new@example.com" not in json.dumps(last(site))  # no addresses in the record
@@ -112,7 +114,9 @@ def test_album_and_photo_admin_actions_are_recorded(site, admin):
     post(admin, "/admin/albums/order", {"slugs": ["b", "a"]})
     assert last(site) == ("admin.albums_reordered", 1, None, None, {"slugs": ["b", "a"]})
     post(admin, "/admin/photos/no-feature", {"ids": [1, 2], "on": True})
-    assert last(site) == ("admin.photos_opt_out", 1, None, None, {"on": True, "ids": [1, 2]})
+    assert last(site) == ("admin.photos_opted_out", 1, None, None, {"ids": [1, 2]})
+    post(admin, "/admin/photos/no-feature", {"ids": [2], "on": False})
+    assert last(site) == ("admin.photos_allowed", 1, None, None, {"ids": [2]})
     post(admin, "/admin/albums/a/featured", {"add": [3, 4]})
     assert last(site) == ("admin.featured_changed", 1, "album", 1, {"album": "a", "added": [3, 4], "removed": []})
     post(admin, "/admin/albums/a/crop", {"fit": "full", "items": [{"photo_id": 3, "x": 40, "y": 60}]})
