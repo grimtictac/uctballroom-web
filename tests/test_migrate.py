@@ -6,8 +6,8 @@ from app.migrate import migrate
 
 def test_applies_and_is_idempotent(tmp_path):
     conn = db.connect(str(tmp_path / "m.db"))
-    assert migrate(conn, "migrations") == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 11
+    assert migrate(conn, "migrations") == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 12
     assert migrate(conn, "migrations") == []
 
 
@@ -110,7 +110,7 @@ def test_adding_the_no_feature_mark_changes_no_existing_photo(tmp_path):
     mdir = tmp_path / "mig"
     mdir.mkdir()
     for f in sorted(Path("migrations").glob("0[01][0-9]_*.sql")):
-        if not f.name.startswith("011_"):
+        if not f.name.startswith(("011_", "012_")):
             shutil.copy(f, mdir / f.name)
     conn = db.connect(str(tmp_path / "m.db"))
     assert migrate(conn, str(mdir)) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]

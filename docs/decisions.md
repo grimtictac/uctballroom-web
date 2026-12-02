@@ -342,3 +342,34 @@ views of them are unchanged, so the admin's *No proof yet* list now holds everyo
 
 **Why.** One switch is easier to flip back than a revert across several files, and keeping the data keeps the option open
 (retention is #17).
+
+## 2026-12-02 · Audit events and the audit screen
+
+**Context.** Before user testing the owner needs to see what members and admins do: who signed up, who changed what, what was
+liked, every admin action (#23, #64). Nothing recorded before release can be recovered.
+
+**Decision.** Every action is an *event*: a row in the `events` table (when, which member, an action code, what it was about, and a
+JSON `detail`) and also one JSON line in the journal (logger `app.audit.event`: `journalctl -u uctballroom | grep '"action"'`).
+The table is the record the screen reads (queryable, joined to members, backed up, deleted by one statement); the journal line is
+the second copy, with the journal's own retention (#24). A JSONL file as the main store was rejected: the screen would have to parse
+files to filter and page, and it could not join to members. Events are tied to the member who did them and kept 90 days: the first
+event of each day deletes older ones, and `flask prune-events` does it by hand.
+
+`action` is a code from `ACTIONS` in `app/audit.py`; the one flexible column, `detail`, may only carry the keys listed for that action,
+and must be valid JSON. A wrong code or key raises in tests and is logged, never shown to a member, in production; a database failure
+never stops what a member was doing. An event is written in the transaction of the action it records.
+
+**Recorded.** Members: joining, logins by link or code (with the method), refused codes, email confirmed, logging out, saving their
+details (which fields, not the values), the reminders banner, proofs of payment, and every like and unlike (one row per photo, real
+changes only, with its album). Admins: every admin action (appointing and removing admins, approving or undoing a membership,
+marking competitive, changing an email without storing the address, logging a member out, viewing a proof, reordering albums,
+opting photos out of or back into the highlights, featured photos and their framing, Panel settings, groups, deleting photos).
+No IP address or user agent is stored. Journal only (no member to tie them to): failed or bot joins and logins for unknown emails.
+Not recorded here: page views, scroll depth and device, which belong to #89.
+
+**The screen.** `/admin/audit`, admin only (everyone else gets a 404): newest first, 100 a page, filter by member (as the actor, or
+what an admin did to them), by action or group of actions, and by date, in South African time (UTC+2, no daylight saving).
+
+**Known gap.** If a member is deleted (#19), their events keep their text but the screen shows them as "not logged in".
+
+**Why.** One store that can be filtered and paged, with a copy in the journal, and strict action codes so the data stays tidy.

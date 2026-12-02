@@ -24,6 +24,7 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import accounts
+from .audit import record_event
 from .db import get_db
 from .security import RateLimit
 
@@ -100,6 +101,8 @@ def reminders():
 @bp.post("/reminders/dismiss")
 def dismiss_reminders():
     session["reminders_dismissed"] = True
+    record_event(get_db(), "reminders.dismissed")
+    get_db().commit()
     log.info("User %s dismissed the reminders banner",
              current_user.id if current_user.is_authenticated else "(logged out)")
     back = request.form.get("next") or "/"
@@ -235,6 +238,8 @@ def join():
             log.info("Join with the email of user %s (%s): sending a login code instead",
                      known["id"], email)
             accounts.send_login(known["id"], email)
+            record_event(conn, "join.known_email", user_id=known["id"])
+            conn.commit()
             return render_template("auth/sent.html", email=email, known=True)
     if student_number_taken(conn, v["student_number"]):
         errors["student_number"] = "This student number is already registered. Log in with the email you used."
@@ -252,6 +257,7 @@ def join():
             (email, v["full_name"], v["phone"], v["student_number"] or None, v["level"], v["role"])).lastrowid
         conn.execute("INSERT INTO memberships (user_id, year, kind) VALUES (?, ?, ?)",
                      (user_id, this_year(), v["kind"]))
+        record_event(conn, "member.joined", user_id=user_id, kind=v["kind"], level=v["level"], role=v["role"])
         conn.commit()
     except sqlite3.IntegrityError:  # someone registered the same email or number a moment ago
         conn.rollback()
@@ -260,7 +266,7 @@ def join():
         return render_template("members/join.html", **form_context(
             v=v, errors=errors, form_token=form_token_for(request.form))), 400
     log.info("User %s joined (%s): %s, level %s, role %s", user_id, email, v["kind"], v["level"], v["role"])
-    accounts.log_in(user_id)
+    accounts.log_in(user_id, "joined")
     accounts.send_welcome(user_id, email)  # a failed email must not undo the registration
     # The welcome step only asks about payment, so without proof uploads (#87) joining ends here.
     return redirect(url_for("members.welcome" if current_app.config["PROOF_UPLOAD_ENABLED"] else "pages.home"))
@@ -282,6 +288,7 @@ def welcome():
         proof = read_proof(errors)
         if proof:
             save_proof(conn, membership["id"], proof)
+            record_event(conn, "member.proof_added")
             conn.commit()
             log.info("User %s added their proof after joining: %s", current_user.id, describe_proof(proof))
             return redirect(url_for("pages.home"))
@@ -344,6 +351,8 @@ def save():
                                      (current_user.id, this_year(), v["kind"])).lastrowid
     if proof:
         save_proof(conn, membership_id, proof)
+        record_event(conn, "member.proof_added")
+    record_event(conn, "member.profile_saved", fields=changed)
     conn.commit()
     log.info("User %s saved their profile: %s%s; %s", current_user.id,
              "changed " + ", ".join(changed) if changed else "no detail changes",
@@ -355,6 +364,8 @@ def save():
 @login_required
 def own_proof():
     membership = current_membership(get_db(), current_user.id) or abort(404)
+    record_event(get_db(), "member.proof_viewed")
+    get_db().commit()
     log.info("User %s viewed their own proof", current_user.id)
     return proof_response(membership["id"])
 

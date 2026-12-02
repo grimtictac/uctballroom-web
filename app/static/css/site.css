@@ -585,3 +585,14 @@ p { margin: 0 0 1em; }
 .grid[data-zoom="medium"] .like-mark svg { width: 13px; height: 13px; }
 .grid[data-zoom="small"] .like-mark svg { width: 10px; height: 10px; }
 .grid[data-zoom="small"] .tile.is-picked::after { width: 1.2rem; height: 1.2rem; top: .2rem; right: .2rem; font-size: .75rem; }
+
+/* ---- Admin audit screen ---- */
+.audit-filter { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: end; margin: 1rem 0 1.2rem; }
+.audit-filter label { display: grid; gap: .2rem; font-size: .85rem; color: var(--muted); }
+.audit-filter input, .audit-filter select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 8px; padding: .35rem .6rem; }
+.audit-scroll { overflow-x: auto; }
+.audit-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.audit-table th { text-align: left; font-weight: 600; color: var(--muted); padding: .4rem .7rem; border-bottom: 1px solid var(--line); }
+.audit-table td { padding: .4rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.audit-when { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }

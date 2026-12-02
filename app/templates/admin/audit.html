@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Audit · UCT Ballroom{% endblock %}
+{% block page_class %} page--wide{% endblock %}
+{% block content %}
+<h1>Audit</h1>
+<p class="muted">What members and admins did, newest first. Times are South African time. Events are kept for 90 days.</p>
+
+<form class="audit-filter" method="get" action="{{ url_for('admin.audit') }}">
+  <label>Member <input type="search" name="member" value="{{ filters.get('member', '') }}" placeholder="name, email or id"></label>
+  <label>Action
+    <select name="action">
+      <option value="">Everything</option>
+      {% for key, (label, codes) in groups.items() %}
+      <optgroup label="{{ label }}">
+        <option value="group:{{ key }}"{% if filters.get('action') == 'group:' ~ key %} selected{% endif %}>All {{ label | lower }}</option>
+        {% for code in codes %}<option value="{{ code }}"{% if filters.get('action') == code %} selected{% endif %}>{{ actions[code][0] }}</option>{% endfor %}
+      </optgroup>
+      {% endfor %}
+    </select>
+  </label>
+  <label>From <input type="date" name="from" value="{{ filters.get('from', '') }}"></label>
+  <label>To <input type="date" name="to" value="{{ filters.get('to', '') }}"></label>
+  <button class="btn btn-primary" type="submit">Filter</button>
+  {% if filters %}<a href="{{ url_for('admin.audit') }}">Clear</a>{% endif %}
+</form>
+
+{% if events %}
+<div class="audit-scroll">
+<table class="audit-table">
+  <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
+  <tbody>
+  {% for e in events %}
+  <tr>
+    <td class="audit-when" title="{{ e.ts }} UTC">{{ e.when.strftime('%d %b %H:%M:%S') }}</td>
+    <td>{% if e.user_id and e.full_name %}<a href="{{ url_for('admin.member', user_id=e.user_id) }}" title="{{ e.email }}">{{ e.full_name }}</a>
+      {% else %}<span class="muted">not logged in</span>{% endif %}</td>
+    <td>{{ e.label }}
+      {% if e.target_type == 'member' and e.target_name %}<a href="{{ url_for('admin.member', user_id=e.target_id) }}">{{ e.target_name }}</a>
+      {% elif e.target_type == 'photo' %}<a href="{{ url_for('gallery.photo', photo_id=e.target_id) }}" target="_blank" rel="noopener">photo {{ e.target_id }}</a>
+      {% elif e.target_type == 'album' %}<a href="{{ url_for('admin.album_edit', slug=e.album_name) }}">{{ e.album_name }}</a>{% endif %}
+      {% if e.text %}<span class="muted">· {{ e.text }}</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if older %}<p><a class="btn" href="{{ url_for('admin.audit', before=older, **filters) }}">Older</a></p>{% endif %}
+{% else %}
+<p class="muted">Nothing recorded{% if filters %} for these filters{% endif %}.</p>
+{% endif %}
+{% endblock %}

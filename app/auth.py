@@ -5,6 +5,7 @@ from flask import Blueprint, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from . import accounts
+from .audit import record_event
 from .db import get_db
 from .security import RateLimit
 
@@ -15,10 +16,10 @@ ip_emails = RateLimit("login-emails", limit=10, window=3600)  # login emails req
 ip_codes = RateLimit("login-codes", limit=20, window=600)  # codes tried per address
 
 
-def finish_login(user_id):
+def finish_login(user_id, method):
     """Log this device in, unless it already is (e.g. confirming the email on the device that joined)."""
     if not (current_user.is_authenticated and current_user.id == user_id):
-        accounts.log_in(user_id)
+        accounts.log_in(user_id, method)
     return redirect(url_for("pages.home"))
 
 
@@ -37,6 +38,8 @@ def login():
         if user:
             log.info("Login asked for user %s (%s)", user["id"], email)
             accounts.send_login(user["id"], email)
+            record_event(get_db(), "login.requested", user_id=user["id"])
+            get_db().commit()
         else:
             log.info("Login asked for an unknown email (%s): nothing sent", email)
     else:
@@ -61,7 +64,7 @@ def code():
     if not user_id:
         return render_template("auth/sent.html", email=email,
                                error="That code didn't work. Check it, or get a new one."), 400
-    return finish_login(user_id)
+    return finish_login(user_id, "code")
 
 
 @bp.get("/login/<token>")
@@ -75,7 +78,7 @@ def consume(token):
     user_id = accounts.redeem_link(token)
     if not user_id:
         return render_template("auth/invalid.html"), 400
-    return finish_login(user_id)
+    return finish_login(user_id, "link")
 
 
 @bp.post("/logout")
