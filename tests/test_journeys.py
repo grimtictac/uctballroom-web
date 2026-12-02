@@ -115,6 +115,14 @@ def test_the_page_carries_what_the_script_needs_and_loads_it(site, member):
     assert "data-journey" not in site.test_client().get("/albums/a").text  # a visitor's page has none of it
 
 
+def test_on_an_album_the_server_works_out_the_size_and_how_far_they_got(site, member):
+    beacon(member, {**GOOD, "total": 999, "reached": 1, "furthest": 4})  # the page's own numbers are not trusted
+    [(*_, detail)] = views(site, "visit.")
+    assert detail["total"] == 5 and detail["reached"] == 4
+    beacon(member, {**GOOD, "visit": "k3x9a2", "furthest": 7, "reached": 3})  # photo 7 is in another album: use the page's number
+    assert views(site, "visit.")[-1][4]["reached"] == 3
+
+
 def test_a_highlights_visit_can_name_any_liked_photo(site, member):
     assert beacon(member, {"page": "@highlights", "visit": "hl1234", "seconds": 12, "reached": 3, "width": 412, "zoom": "large",
                            "dwell": [[1, 1200], [7, 3000]]}).status_code == 204
@@ -144,8 +152,9 @@ def test_invalid_numbers_and_photos_are_dropped_not_stored(site, member):
     [(*_, detail)] = views(site, "visit.")
     assert detail["dwell"] == [[1, 500]]  # a repeat, another album's photo, an unknown one and bad times are gone
     assert detail["viewer"] == [[2, 100]]
-    for key in ("visit", "zoom", "width", "total"):
+    for key in ("visit", "zoom", "width"):
         assert key not in detail
+    assert detail["total"] == 5  # the server's own count, whatever the page said
     assert detail["page"] == "a" and "reached" not in detail and "seconds" not in detail and "pauses" not in detail
 
 
@@ -202,3 +211,20 @@ def test_the_prune_command_has_a_separate_browsing_limit(app):
     assert "Deleted 1 events (audit older than 90 days, browsing older than 180)" in out
     out = app.test_cli_runner().invoke(args=["prune-events", "--usage-days", "30"]).output
     assert "Deleted 1 events" in out
+
+
+# ---- the page script (its behaviour is checked in a real browser by scripts/journey_check.py) ----------------------
+
+def test_the_page_script_sends_nothing_while_scrolling_and_only_one_summary_on_leaving(site, member):
+    js = member.get("/static/js/journey.js").text
+    assert "IntersectionObserver" in js and "navigator.sendBeacon" in js and "visibilitychange" in js and "pagehide" in js
+    scroll = js[js.index('addEventListener("scroll"'):js.index("}, { passive: true })")]
+    assert "fetch" not in scroll and "sendBeacon" not in scroll and "{ passive: true }" in js  # a timestamp, nothing more
+    assert js.count("sendBeacon(") == 1  # one place that sends
+    assert 'document.getElementById("grid")' in js and "dataset.journey" in js  # does nothing on a page without the attribute
+
+
+def test_the_viewer_tells_the_page_which_photo_it_shows_and_when_it_closes(site, member):
+    js = member.get("/static/js/gallery.js").text
+    assert '"viewer:photo"' in js and '"viewer:close"' in js
+    assert "announce();" in js and 'pswp.on("change", announce)' in js  # including the photo it opened on
