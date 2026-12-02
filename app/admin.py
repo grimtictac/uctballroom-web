@@ -20,6 +20,7 @@ from flask import (
 from flask_login import current_user
 
 from . import accounts, people
+from .audit import record_event
 from .db import get_db
 from .gallery import queries
 from .gallery.routes import best_width, photo_url
@@ -55,9 +56,11 @@ def super_only(view):
     return wrapped
 
 
-def alog(message, *args):
-    """Log an admin action with who did it."""
+def alog(action, message, *args, target=None, **detail):
+    """Log an admin action with who did it, and record it as an audit event (`action` is a code from app/audit.py)."""
     log.info("Admin %s " + message, current_user.id, *args)
+    record_event(get_db(), action, target=target, **detail)
+    get_db().commit()
 
 
 # ---- Admins (the super admin appoints them; 'super' itself is only ever set from the server) ------
@@ -84,7 +87,7 @@ def appoint():
         conn.execute("UPDATE users SET admin = 'admin', updated_at = datetime('now') "
                      "WHERE id = ? AND admin IS NULL", (user["id"],))
         conn.commit()
-        alog("made user %s an admin", user["id"])
+        alog("admin.appointed", "made user %s an admin", user["id"], target=("member", user["id"]))
     return redirect(url_for("admin.admins"))
 
 
@@ -95,7 +98,7 @@ def remove_admin(user_id):
     if conn.execute("UPDATE users SET admin = NULL, updated_at = datetime('now') "
                     "WHERE id = ? AND admin = 'admin'", (user_id,)).rowcount:
         conn.commit()
-        alog("removed user %s as an admin", user_id)
+        alog("admin.removed", "removed user %s as an admin", user_id, target=("member", user_id))
     return redirect(url_for("admin.admins"))
 
 
@@ -139,7 +142,7 @@ def member_proof(user_id):
     _, membership = _member(user_id, year)
     if not membership:
         abort(404)
-    alog("viewed the %s proof of user %s", year, user_id)
+    alog("admin.proof_viewed", "viewed the %s proof of user %s", year, user_id, target=("member", user_id), year=year)
     return proof_response(membership["id"])
 
 
@@ -157,8 +160,9 @@ def approve(user_id):
         conn.execute("UPDATE memberships SET approved_at = NULL, approved_by = NULL WHERE id = ?",
                      (membership["id"],))
     conn.commit()
-    alog("%s the %s membership of user %s",
-         "approved" if request.form.get("approve") == "1" else "undid approval of", year, user_id)
+    approved = request.form.get("approve") == "1"
+    alog("admin.membership_set", "%s the %s membership of user %s", "approved" if approved else "undid approval of", year,
+         user_id, target=("member", user_id), approved=approved, year=year)
     if request.form.get("approve") == "1":  # on to the next person in the queue, or back to the list
         nxt = conn.execute(
             "SELECT m.user_id FROM memberships m JOIN proofs p ON p.membership_id = m.id "
@@ -177,8 +181,9 @@ def set_competitive(user_id):
     conn.execute("UPDATE users SET competitive = ?, updated_at = datetime('now') WHERE id = ?",
                  (1 if request.form.get("competitive") == "1" else 0, user_id))
     conn.commit()
-    alog("%s user %s as competitive", "marked" if request.form.get("competitive") == "1" else "unmarked",
-             user_id)
+    competitive = request.form.get("competitive") == "1"
+    alog("admin.competitive_set", "%s user %s as competitive", "marked" if competitive else "unmarked", user_id,
+         target=("member", user_id), competitive=competitive)
     return redirect(url_for("admin.member", user_id=user_id))
 
 
@@ -195,7 +200,7 @@ def set_email(user_id):
     conn.execute("UPDATE users SET email = ?, email_verified_at = NULL, updated_at = datetime('now') "
                  "WHERE id = ? AND email != ?", (email, user_id, email))
     conn.commit()
-    alog("changed the email of user %s to %s", user_id, email)
+    alog("admin.email_changed", "changed the email of user %s to %s", user_id, email, target=("member", user_id))
     return redirect(url_for("admin.member", user_id=user_id))
 
 
@@ -203,7 +208,7 @@ def set_email(user_id):
 def logout_everywhere(user_id):
     """For a disputed account: every device has to log in again by email."""
     _member(user_id, this_year())
-    alog("logged user %s out on every device", user_id)
+    alog("admin.member_logged_out", "logged user %s out on every device", user_id, target=("member", user_id))
     accounts.log_out_everywhere(user_id)
     return redirect(url_for("admin.member", user_id=user_id))
 
@@ -221,7 +226,7 @@ def order_albums():
     for position, slug in enumerate(slugs, 1):
         conn.execute("UPDATE albums SET sort_order = ? WHERE slug = ?", (position, slug))
     conn.commit()
-    alog("reordered albums: %s", ", ".join(slugs))
+    alog("admin.albums_reordered", "reordered albums: %s", ", ".join(slugs), slugs=slugs)
     return jsonify(ok=True)
 
 
@@ -303,7 +308,7 @@ def set_no_feature():
     if on:
         conn.execute(f"DELETE FROM album_featured WHERE photo_id IN ({marks})", ids)
     conn.commit()
-    alog("%s photos %s", "kept out of highlights:" if on else "allowed in highlights:", ids)
+    alog("admin.photos_opt_out", "%s photos %s", "kept out of highlights:" if on else "allowed in highlights:", ids, on=on, ids=ids)
     return jsonify(ok=True, count=len(ids))
 
 
@@ -339,7 +344,8 @@ def edit_featured(slug):
         conn.execute("INSERT INTO album_featured (album_id, photo_id, position) VALUES (?, ?, ?)",
                      (album["id"], pid, position))
     conn.commit()
-    alog("changed featured photos of %s: added %s, removed %s", slug, new or "none", remove or "none")
+    alog("admin.featured_changed", "changed featured photos of %s: added %s, removed %s", slug, new or "none", remove or "none",
+         target=("album", album["id"]), album=slug, added=new, removed=remove)
     ids = [r[0] for r in conn.execute(
         "SELECT photo_id FROM album_featured WHERE album_id = ? ORDER BY position", (album["id"],))]
     return jsonify(ok=True, featured=ids)
@@ -378,7 +384,7 @@ def set_crop(slug):
                      (_percent(data.get("x")), _percent(data.get("y")), album["id"]))
     conn.execute("UPDATE albums SET cover_fit = ? WHERE id = ?", (fit, album["id"]))
     conn.commit()
-    alog("reframed the featured photos of %s (%s)", slug, fit)
+    alog("admin.featured_reframed", "reframed the featured photos of %s (%s)", slug, fit, target=("album", album["id"]), album=slug, fit=fit)
     return jsonify(ok=True)
 
 
@@ -421,7 +427,7 @@ def save_settings():
         conn.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
                      "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
     conn.commit()
-    alog("changed settings: %s", ", ".join(f"{k}={v}" for k, v in values))
+    alog("admin.settings_changed", "changed settings: %s", ", ".join(f"{k}={v}" for k, v in values), changes=dict(values))
     return jsonify(ok=True)
 
 
@@ -438,7 +444,8 @@ def add_group(slug):
     conn.commit()
     row = conn.execute("SELECT id FROM photo_groups WHERE album_id = ? AND start_photo_id = ?",
                        (album["id"], start)).fetchone()
-    alog("started group %s in %s at photo %s", row["id"], slug, start)
+    alog("admin.group_started", "started group %s in %s at photo %s", row["id"], slug, start, target=("album", album["id"]),
+         album=slug, photo=start, group_id=row["id"])
     return jsonify(ok=True, group=row["id"])
 
 
@@ -459,7 +466,7 @@ def set_people(group_id):
     conn = get_db()
     people.set_group_people(conn, group_id, names)
     conn.commit()
-    alog("named the dancers of group %s: %s", group_id, " & ".join(names) or "none")
+    alog("admin.group_named", "named the dancers of group %s: %s", group_id, " & ".join(names) or "none", group_id=group_id, names=names)
     return jsonify(ok=True)
 
 
@@ -470,7 +477,7 @@ def delete_group(group_id):
     conn = get_db()
     conn.execute("DELETE FROM photo_groups WHERE id = ?", (group_id,))
     conn.commit()
-    alog("removed group %s", group_id)
+    alog("admin.group_removed", "removed group %s", group_id, group_id=group_id)
     return jsonify(ok=True)
 
 
@@ -523,5 +530,5 @@ def delete_photos():
     except Exception:
         log.exception("Deleted %s photo rows but could not delete their files", len(rows))
         leftover = True
-    alog("deleted %s photos: %s", len(rows), [r["id"] for r in rows])
+    alog("admin.photos_deleted", "deleted %s photos: %s", len(rows), [r["id"] for r in rows], ids=[r["id"] for r in rows])
     return jsonify(deleted=len(rows), files_left_behind=leftover)

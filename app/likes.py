@@ -4,6 +4,7 @@ import logging
 from flask import Blueprint, abort, g, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
+from .audit import record_event
 from .db import get_db
 
 bp = Blueprint("likes", __name__)
@@ -42,11 +43,26 @@ def apply(add, remove):
     if add:
         marks = ",".join("?" * len(add))
         add = [r[0] for r in conn.execute(f"SELECT id FROM photos WHERE id IN ({marks})", add)]
+    touched = [*add, *remove]
+    # What was really liked before, so that only real changes are recorded (liking a liked photo changes nothing).
+    liked = {r[0] for r in conn.execute(
+        f"SELECT photo_id FROM likes WHERE user_id = ? AND photo_id IN ({','.join('?' * len(touched)) or 'NULL'})",
+        [current_user.id, *touched])}
+    albums = {r["id"]: r["slug"] for r in conn.execute(
+        f"SELECT p.id, a.slug FROM photos p JOIN albums a ON a.id = p.album_id "
+        f"WHERE p.id IN ({','.join('?' * len(touched)) or 'NULL'})", touched)}
+    if add:
         conn.executemany("INSERT OR IGNORE INTO likes (user_id, photo_id) VALUES (?, ?)",
                          [(current_user.id, pid) for pid in add])
     if remove:
         conn.execute(f"DELETE FROM likes WHERE user_id = ? AND photo_id IN ({','.join('?' * len(remove))})",
                      [current_user.id, *remove])
+    for pid in add:
+        if pid not in liked:
+            record_event(conn, "photo.liked", target=("photo", pid), album=albums.get(pid))
+    for pid in remove:
+        if pid in liked:
+            record_event(conn, "photo.unliked", target=("photo", pid), album=albums.get(pid))
     conn.commit()
     g.pop("liked", None)
     if add or remove:
