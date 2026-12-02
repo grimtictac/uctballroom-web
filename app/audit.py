@@ -29,6 +29,7 @@ ACTIONS = {
     # members
     "member.joined": ("Joined the society", ("kind", "level", "role")),
     "privacy.accepted": ("Accepted the privacy notice", ("version", "where")),
+    "member.featured_choice": ("Chose whether photos of them can be used on the home page", ("answer", "where")),
     "join.known_email": ("Tried to join with an email we know (login code sent)", ()),
     "member.logged_in": ("Logged in", ("method",)),
     "member.logged_out": ("Logged out", ()),
@@ -74,7 +75,7 @@ ACTIONS = {
 # How the audit screen's action filter groups the actions: key -> (label, the action codes in it). Every action is in one group.
 GROUPS = {
     "logins": ("Logins", ("member.logged_in", "member.logged_out", "login.requested", "login.code_failed", "email.confirmed")),
-    "members": ("Members' own changes", ("member.joined", "privacy.accepted", "join.known_email", "member.profile_saved", "member.proof_added",
+    "members": ("Members' own changes", ("member.joined", "privacy.accepted", "member.featured_choice", "join.known_email", "member.profile_saved", "member.proof_added",
                                          "member.proof_viewed", "reminders.dismissed")),
     "likes": ("Likes", ("photo.liked", "photo.unliked")),
     "browsing": ("Browsing", tuple(a for a in ACTIONS if a.startswith(USAGE_PREFIXES))),
