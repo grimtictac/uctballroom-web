@@ -17,6 +17,11 @@
     {% if errors.get('email') %}<p class="form-error" role="alert">{{ errors['email'] }}</p>{% endif %}
   </div>
   {% include "members/_fields.html" %}
+  <div class="field field--check">
+    <label><input type="checkbox" name="privacy" value="1"{% if v.get('privacy') %} checked{% endif %}{% if errors.get('privacy') %} aria-describedby="privacy-error"{% endif %}>
+      I've read <a href="{{ url_for('members.privacy') }}" target="_blank" rel="noopener">how the site uses my data</a></label>
+    {% if errors.get('privacy') %}<p class="form-error" id="privacy-error" role="alert">{{ errors['privacy'] }}</p>{% endif %}
+  </div>
   <button class="btn btn-primary" type="submit">Next</button>
 </form>
 {% endblock %}

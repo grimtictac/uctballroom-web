@@ -41,6 +41,7 @@ KINDS = [("student", "Student"), ("non-student", "Non-student")]
 MAX_NAME = 100
 MAX_PDF = 5 * 1024 * 1024
 PROOF_MAX_SIDE = 2000
+PRIVACY_VERSION = 1  # bump when the "How we use your data" notice changes: members are then asked to read it again
 STUDENT_NUMBER_RE = re.compile(r"^[A-Z]{6}[0-9]{3}$")  # UCT: 6 letters, 3 digits
 
 ip_joins = RateLimit("joins", limit=10, window=3600)  # registrations per address per hour (a stall shares one address)
@@ -92,6 +93,8 @@ def reminders():
             or request.endpoint in ("members.me", "members.welcome")):  # pages that ask for it already
         return {"reminders": []}
     items = []
+    if (current_user["privacy_version"] or 0) < PRIVACY_VERSION and request.endpoint != "members.privacy":
+        items.append(("Read how the site uses your data", url_for("members.privacy")))
     membership = current_membership(get_db(), current_user.id)
     if current_app.config["PROOF_UPLOAD_ENABLED"] and membership and not membership["proof_type"]:
         items.append(("Add your proof of payment", url_for("members.me") + "#proof"))
@@ -243,6 +246,9 @@ def join():
             return render_template("auth/sent.html", email=email, known=True)
     if student_number_taken(conn, v["student_number"]):
         errors["student_number"] = "This student number is already registered. Log in with the email you used."
+    v["privacy"] = bool(request.form.get("privacy"))
+    if not v["privacy"]:
+        errors["privacy"] = "Please confirm that you have read how the site uses your data."
     if not errors and not ip_joins.allow(request.remote_addr):
         errors["form"] = "Too many registrations from this connection. Try again later."
     if errors:
@@ -253,11 +259,14 @@ def join():
 
     try:
         user_id = conn.execute(
-            "INSERT INTO users (email, full_name, phone, student_number, level, role) VALUES (?, ?, ?, ?, ?, ?)",
-            (email, v["full_name"], v["phone"], v["student_number"] or None, v["level"], v["role"])).lastrowid
+            "INSERT INTO users (email, full_name, phone, student_number, level, role, privacy_version, privacy_accepted_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))",
+            (email, v["full_name"], v["phone"], v["student_number"] or None, v["level"], v["role"],
+             PRIVACY_VERSION)).lastrowid
         conn.execute("INSERT INTO memberships (user_id, year, kind) VALUES (?, ?, ?)",
                      (user_id, this_year(), v["kind"]))
         record_event(conn, "member.joined", user_id=user_id, kind=v["kind"], level=v["level"], role=v["role"])
+        record_event(conn, "privacy.accepted", user_id=user_id, version=PRIVACY_VERSION, where="join")
         conn.commit()
     except sqlite3.IntegrityError:  # someone registered the same email or number a moment ago
         conn.rollback()
@@ -270,6 +279,24 @@ def join():
     accounts.send_welcome(user_id, email)  # a failed email must not undo the registration
     # The welcome step only asks about payment, so without proof uploads (#87) joining ends here.
     return redirect(url_for("members.welcome" if current_app.config["PROOF_UPLOAD_ENABLED"] else "pages.home"))
+
+
+@bp.get("/privacy")
+def privacy():
+    """How the site uses members' data: what is recorded, why, who sees it, for how long."""
+    accepted = current_user.is_authenticated and (current_user["privacy_version"] or 0) >= PRIVACY_VERSION
+    return render_template("members/privacy.html", accepted=accepted, contact=current_app.config["PRIVACY_CONTACT"])
+
+
+@bp.post("/privacy/accept")
+@login_required
+def accept_privacy():
+    conn = get_db()
+    conn.execute("UPDATE users SET privacy_version = ?, privacy_accepted_at = datetime('now') WHERE id = ?",
+                 (PRIVACY_VERSION, current_user.id))
+    record_event(conn, "privacy.accepted", version=PRIVACY_VERSION, where="page")
+    conn.commit()
+    return redirect(url_for("pages.home"))
 
 
 @bp.route("/welcome", methods=["GET", "POST"])

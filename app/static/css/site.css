@@ -596,3 +596,7 @@ p { margin: 0 0 1em; }
 .audit-table th { text-align: left; font-weight: 600; color: var(--muted); padding: .4rem .7rem; border-bottom: 1px solid var(--line); }
 .audit-table td { padding: .4rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 .audit-when { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* A tick box with its label on one line (the privacy note on the join form). */
+.field--check label { display: flex; gap: .6rem; align-items: flex-start; font-weight: 400; }
+.field--check input { margin-top: .25rem; }
