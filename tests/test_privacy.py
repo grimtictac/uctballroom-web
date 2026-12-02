@@ -132,3 +132,20 @@ def test_the_answer_shows_on_the_members_admin_page(app, client, sent):
     assert "Photos on the home page" in no and "<strong>No</strong>" in no and "group photos may still be used" in no
     assert ">Yes<" in client.get(f"/admin/members/{ids['yes@example.com']}").text.replace(" ", "") or "Yes" in client.get(f"/admin/members/{ids['yes@example.com']}").text
     assert "Not asked" in client.get(f"/admin/members/{ids['old@example.com']}").text
+
+
+def test_the_join_page_has_no_payment_step_while_proof_uploads_are_off(app, client):
+    app.config["PROOF_UPLOAD_ENABLED"] = False
+    page = client.get("/join").text
+    assert 'class="steps"' not in page and "Payment" not in page
+    app.config["PROOF_UPLOAD_ENABLED"] = True  # it is there again when the proof upload comes back
+    page = client.get("/join").text
+    assert 'class="steps"' in page and "Payment" in page and "Your details" in page
+
+
+def test_the_privacy_tick_box_label_is_one_piece_and_the_box_keeps_its_size(app, client):
+    page = client.get("/join").text
+    box = page.split('name="privacy"')[1].split("</label>")[0]
+    assert "<span>I've read <a " in box and "how the site uses my data</a></span>" in box  # one flex item, so the text flows
+    css = client.get("/static/css/site.css").text
+    assert ':not([type="checkbox"])' in css  # the text-field style must not stretch a tick box across the form
