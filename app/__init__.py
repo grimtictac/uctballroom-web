@@ -41,6 +41,8 @@ def create_app(test_config=None):
         MAX_CONTENT_LENGTH=12 * 1024 * 1024,  # proof-of-payment uploads
         # Asking members for a proof of payment is switched off for now (#87); set PROOF_UPLOAD_ENABLED=1 to bring it back.
         PROOF_UPLOAD_ENABLED=os.environ.get("PROOF_UPLOAD_ENABLED") == "1",
+        # What members look at is recorded only once this is switched on (JOURNEYS_ENABLED=1), after the privacy notice is live.
+        JOURNEYS_ENABLED=os.environ.get("JOURNEYS_ENABLED") == "1",
         # Who to ask about the data the site keeps (shown on the privacy page when set).
         PRIVACY_CONTACT=os.environ.get("PRIVACY_CONTACT"),
         JOIN_MIN_SECONDS=3,  # a join form posted sooner than this after it was shown is turned away
@@ -128,12 +130,14 @@ def create_app(test_config=None):
     from .admin import bp as admin_bp
     from .auth import bp as auth_bp
     from .gallery.routes import bp as gallery_bp
+    from .journeys import bp as journeys_bp
     from .likes import bp as likes_bp
     from .members import bp as members_bp
     from .pages import bp as pages_bp
 
     app.register_blueprint(admin_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(journeys_bp)
     app.register_blueprint(likes_bp)
     app.register_blueprint(members_bp)
     app.register_blueprint(pages_bp)
