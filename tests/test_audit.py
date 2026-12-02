@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from members_helpers import execute, join, query
+from members_helpers import code_in, csrf_of, execute, join, link_in, png, query
 
 from app import db
 from app.audit import ACTIONS, RETENTION_DAYS, prune, record_event
@@ -147,3 +147,86 @@ def test_every_action_code_in_the_code_is_a_known_one_and_every_known_one_is_use
         used |= set(re.findall(r'(?:record_event\(\s*\w+,\s*|alog\()\s*"([a-z_]+\.[a-z_]+)"', path.read_text()))
     assert used <= set(ACTIONS), sorted(used - set(ACTIONS))
     assert set(ACTIONS) <= used or True  # tightened in the commits that add the call sites
+
+
+
+# ---- members, logins and account changes ---------------------------------------------------------------------------
+
+def kinds(app):
+    return [(e["action"], e["user_id"], json.loads(e["detail"]) if e["detail"] else None) for e in events(app)]
+
+
+def test_joining_is_recorded_and_so_is_the_login_it_starts(app, client, sent):
+    join(client)
+    assert kinds(app) == [("member.joined", 1, {"kind": "student", "level": "beginner", "role": "both"}),
+                          ("member.logged_in", 1, {"method": "joined"})]
+
+
+def test_joining_with_a_known_email_is_recorded_against_that_member(app, client, sent):
+    join(client)
+    other = app.test_client()
+    join(other, full_name="Someone Else", student_number="DNCABC123")  # same default email as the first member
+    assert kinds(app)[-1] == ("join.known_email", 1, None)
+
+
+def test_asking_for_a_login_email_is_recorded_only_for_a_known_member(app, client, sent):
+    join(client)
+    other = app.test_client()
+    other.post("/login", data={"email": "sam@example.com", "csrf": csrf_of(other, "/login")})
+    other.post("/login", data={"email": "nobody@example.com", "csrf": csrf_of(other, "/login")})
+    assert kinds(app)[-1] == ("login.requested", 1, None) and [k[0] for k in kinds(app)].count("login.requested") == 1
+
+
+def test_logging_in_by_code_records_the_failures_and_the_login(app, client, sent):
+    join(client)
+    other = app.test_client()
+    other.post("/login", data={"email": "sam@example.com", "csrf": csrf_of(other, "/login")})
+    data = {"email": "sam@example.com", "csrf": csrf_of(other, "/login")}
+    other.post("/login/code", data={**data, "code": "000000"})
+    other.post("/login/code", data={**data, "code": "12"})
+    other.post("/login/code", data={**data, "code": code_in(sent)})
+    got = kinds(app)[2:]  # after joined and the login that joining starts
+    assert [g[0] for g in got] == ["login.requested", "login.code_failed", "login.code_failed", "email.confirmed",
+                                   "member.logged_in"]
+    assert [g[2] for g in got if g[0] == "login.code_failed"] == [{"reason": "wrong_code"}, {"reason": "not_six_digits"}]
+    assert got[-1] == ("member.logged_in", 1, {"method": "code"})
+
+
+def test_logging_in_by_link_is_recorded_with_that_method(app, client, sent):
+    join(client)
+    other = app.test_client()
+    other.post("/login", data={"email": "sam@example.com", "csrf": csrf_of(other, "/login")})
+    other.post(f"/login/{link_in(sent)}", data={"csrf": csrf_of(other, "/login")})
+    assert kinds(app)[-1] == ("member.logged_in", 1, {"method": "link"})
+    assert ("email.confirmed", 1, None) in kinds(app)
+
+
+def test_logging_out_is_recorded(app, client, sent):
+    join(client)
+    client.post("/logout", data={"csrf": csrf_of(client, "/me")})
+    assert kinds(app)[-1] == ("member.logged_out", 1, None)
+
+
+def test_saving_your_details_records_which_fields_changed_not_their_values(app, client, sent):
+    join(client)
+    data = {"csrf": csrf_of(client, "/me"), "full_name": "Samantha Dancer", "kind": "student", "student_number": "dncsam001",
+            "phone": "082 999 0000", "level": "gold", "role": "both"}
+    client.post("/me", data=data)
+    action, user, detail = kinds(app)[-1]
+    assert (action, user) == ("member.profile_saved", 1) and sorted(detail["fields"]) == ["full_name", "level", "phone"]
+    assert "Samantha" not in json.dumps(detail) and "082" not in json.dumps(detail)
+    client.post("/me", data={**data, "csrf": csrf_of(client, "/me")})  # nothing changed this time
+    assert kinds(app)[-1] == ("member.profile_saved", 1, {"fields": []})
+
+
+def test_dismissing_the_reminders_banner_is_recorded(app, client, sent):
+    join(client)
+    client.post("/reminders/dismiss", data={"csrf": csrf_of(client, "/me"), "next": "/"})
+    assert kinds(app)[-1] == ("reminders.dismissed", 1, None)
+
+
+def test_adding_and_viewing_a_proof_are_recorded_while_uploads_are_on(app, client, sent):
+    join(client, proof=png())
+    assert ("member.proof_added", 1, None) in kinds(app)
+    client.get("/me/proof")
+    assert kinds(app)[-1] == ("member.proof_viewed", 1, None)
