@@ -10,7 +10,7 @@ member's action; in tests it raises, so a wrong action code or detail key is cau
 """
 import json
 import logging
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 
 import click
 from flask import current_app
@@ -57,6 +57,37 @@ ACTIONS = {
     "admin.group_removed": ("Removed a group", ("group_id",)),
     "admin.photos_deleted": ("Deleted photos", ("ids",)),
 }
+
+# How the audit screen's action filter groups the actions: key -> (label, the action codes in it). Every action is in one group.
+GROUPS = {
+    "logins": ("Logins", ("member.logged_in", "member.logged_out", "login.requested", "login.code_failed", "email.confirmed")),
+    "members": ("Members' own changes", ("member.joined", "join.known_email", "member.profile_saved", "member.proof_added",
+                                         "member.proof_viewed", "reminders.dismissed")),
+    "likes": ("Likes", ("photo.liked", "photo.unliked")),
+    "admin": ("Admin actions", tuple(a for a in ACTIONS if a.startswith("admin."))),
+}
+
+SAST = timezone(timedelta(hours=2))  # South African time: UTC+2, no daylight saving
+
+
+def when(ts):
+    """A stored UTC timestamp as South African time, for display."""
+    return datetime.strptime(ts, "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC).astimezone(SAST)
+
+
+def describe(detail):
+    """An event's detail as one short readable line: 'fields: level, phone · album: oweek'."""
+    parts = []
+    for key, value in (detail or {}).items():
+        if isinstance(value, list):
+            shown = ", ".join(map(str, value[:8])) + (f" (+{len(value) - 8} more)" if len(value) > 8 else "")
+        elif isinstance(value, dict):
+            shown = ", ".join(f"{k}={v}" for k, v in value.items())
+        else:
+            shown = str(value)
+        parts.append(f"{key.replace('_', ' ')}: {shown}")
+    return " · ".join(parts)
+
 
 _CURRENT = object()  # "the member making this request"
 

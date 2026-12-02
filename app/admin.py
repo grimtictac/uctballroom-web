@@ -4,7 +4,9 @@ Admins are members with `users.admin` set ('admin', or the one 'super'; see migr
 no separate login. The only auth check is `g.admin`, and everything here answers 404 to anyone who
 is not an admin. CSRF is checked app-wide (app/security.py).
 """
+import json
 import logging
+from datetime import date
 from functools import wraps
 
 from flask import (
@@ -20,7 +22,7 @@ from flask import (
 from flask_login import current_user
 
 from . import accounts, people
-from .audit import record_event
+from .audit import ACTIONS, GROUPS, describe, record_event, when
 from .db import get_db
 from .gallery import queries
 from .gallery.routes import best_width, photo_url
@@ -244,6 +246,54 @@ def featured_data(conn, album):
 def albums():
     """Every album, in the order the public page uses; drag the rows to reorder. Each links to its edit page."""
     return render_template("admin/albums.html", albums=queries.list_albums(get_db(), exclude=""))
+
+
+AUDIT_PAGE = 100
+
+
+@bp.get("/admin/audit")
+def audit():
+    """What members and admins did, newest first: filter by member (as the actor, or what an admin did to them), by
+    action and by date (South African time). Events are kept for 90 days (app/audit.py)."""
+    member = (request.args.get("member") or "").strip()
+    action = request.args.get("action") or ""
+    since, until = request.args.get("from") or "", request.args.get("to") or ""
+    before = request.args.get("before", type=int)
+    where, args = [], []
+    if member:
+        like = "%" + member.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        ids = "SELECT id FROM users WHERE id = ? OR full_name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\'"
+        where.append(f"(e.user_id IN ({ids}) OR (e.target_type = 'member' AND e.target_id IN ({ids})))")
+        args += [int(member) if member.isdigit() else -1, like, like] * 2
+    if action.startswith("group:") and action[6:] in GROUPS:
+        codes = GROUPS[action[6:]][1]
+        where.append(f"e.action IN ({','.join('?' * len(codes))})")
+        args += codes
+    elif action in ACTIONS:
+        where.append("e.action = ?")
+        args.append(action)
+    for value, clause in ((since, "e.ts >= datetime(?, '-2 hours')"), (until, "e.ts < datetime(?, '+1 day', '-2 hours')")):
+        try:
+            date.fromisoformat(value)  # a real date in South African time (stored as UTC); anything else is ignored
+        except ValueError:
+            continue
+        where.append(clause)
+        args.append(value)
+    if before:
+        where.append("e.id < ?")
+        args.append(before)
+    rows = get_db().execute(
+        "SELECT e.*, u.full_name, u.email, t.full_name AS target_name FROM events e "
+        "LEFT JOIN users u ON u.id = e.user_id "
+        "LEFT JOIN users t ON e.target_type = 'member' AND t.id = e.target_id "
+        + ("WHERE " + " AND ".join(where) if where else "") + " ORDER BY e.id DESC LIMIT ?", [*args, AUDIT_PAGE + 1]).fetchall()
+    more = len(rows) > AUDIT_PAGE
+    rows = rows[:AUDIT_PAGE]
+    events = [{**dict(r), "when": when(r["ts"]), "label": ACTIONS.get(r["action"], (r["action"],))[0],
+               "text": describe(json.loads(r["detail"]) if r["detail"] else None)} for r in rows]
+    filters = {k: v for k, v in (("member", member), ("action", action), ("from", since), ("to", until)) if v}
+    return render_template("admin/audit.html", events=events, filters=filters, groups=GROUPS, actions=ACTIONS,
+                           older=rows[-1]["id"] if more else None)
 
 
 @bp.get("/admin/highlights")
