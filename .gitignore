@@ -2,6 +2,9 @@
 __pycache__/
 *.pyc
 .env
+# Copies and variants of .env (backups, per-environment files) hold secrets too; only the example is public
+.env.*
+!.env.example
 data/*.db
 data/*.db-*
 .pytest_cache/
