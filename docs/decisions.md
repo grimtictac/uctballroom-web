@@ -373,3 +373,41 @@ what an admin did to them), by action or group of actions, and by date, in South
 **Known gap.** If a member is deleted (#19), their events keep their text but the screen shows them as "not logged in".
 
 **Why.** One store that can be filtered and paged, with a copy in the journal, and strict action codes so the data stays tidy.
+
+## 2026-12-02 · What members look at (journeys), and the privacy notice
+
+**Context.** Before user testing the owner wants to know which albums people open, how far down an album they scroll and how long
+photos are on screen, above all whether the photos at the top of an album get more attention than those further down (#89). It
+should be self-hosted, tied to the member, cheap for the page, and the members should be told.
+
+**Decision: record it ourselves, on the events table.** Off-the-shelf analytics were rejected: the privacy-first ones are anonymous
+by design (no per-member trail) and the ones that can do photo-level attention need several gigabytes of RAM and several services
+(the droplet was set up with 512 MB). The audit's `events` table (app/audit.py) already ties events to members and has retention.
+
+**What is recorded**, only while `JOURNEYS_ENABLED=1`: the server notes each member's `view.*` (albums list, album, photo page,
+Highlights) with where they came from; the page (`journey.js`) sends one `visit.page` summary per visit when the member leaves or
+switches away: how far they got, how long each photo was on screen (a photo counts once it has been at least half visible for a
+third of a second, and the clock stops when the tab is hidden or the viewer covers the grid), how long they paused scrolling, time in
+the photo viewer, total time, zoom level and screen width. The server works out the album's true size and how far "furthest photo"
+is, and validates and caps everything the page sends. Admin pages are never recorded; an admin browsing member pages is recorded
+but marked, and the screens leave admins out unless asked. No IP address or user agent is stored.
+
+**Cost to the page.** Nothing is sent while scrolling: the browser's IntersectionObserver reports photos entering and leaving the
+screen, the scroll handler only writes a timestamp, and one `sendBeacon` goes out on leaving. Measured in a phone-sized Chromium on a
+150-photo album: no extra long tasks with it on compared with off.
+
+**Retention.** Browsing events 180 days, the audit 90 days (`flask prune-events --days --usage-days`, and the daily self-prune).
+
+**The screens.** `/admin/journeys`: per album, how often it was opened, by how many members, and how far and how long members
+typically looked through it. `/admin/journeys/albums/<slug>`: by block of ten photos, the share of visits that got that far and the
+average seconds each photo was on screen, filterable by photo size and phone or desktop, plus where visits came from and the most
+looked-at photos. `/admin/journeys/members/<id>`: one member's trail. All admin only.
+
+**Reading it.** Dozens of visits show a pattern, not proof. At the small photo size many photos are on screen at once, so time on
+screen is not attention: filter by size. Photos are in album order, so position and quality go together.
+
+**The privacy notice.** A `How we use your data` page (`/privacy`, linked from the footer) says what is recorded, why, who can see it
+and how long it is kept. The join form has a required tick box; the version and date a member accepted it are kept on the member
+(`PRIVACY_VERSION` in app/members.py); members who joined before it get a reminder in the banner until they read it. The text is a
+draft for the owner to edit, and `PRIVACY_CONTACT` sets the address for data requests. Recording should only be switched on once the
+notice is live. The audit (#23, #64) already records member actions, so the notice covers that too.
