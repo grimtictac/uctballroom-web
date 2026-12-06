@@ -468,3 +468,18 @@ too. Two server commands support it: `flask album-photos` and `flask update-phot
 
 **Not decided yet.** Making the originals private (nothing links them now, but their addresses can still be guessed from a thumbnail's);
 the whole-album and multi-select zips, the download rate limits, and parking sign-up and hiding likes are separate pieces.
+
+## 2026-12-06 · The re-process script shows what it is doing
+
+**Context.** The first full run of `deploy/reprocess_batch.py` (5,735 photos) had no overall progress or time estimate, sat silently while
+it asked the server about each album one at a time, hung for about an hour and a half when the computer went to sleep, and reported 32
+failed photos as "on the site but not in the folder".
+
+**Decision.** The script now asks the server about up to four albums at once, with a progress line and an estimate, and prints a table of
+what each album has (photos here, on the site, with the JPEG, still to do) before it asks to continue. On a terminal it keeps a live
+four-line meter: the current album, all files read with a bar and percent, the speed now and on average, time elapsed and left, bytes
+uploaded, and how many files were updated, already done, not on the site, or failed; messages scroll above it. In a log or pipe it prints
+one status line every 30 seconds and per album. If no photo finishes for four minutes it stops with a clear message (the network or the
+computer sleeping is the usual cause), records the photos that did finish, and says to run the command again; at the end it prints the exact
+command to re-run any album that had failures. A dry run now says what it *would* update and counts photos that already have their
+JPEG as done. Failed photos are counted as failed, not as missing from the folder.
