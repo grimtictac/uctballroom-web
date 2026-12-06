@@ -29,7 +29,7 @@
 <div id="tile-menu" class="tile-menu" popover x-data role="menu" aria-label="Photo options">
   <button type="button" role="menuitem" @click="$store.menu.toggleLike()" x-text="$store.menu.liked() ? 'Unlike' : 'Like'">Like</button>
   <button type="button" role="menuitem" @click="$store.menu.select()">Select</button>
-  <a role="menuitem" :href="$store.menu.original" target="_blank" rel="noopener" download @click="$store.menu.hide()">Download original</a>
+  <a role="menuitem" :href="$store.menu.download" target="_blank" rel="noopener" download @click="$store.menu.hide()">Download photo</a>
 </div>
 {% endif %}
 {% include "gallery/_sentinel.html" %}

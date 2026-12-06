@@ -36,6 +36,14 @@ def photo_srcset(photo):
     return ", ".join(f"{photo_url(photo, w)} {w}w" for w in variants_of(photo))
 
 
+def viewer_url(photo):
+    """The image the photo viewer shows and the download button gives: the photo's JPEG, named for its album and photo. A photo
+    that does not have one yet falls back to its largest WebP."""
+    if photo["viewer_name"]:
+        return get_storage().public_url(f"{photo['base_key']}/{photo['viewer_name']}")
+    return photo_url(photo, best_width(photo, 1600))
+
+
 def original_url(photo):
     return get_storage().public_url(f"{photo['base_key']}/original.{photo['original_ext']}")
 
@@ -58,6 +66,7 @@ def helpers():
         "photo_srcset": photo_srcset,
         "best_width": best_width,
         "original_url": original_url,
+        "viewer_url": viewer_url,
         "row_height": ROW_HEIGHT,
     }
 

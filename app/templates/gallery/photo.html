@@ -37,7 +37,7 @@
 {% endif %}
 <nav class="photo-nav">
   {% if prev_id %}<a href="{{ url_for('gallery.photo', photo_id=prev_id) }}">&larr; Previous</a>{% else %}<span></span>{% endif %}
-  <a href="{{ original_url(photo) }}" download>Download original</a>
+  <a href="{{ viewer_url(photo) }}" download>Download photo</a>
   {% if next_id %}<a href="{{ url_for('gallery.photo', photo_id=next_id) }}">Next &rarr;</a>{% else %}<span></span>{% endif %}
 </nav>
 {% endblock %}

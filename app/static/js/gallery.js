@@ -100,14 +100,14 @@ if (grid) {
       order: 8,
       isButton: true,
       tagName: "a",
-      title: "Download original",
-      ariaLabel: "Download original",
+      title: "Download photo",
+      ariaLabel: "Download photo",
       html: svg("M20.5 14.3 17.1 18V10h-2.2v8l-3.4-3.7-1.6 1.5L16 22.2l6.1-6.4zM25 24H7v2h18z"),
       onInit: (el, pswp) => {
         el.target = "_blank";
         el.rel = "noopener";
         el.setAttribute("download", "");
-        pswp.on("change", () => { el.href = tileData(pswp).original || "#"; });
+        pswp.on("change", () => { el.href = tileData(pswp).download || "#"; });
       },
     });
 
