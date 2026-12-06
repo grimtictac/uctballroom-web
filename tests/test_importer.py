@@ -26,10 +26,12 @@ def test_import_folder(app, tmp_path):
     assert summary == {"imported": 2, "skipped": 0, "failed": 1}
     rows = conn.execute("SELECT * FROM photos ORDER BY taken_at").fetchall()
     assert [r["taken_at"][:10] for r in rows] == ["2025-03-01", "2025-03-02"]
-    assert rows[0]["credit"] == "Sam" and rows[0]["variants"] == "400,800"
+    assert rows[0]["credit"] == "Sam" and rows[0]["variants"] == "320,400,800"
     base = rows[0]["base_key"]
     assert base.startswith("albums/o-week/")
-    assert {f"{base}/400.webp", f"{base}/800.webp", f"{base}/original.jpg"} <= set(client.objects)
+    assert {f"{base}/320.webp", f"{base}/400.webp", f"{base}/800.webp", f"{base}/original.jpg"} <= set(client.objects)
+    assert rows[0]["viewer_name"].startswith("o-week_") and rows[0]["viewer_name"].endswith(".jpg")
+    assert f"{base}/{rows[0]['viewer_name']}" in client.objects
     album = conn.execute("SELECT * FROM albums WHERE slug = 'o-week'").fetchone()
     assert album["title"] == "O-Week" and album["cover_photo_id"] == rows[0]["id"]
 
@@ -122,3 +124,43 @@ def test_server_side_import_uses_the_readable_key_and_download_name(app, tmp_pat
     base = conn.execute("SELECT base_key FROM photos").fetchone()[0]
     assert base.startswith("albums/o-week/p0-") and len(base.rsplit("-", 1)[1]) == 8
     assert client.objects[f"{base}/original.jpg"]["ContentDisposition"].startswith('attachment; filename="p0.jpg"')
+
+
+# ---- the viewer file name and the re-process commands --------------------------------------------------------------
+
+def test_the_viewer_file_is_named_for_its_album_and_photo_so_it_is_unique_anywhere():
+    from app.importer import viewer_name
+    assert viewer_name("medals26-beginners", "11-20-22-000_106A2561.jpg", "ab" * 32) == "medals26-beginners_11-20-22-000_106A2561.jpg"
+    assert viewer_name("a", "My photo (1).JPG", "cd" * 32) == "a_My_photo_1.jpg"  # cleaned like the folder name
+    assert viewer_name("a", None, "ef" * 32) == "a_efefefef.jpg"  # no file name known: the content fingerprint
+    assert viewer_name("a", "x.jpg", "00" * 32) != viewer_name("b", "x.jpg", "00" * 32)  # the same file in two albums
+
+
+def test_album_photos_lists_what_the_re_process_needs(app, tmp_path):
+    import json
+
+    folder, _client, storage, conn = setup(app, tmp_path)
+    import_folder(conn, storage, folder, "o-week", "O-Week")
+    conn.execute("UPDATE photos SET viewer_name = NULL WHERE id = 1")
+    conn.commit()
+    out = json.loads(app.test_cli_runner().invoke(args=["album-photos", "o-week"]).output)
+    assert out["exists"] and len(out["photos"]) == 2
+    assert set(out["photos"][0]) == {"sha256", "base_key", "variants", "viewer_name"}
+    assert [p["viewer_name"] is None for p in sorted(out["photos"], key=lambda p: p["base_key"])].count(True) == 1
+    assert json.loads(app.test_cli_runner().invoke(args=["album-photos", "nope"]).output)["exists"] is False
+
+
+def test_update_photos_records_new_sizes_and_viewer_files_by_fingerprint(app, tmp_path):
+    import json
+
+    folder, _client, storage, conn = setup(app, tmp_path)
+    import_folder(conn, storage, folder, "o-week", "O-Week")
+    sha = conn.execute("SELECT source_sha256 FROM photos ORDER BY id LIMIT 1").fetchone()[0]
+    lines = "\n".join(json.dumps(r) for r in (
+        {"sha256": sha, "variants": "320,400,800,1600", "viewer_name": "o-week_new.jpg"},
+        {"sha256": "0" * 64, "variants": "400", "viewer_name": "x.jpg"}))
+    result = app.test_cli_runner().invoke(args=["update-photos", "--album", "o-week"], input=lines)
+    assert "updated 1, not found 1" in result.output
+    row = conn.execute("SELECT variants, viewer_name FROM photos WHERE source_sha256 = ?", (sha,)).fetchone()
+    assert (row["variants"], row["viewer_name"]) == ("320,400,800,1600", "o-week_new.jpg")
+    assert app.test_cli_runner().invoke(args=["update-photos", "--album", "nope"], input="").exit_code != 0
