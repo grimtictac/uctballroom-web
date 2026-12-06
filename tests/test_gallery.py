@@ -141,7 +141,8 @@ def test_photo_page(gallery, client):
     assert "Caption 2" in html and "Photo: Sam" in html and "2027-02-20" in html
     assert 'property="og:image" content="https://cdn.example/albums/oweek/k2/800.webp"' in html
     assert 'href="/photo/2"' in html and 'href="/photo/4"' in html
-    assert "albums/oweek/k2/original.jpg" in html
+    assert 'href="https://cdn.example/albums/oweek/k2/800.webp" download>Download photo</a>' in html  # no JPEG yet: the largest webp
+    assert "original.jpg" not in html  # the original is no longer linked from any page
     assert client.get("/photo/999").status_code == 404
 
 
@@ -161,10 +162,12 @@ def test_album_page_wires_lightbox(gallery, client):
     html = client.get("/albums/oweek").text
     assert "vendor/photoswipe/photoswipe.css" in html and "js/gallery.js" in html
     assert 'data-photo-id="1"' in html and 'data-page="/photo/1"' in html
-    assert 'data-original="https://cdn.example/albums/oweek/k0/original.jpg"' in html
     assert 'data-caption="Caption 0"' in html and 'data-credit="Sam"' in html
+    # no JPEG yet for these photos: the viewer and the download use the largest WebP, and no page links an original
+    assert 'data-download="https://cdn.example/albums/oweek/k0/800.webp"' in html
     assert 'data-pswp-src="https://cdn.example/albums/oweek/k0/800.webp"' in html
     assert 'data-pswp-width="800"' in html and 'data-pswp-height="533"' in html
+    assert "original.jpg" not in html and "data-original" not in html
 
 
 def test_an_album_page_has_the_position_rail_with_the_total(gallery, client):
@@ -229,3 +232,37 @@ def test_the_size_script_keeps_your_place_and_saves_the_choice(gallery, client):
     js = client.get("/static/js/zoom.js").text
     assert "document.cookie = `zoom=" in js and 'behavior: "instant"' in js and "zoom-changed" in js
     assert 'img.sizes =' in js
+
+
+def give_viewer_jpegs(gallery, width=1200):
+    conn = db.connect(gallery.config["DATABASE"])
+    conn.execute("UPDATE photos SET viewer_name = 'oweek_Shot_' || id || '.jpg', variants = '320,400,800,1600', width = ?, height = ?",
+                 (width, width * 2 // 3))
+    conn.commit()
+    conn.close()
+
+
+def test_the_viewer_and_every_download_use_the_jpeg_once_a_photo_has_one(gallery, client):
+    give_viewer_jpegs(gallery, width=3000)
+    html = client.get("/albums/oweek").text
+    assert 'data-pswp-src="https://cdn.example/albums/oweek/k0/oweek_Shot_1.jpg"' in html
+    assert 'data-download="https://cdn.example/albums/oweek/k0/oweek_Shot_1.jpg"' in html
+    assert 'data-pswp-width="1600"' in html and 'data-pswp-height="1067"' in html  # a JPEG is never wider than 1600
+    assert "original.jpg" not in html
+    photo = client.get("/photo/1").text
+    assert 'href="https://cdn.example/albums/oweek/k0/oweek_Shot_1.jpg" download>Download photo</a>' in photo
+    assert "original.jpg" not in photo and "Download original" not in photo
+
+
+def test_a_narrow_photo_has_a_jpeg_as_wide_as_itself(gallery, client):
+    give_viewer_jpegs(gallery, width=900)
+    html = client.get("/albums/oweek").text
+    assert 'data-pswp-width="900"' in html and 'data-pswp-height="600"' in html
+
+
+def test_the_320_px_file_is_offered_to_the_grid(gallery, client):
+    give_viewer_jpegs(gallery, width=3000)
+    html = client.get("/albums/oweek").text
+    assert "k0/320.webp 320w" in html and "k0/1600.webp 1600w" in html
+    client.set_cookie("zoom", "small")
+    assert 'sizes="99px"' in client.get("/albums/oweek").text  # at that size the browser picks the 320 px file

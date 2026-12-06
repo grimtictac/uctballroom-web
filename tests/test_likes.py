@@ -249,7 +249,7 @@ def test_members_get_the_photo_menu_and_the_grid_listens_for_a_hold(photos, memb
     html = member.get("/albums/oweek").text
     menu = re.search(r'<div id="tile-menu".*?</div>', html, re.DOTALL).group(0)
     assert "popover" in menu and "$store.menu.toggleLike()" in menu and "$store.menu.select()" in menu
-    assert "Download original" in menu and ":href=\"$store.menu.original\"" in menu
+    assert "Download photo" in menu and ":href=\"$store.menu.download\"" in menu
     grid = re.search(r'<div id="grid"[^>]*>', html, re.DOTALL).group(0)
     for handler in ('@pointerdown="pressStart($event)"', '@pointermove="pressMove($event); hover($event)"', '@pointerup="cancel()"',
                     '@pointercancel="cancel()"', '@contextmenu="onContextMenu($event)"'):

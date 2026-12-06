@@ -29,7 +29,7 @@ def exif_of(data):
 def test_variants_and_dimensions():
     p = process(make_jpeg((2000, 1000)))
     assert (p.width, p.height) == (2000, 1000)
-    assert sorted(p.variants) == [400, 800, 1600]
+    assert sorted(p.variants) == [320, 400, 800, 1600]
     for w, blob in p.variants.items():
         im = Image.open(io.BytesIO(blob))
         assert im.format == "WEBP" and im.size == (w, w // 2)
@@ -37,7 +37,7 @@ def test_variants_and_dimensions():
 
 def test_never_upscales():
     p = process(make_jpeg((600, 400)))
-    assert sorted(p.variants) == [400]
+    assert sorted(p.variants) == [320, 400]
     p = process(make_jpeg((300, 200)))
     assert sorted(p.variants) == [300]
 
@@ -75,7 +75,7 @@ def test_png_supported():
     buf = io.BytesIO()
     Image.new("RGB", (900, 600)).save(buf, "PNG")
     p = process(buf.getvalue())
-    assert p.original_ext == "png" and sorted(p.variants) == [400, 800]
+    assert p.original_ext == "png" and sorted(p.variants) == [320, 400, 800]
 
 
 def test_placeholder_is_small_data_uri():
@@ -87,3 +87,57 @@ def test_placeholder_is_small_data_uri():
 def test_rejects_garbage():
     with pytest.raises(UnsupportedImage):
         process(b"not an image")
+
+
+# ---- the viewer JPEG: what the photo viewer shows and what people download -----------------------------------------
+
+def test_the_viewer_image_is_a_1600_px_progressive_jpeg_without_metadata():
+    p = process(make_jpeg((3000, 2000), gps=True))
+    im = Image.open(io.BytesIO(p.viewer))
+    assert im.format == "JPEG" and im.size == (1600, 1067)
+    assert im.info.get("progressive") or im.info.get("progression")
+    assert len(im.getexif()) == 0  # no date taken, no GPS: nothing but pixels (and the colour profile if there is one)
+
+
+def test_the_viewer_image_is_never_upscaled():
+    p = process(make_jpeg((900, 600)))
+    assert Image.open(io.BytesIO(p.viewer)).size == (900, 600)
+
+
+def test_the_viewer_image_has_the_orientation_applied():
+    p = process(make_jpeg((2000, 1000), orientation=6))  # a wide photo that is displayed turned on its side
+    w, h = Image.open(io.BytesIO(p.viewer)).size
+    assert h > w and (p.width, p.height) == (1000, 2000)  # the viewer image is tall, like the photo on screen
+
+
+def test_the_viewer_image_is_made_from_the_original_at_quality_85_and_is_larger_than_the_webp_copy():
+    img = Image.effect_noise((2400, 1600), 60).convert("RGB")
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=95)
+    p = process(buf.getvalue())
+    assert p.viewer[:3] == b"\xff\xd8\xff"  # a JPEG
+    assert len(p.viewer) > len(p.variants[1600])  # the cost we accepted: bigger than the webp copy
+
+
+def test_a_png_with_transparency_goes_on_white_in_the_viewer_jpeg():
+    img = Image.new("RGBA", (800, 600), (255, 0, 0, 0))  # fully transparent
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    out = Image.open(io.BytesIO(process(buf.getvalue()).viewer)).convert("RGB")
+    r, g, b = out.getpixel((10, 10))
+    assert min(r, g, b) > 240  # white, not black
+
+
+def test_the_colour_profile_is_kept():
+    from PIL import ImageCms
+    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    img = Image.new("RGB", (2000, 1000), (10, 120, 200))
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", icc_profile=profile)
+    assert Image.open(io.BytesIO(process(buf.getvalue()).viewer)).info.get("icc_profile") == profile
+
+
+def test_the_re_process_can_ask_for_only_the_new_sizes_and_no_viewer():
+    p = process(make_jpeg((3000, 2000)), sizes=(320,), viewer=False)
+    assert sorted(p.variants) == [320] and p.viewer is None
+    assert process(make_jpeg((200, 100)), sizes=(320,), viewer=False).variants == {}  # too small: nothing to add

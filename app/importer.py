@@ -33,12 +33,22 @@ def get_or_create_album(conn, slug, title=None, event_date=None):
     return cur.lastrowid
 
 
+def clean_stem(filename):
+    """A file name without its extension, safe to put in a key or a download name."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", Path(filename).stem).strip("._-")[:80] or "photo"
+
+
+def viewer_name(slug, filename, sha):
+    """The viewer JPEG's file name: the album first, so every file name is unique wherever it ends up (a download, a zip, a
+    phone's gallery): medals26-beginners_11-20-22-000_106A2561.jpg."""
+    return f"{slug}_{clean_stem(filename) if filename else sha[:8]}.jpg"
+
+
 def photo_base_key(slug, filename, sha):
     """Readable, collision-proof folder for one photo: the cleaned file name plus a short content
     fingerprint, e.g. albums/iv26-medals/08-37-45-000_IMG_3662-6cef721b. A re-exported file gets a new
     key (the files are cached as immutable) and re-importing the same file lands on the same key."""
-    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(filename).stem).strip("._-")[:80] or "photo"
-    return f"albums/{slug}/{stem}-{sha[:8]}"
+    return f"albums/{slug}/{clean_stem(filename)}-{sha[:8]}"
 
 
 def download_disposition(filename):
@@ -47,19 +57,29 @@ def download_disposition(filename):
     return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
 
 
-def record_of(p, base_key, sha, sort_order):
+def record_of(p, base_key, sha, sort_order, viewer_file=None):
     """The database fields of a processed photo (also the wire format for register-photos)."""
     return {"base_key": base_key, "width": p.width, "height": p.height, "taken_at": p.taken_at,
             "placeholder": p.placeholder, "original_ext": p.original_ext,
-            "variants": ",".join(map(str, p.variants)), "sha256": sha, "sort_order": sort_order}
+            "variants": ",".join(map(str, p.variants)), "sha256": sha, "sort_order": sort_order,
+            "viewer_name": viewer_file if p.viewer else None}
 
 
-def upload_photo(storage, base_key, p, filename=None):
-    """Upload every variant plus the original. Returns the bytes sent."""
+def upload_viewer(storage, base_key, viewer_file, data):
+    """Upload a photo's viewer JPEG. It downloads under its own name when opened directly (the download button), and is shown
+    as an ordinary image in the viewer. Returns the bytes sent."""
+    storage.upload(f"{base_key}/{viewer_file}", data, "image/jpeg", content_disposition=download_disposition(viewer_file))
+    return len(data)
+
+
+def upload_photo(storage, base_key, p, filename=None, viewer_file=None):
+    """Upload every variant, the viewer JPEG and the original. Returns the bytes sent."""
     sent = 0
     for width, blob in p.variants.items():
         storage.upload(f"{base_key}/{width}.webp", blob, "image/webp")
         sent += len(blob)
+    if p.viewer and viewer_file:
+        sent += upload_viewer(storage, base_key, viewer_file, p.viewer)
     storage.upload(f"{base_key}/original.{p.original_ext}", p.original, CONTENT_TYPE[p.original_ext],
                    content_disposition=download_disposition(filename) if filename else None)
     return sent + len(p.original)
@@ -69,10 +89,11 @@ def insert_photo(conn, album_id, rec, credit=None):
     """Insert one photo row (and make it the album cover if the album has none). Commits."""
     cur = conn.execute(
         """INSERT INTO photos (album_id, base_key, width, height, credit, taken_at,
-                               placeholder, original_ext, variants, source_sha256, sort_order)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                               placeholder, original_ext, variants, source_sha256, sort_order, viewer_name)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (album_id, rec["base_key"], rec["width"], rec["height"], credit, rec["taken_at"],
-         rec["placeholder"], rec["original_ext"], rec["variants"], rec["sha256"], rec["sort_order"]),
+         rec["placeholder"], rec["original_ext"], rec["variants"], rec["sha256"], rec["sort_order"],
+         rec.get("viewer_name")),
     )
     conn.execute(
         "UPDATE albums SET cover_photo_id = ? WHERE id = ? AND cover_photo_id IS NULL",
@@ -94,9 +115,10 @@ def import_photo(conn, storage, album_id, album_slug, data, credit=None, sort_or
 
     p = process(data)
     base_key = photo_base_key(album_slug, filename, sha) if filename else f"albums/{album_slug}/{secrets.token_hex(6)}"
+    viewer_file = viewer_name(album_slug, filename, sha)
     try:
-        upload_photo(storage, base_key, p, filename)
-        return insert_photo(conn, album_id, record_of(p, base_key, sha, sort_order), credit)
+        upload_photo(storage, base_key, p, filename, viewer_file)
+        return insert_photo(conn, album_id, record_of(p, base_key, sha, sort_order, viewer_file), credit)
     except Exception:
         conn.rollback()
         storage.delete_prefix(base_key)  # don't leave orphaned files behind
@@ -198,3 +220,51 @@ def register_photos_cmd(slug, title):
     finally:
         conn.close()
     click.echo(f"registered {registered}, skipped {skipped}")
+
+
+@click.command("album-photos")
+@click.argument("slug")
+@with_appcontext
+def album_photos_cmd(slug):
+    """Print JSON listing an album's photos (fingerprint, folder, sizes, viewer file) and the storage settings, for the
+    local re-process (deploy/reprocess_batch.py)."""
+    cfg = current_app.config
+    conn = dbmod.connect(cfg["DATABASE"])
+    try:
+        row = conn.execute("SELECT id FROM albums WHERE slug = ?", (slug,)).fetchone()
+        photos = []
+        if row:
+            photos = [{"sha256": r["source_sha256"], "base_key": r["base_key"], "variants": r["variants"],
+                       "viewer_name": r["viewer_name"]}
+                      for r in conn.execute("SELECT source_sha256, base_key, variants, viewer_name FROM photos "
+                                            "WHERE album_id = ? AND source_sha256 IS NOT NULL", (row["id"],))]
+    finally:
+        conn.close()
+    click.echo(json.dumps({"exists": bool(row), "photos": photos, "bucket": cfg.get("SPACES_BUCKET"),
+                           "region": cfg.get("SPACES_REGION"), "prefix": cfg.get("SPACES_PREFIX", "")}))
+
+
+@click.command("update-photos")
+@click.option("--album", "slug", required=True)
+@with_appcontext
+def update_photos_cmd(slug):
+    """Record new sizes and viewer files for photos already in an album (their files are already uploaded). Reads JSON lines
+    from stdin: {"sha256", "variants", "viewer_name"}."""
+    conn = dbmod.connect(current_app.config["DATABASE"])
+    updated = missing = 0
+    try:
+        row = conn.execute("SELECT id FROM albums WHERE slug = ?", (slug,)).fetchone()
+        if not row:
+            raise click.ClickException(f"No album {slug}")
+        for line in sys.stdin:
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            n = conn.execute("UPDATE photos SET variants = ?, viewer_name = ? WHERE album_id = ? AND source_sha256 = ?",
+                             (rec["variants"], rec["viewer_name"], row["id"], rec["sha256"])).rowcount
+            updated += n
+            missing += 0 if n else 1
+        conn.commit()
+    finally:
+        conn.close()
+    click.echo(f"updated {updated}, not found {missing}")

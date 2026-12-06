@@ -436,3 +436,35 @@ wording says. The site cannot yet tell which photos a member appears in: only co
 (photo_tags exists, with no screen) would let it warn when a photo includes someone who said no.
 
 **Not built yet.** A request form for "remove my account and data" and "remove photos of me" (with a per-photo button), and the member-deletion tool (#19).
+
+## 2026-12-06 · A viewer JPEG for every photo, a 320 px size, and re-processing without re-uploading
+
+**Context.** Sign-up is parked: albums are public, members post their favourite photos to a WhatsApp group, so people must be able to
+download or save photos easily (#41). The viewer showed a `1600.webp`, so a long-press "save image" gave an oddly named WebP that
+some phones and WhatsApp may not treat as a normal photo, and the web-size files had no useful names. The zoomed-out grid (#82) also
+wanted a smaller image.
+
+**Decision.** Each photo gets one more file: a **viewer JPEG**, 1600 px wide (never upscaled), quality 85, progressive, made from the
+**original** (not from the WebP), orientation applied, with EXIF and GPS removed (only the colour profile is kept). It is stored in the
+photo's own folder as `<album-slug>_<photo-name>.jpg` (the album first, so a name is unique wherever it ends up) with an `attachment`
+download header, so the download button saves it under that name while the viewer shows it as an ordinary image. The viewer, the
+download button, the photo page and the long-press menu all use it, so one file does all four jobs; the album zips (#41) will contain it
+too. A photo without one yet falls back to its largest WebP. No page links an original any more. The grid keeps WebP (smaller, and every
+visitor loads dozens): the existing 400, 800 and 1600 px files are untouched and a **320 px WebP** is added for the zoomed-out view. The
+blurry preview stays a WebP.
+
+**What it costs.** Measured on 16 real photos from the live originals: the JPEG averages about 437 KB against 304 KB for the largest
+WebP (about 44% more), the 320 px file about 25 KB, against originals averaging 11 MB in that sample (5.3 MB across all albums). That
+is paid only when a photo is opened in the viewer or downloaded, never for the grid. Storage grows by about 2.8 GB across the 6,034
+photos in `albums/all-albums.tsv`.
+
+**How existing photos are done without re-uploading anything big.** `deploy/reprocess_batch.py` reads each photo from the originals on
+disk, matches it to the site's row by content (so renamed files are fine), makes only the 320 px WebP and the JPEG (about 0.4 s a photo
+on one core, against 1.0 s for the full old pipeline), uploads just those, and updates the row (`variants`, `viewer_name`). The originals
+are not read from or written to the Space and the old files are not overwritten, because the new files have new names; an album switches
+over when its row is updated, so the live site works throughout. It is safe to re-run (photos with a JPEG are skipped, `--force` redoes
+them) and has `--dry-run`. Albums not on the site yet are imported normally with `deploy/import_batch.py`, which now makes the new files
+too. Two server commands support it: `flask album-photos` and `flask update-photos`.
+
+**Not decided yet.** Making the originals private (nothing links them now, but their addresses can still be guessed from a thumbnail's);
+the whole-album and multi-select zips, the download rate limits, and parking sign-up and hiding likes are separate pieces.

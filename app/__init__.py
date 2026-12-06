@@ -10,7 +10,13 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from . import accounts, db, security
 from .accounts import login_manager
 from .audit import prune_events_cmd
-from .importer import album_state_cmd, import_album_cmd, register_photos_cmd
+from .importer import (
+    album_photos_cmd,
+    album_state_cmd,
+    import_album_cmd,
+    register_photos_cmd,
+    update_photos_cmd,
+)
 from .migrate import migrate
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -70,7 +76,7 @@ def create_app(test_config=None):
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)  # Caddy is the one proxy in front
     app.teardown_appcontext(db.close_db)
     login_manager.init_app(app)
-    for cmd in (import_album_cmd, album_state_cmd, register_photos_cmd, prune_events_cmd):
+    for cmd in (import_album_cmd, album_state_cmd, register_photos_cmd, album_photos_cmd, update_photos_cmd, prune_events_cmd):
         app.cli.add_command(cmd)
 
     @app.cli.command("migrate")

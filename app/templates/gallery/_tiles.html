@@ -7,12 +7,13 @@
 {% endif %}
 {% set ar = p.width / p.height %}
 {% set big = best_width(p, 1600) %}
+{% set vw = ([p.width, 1600] | min) if p.viewer_name else (big if big <= p.width else p.width) %}
 <a class="tile" href="{{ url_for('gallery.photo', photo_id=p.id) }}"{% if current_user.is_authenticated %} x-data :class="{ 'is-picked': $store.selection.has({{ p.id }}) }"{% endif %}
    style="--ar: {{ '%.4f' % ar }}; background-image: url('{{ p.placeholder }}')"
    data-photo-id="{{ p.id }}" data-page="{{ url_for('gallery.photo', photo_id=p.id) }}"
-   data-original="{{ original_url(p) }}" data-caption="{{ p.caption or '' }}" data-credit="{{ p.credit or '' }}"
-   data-pswp-src="{{ photo_url(p, big) }}" data-pswp-width="{{ big if big <= p.width else p.width }}"
-   data-pswp-height="{{ ((big if big <= p.width else p.width) / ar) | round | int }}">
+   data-download="{{ viewer_url(p) }}" data-caption="{{ p.caption or '' }}" data-credit="{{ p.credit or '' }}"
+   data-pswp-src="{{ viewer_url(p) }}" data-pswp-width="{{ vw }}"
+   data-pswp-height="{{ (vw / ar) | round | int }}">
   <img src="{{ photo_url(p, best_width(p, 400)) }}" srcset="{{ photo_srcset(p) }}"
        sizes="{{ (ar * row_height * zoom_factor) | round | int }}px"
        width="{{ p.width }}" height="{{ p.height }}" loading="{{ 'eager' if loop.index <= (eager_top or 0) else 'lazy' }}"{% if loop.index <= 4 and eager_top %} fetchpriority="high"{% endif %} decoding="async"

@@ -332,18 +332,19 @@ def init_worker(cfg):
 def work(job):
     """Process and upload one photo. Returns {"record", "sent"} or {"error"}; never raises."""
     from app.images import process
-    from app.importer import photo_base_key, record_of, upload_photo
+    from app.importer import photo_base_key, record_of, upload_photo, viewer_name
 
     path, slug, sha, sort_order = job
     base_key = photo_base_key(slug, Path(path).name, sha)
+    viewer_file = viewer_name(slug, Path(path).name, sha)
     try:
         p = process(Path(path).read_bytes())
         try:
-            sent = upload_photo(_storage, base_key, p, Path(path).name)
+            sent = upload_photo(_storage, base_key, p, Path(path).name, viewer_file)
         except Exception:
             _storage.delete_prefix(base_key)  # no orphaned files from a half-uploaded photo
             raise
-        return {"name": Path(path).name, "record": record_of(p, base_key, sha, sort_order), "sent": sent}
+        return {"name": Path(path).name, "record": record_of(p, base_key, sha, sort_order, viewer_file), "sent": sent}
     except Exception as e:  # noqa: BLE001 - report any failure for this photo and carry on
         return {"name": Path(path).name, "error": f"{type(e).__name__}: {e}"}
 
