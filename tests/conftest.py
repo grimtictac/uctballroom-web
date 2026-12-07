@@ -19,6 +19,7 @@ def app(tmp_path):
             "MEMBERS_ENABLED": True,  # off in production while sign-up is parked: the tests of members need them on
             "LIKES_ENABLED": True,
             "HOME_STRIP_ENABLED": True,  # off in production for now
+            "STATS_ENABLED": True,  # off in production until the owner turns it on
             "JOURNEYS_ENABLED": True,  # off in production until the privacy notice is live (#89)
             "PROOF_UPLOAD_ENABLED": True,  # off in production for now (#87); the tests of the proof flow need it on
             "JOIN_MIN_SECONDS": 0,  # tests post straight away; test_bot_protection.py turns the check on

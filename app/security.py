@@ -6,6 +6,9 @@ from collections import defaultdict, deque
 from flask import abort, current_app, request, session
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
+# Routes that never use a session or change anything of a person's: the anonymous counter (app/stats.py) is called by visitors, who have no
+# session and so no token.
+CSRF_EXEMPT = ("stats.count",)
 
 
 def csrf_token():
@@ -16,7 +19,7 @@ def csrf_token():
 
 def check_csrf():
     """Every write must echo the session's token, as a form field or an X-CSRF-Token header."""
-    if request.method not in WRITE_METHODS:
+    if request.method not in WRITE_METHODS or request.endpoint in CSRF_EXEMPT:
         return
     sent = request.form.get("csrf") or request.headers.get("X-CSRF-Token") or ""
     expected = session.get("csrf") or ""
