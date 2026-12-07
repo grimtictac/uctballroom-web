@@ -53,6 +53,16 @@ def test_home_renders_strip_only_with_featured_photos(app, storage, client):
     assert 'id="strip"' in html and "js/strip.js" in html
 
 
+def test_the_front_page_has_no_strip_while_it_is_switched_off(app, storage, client):
+    seed(app, {"one": 2})
+    app.config["HOME_STRIP_ENABLED"] = False
+    html = client.get("/").text
+    assert 'id="strip"' not in html and "js/strip.js" not in html and 'class="hero"' in html
+    assert client.get("/strip?seed=1").status_code == 200  # the code stays, ready to come back
+    app.config["HOME_STRIP_ENABLED"] = True
+    assert 'id="strip"' in client.get("/").text
+
+
 def test_strip_click_setting_changes_links(app, storage, client):
     seed(app, {"one": 2})
     assert "?at=" not in client.get("/strip?seed=1").text

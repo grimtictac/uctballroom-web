@@ -51,6 +51,8 @@ def create_app(test_config=None):
         # member login (admins can still log in at /login) and no likes. MEMBERS_ENABLED=1 / LIKES_ENABLED=1 bring them back.
         MEMBERS_ENABLED=os.environ.get("MEMBERS_ENABLED") == "1",
         LIKES_ENABLED=os.environ.get("LIKES_ENABLED") == "1",
+        # The scrolling strip of photos on the front page is taken off for now; HOME_STRIP_ENABLED=1 brings it back.
+        HOME_STRIP_ENABLED=os.environ.get("HOME_STRIP_ENABLED") == "1",
         # What members look at is recorded only once this is switched on (JOURNEYS_ENABLED=1), after the privacy notice is live.
         JOURNEYS_ENABLED=os.environ.get("JOURNEYS_ENABLED") == "1",
         # Who to ask about the data the site keeps (shown on the privacy page when set).
