@@ -102,3 +102,28 @@ def test_nothing_of_it_is_on_the_page_when_switched_off_or_for_an_admin(site, cl
     sign_in(client, level="admin")
     html = client.get("/albums/oweek").text
     assert "data-stats" not in html and "stats.js" not in html  # an admin is not counted, so no script is sent
+
+
+# ---- the admin screen ---------------------------------------------------------------------------------------------------------------
+
+def test_the_counts_screen_shows_depth_per_album_and_the_most_opened_photos(site, client):
+    visitor = site.test_client()
+    for reached in (10, 10, 4):
+        beacon(visitor, reached=reached, opened=[2])
+    beacon(visitor, opened=[1])
+    sign_in(client, level="admin")
+    html = client.get("/admin/counts").text
+    assert "O-Week" in html and "3</td>" in html  # three visits counted
+    assert "Reached the end" in html and "2 (67%)" in html and "80% of the album" in html  # tenths 10, 10 and 4: on average 8
+    flat = " ".join(html.split())
+    assert "3 opens" in flat and "1 open " in flat and flat.index("3 opens") < flat.index("1 open ")  # the most opened first
+    assert "Counts</a>" in html  # the admin nav link
+
+
+def test_the_counts_screen_is_admin_only_and_remembers_the_period(site, client):
+    assert client.get("/admin/counts").status_code in (302, 404)
+    sign_in(client, level="admin")
+    assert "<strong>last 7 days</strong>" in client.get("/admin/counts?days=7").text
+    assert "<strong>last 30 days</strong>" in client.get("/admin/counts?days=999").text  # anything else falls back
+    site.config["STATS_ENABLED"] = False
+    assert "switched off" in client.get("/admin/counts").text

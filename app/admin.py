@@ -23,6 +23,7 @@ from flask import (
 from flask_login import current_user
 
 from . import accounts, journeys_stats, people
+from . import stats as counts
 from .audit import ACTIONS, GROUPS, describe, record_event, sast, when
 from .db import get_db
 from .gallery import queries
@@ -262,6 +263,16 @@ def _journey_filters():
     return {"days": days if days in (7, 30, 90, 180) else 30, "include_admin": request.args.get("admins") == "1",
             "zoom": request.args.get("zoom") if request.args.get("zoom") in ("large", "medium", "small") else "",
             "device": request.args.get("device") if request.args.get("device") in ("phone", "desktop") else ""}
+
+
+@bp.get("/admin/counts")
+def counts_screen():
+    """The anonymous counts (app/stats.py): how far down each album visitors get, and the most opened photos."""
+    days = request.args.get("days", 30, type=int)
+    days = days if days in (7, 30, 90, 0) else 30
+    conn = get_db()
+    return render_template("admin/counts.html", days=days, albums=counts.album_depths(conn, days), photos=counts.top_photos(conn, days),
+                           enabled=current_app.config["STATS_ENABLED"])
 
 
 @bp.get("/admin/journeys")
