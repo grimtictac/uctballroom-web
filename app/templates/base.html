@@ -104,6 +104,7 @@
     <div class="container footer-inner">
       <div>
         <p class="muted">&copy; {{ current_year }} UCT Ballroom and Latin Dancing Society{% if members_enabled %} · <a href="{{ url_for('members.privacy') }}">How we use your data</a>{% endif %}</p>
+        {% if stats_enabled %}<p class="muted">We count how many times each photo is opened and how far down an album people scroll. Nothing identifies you.</p>{% endif %}
       </div>
     </div>
   </footer>
