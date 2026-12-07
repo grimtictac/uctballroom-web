@@ -1,3 +1,6 @@
+import io
+
+
 class FakeClient:
     def __init__(self, keys=()):
         self.objects = {k: {} for k in keys}
@@ -5,6 +8,13 @@ class FakeClient:
 
     def put_object(self, **kw):
         self.objects[kw["Key"]] = kw
+
+    def upload_file(self, Filename, Bucket, Key, ExtraArgs=None):
+        with open(Filename, "rb") as f:
+            self.objects[Key] = {"Key": Key, "Body": f.read(), **{k: v for k, v in (ExtraArgs or {}).items()}}
+
+    def get_object(self, Bucket, Key):
+        return {"Body": io.BytesIO(self.objects[Key]["Body"])}
 
     def get_paginator(self, name):
         assert name == "list_objects_v2"

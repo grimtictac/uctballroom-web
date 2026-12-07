@@ -503,3 +503,19 @@ the like interface and the Highlights feed were still showing.
 
 Downloads need no account: the viewer's download button and the photo page give the viewer JPEG to anyone. The sign-up work (the privacy
 notice and tick box, the photos-on-the-home-page choice, journeys, data requests, the member-deletion tool) is paused, not removed.
+
+## 2026-12-07 · Whole-album zips (#41)
+
+**Decision.** `flask build-zips [--all] [SLUG…] [--force]`, run on the server, builds one zip per album from the photos' viewer JPEGs
+(downloaded from the Space, which is fast from the droplet, so nothing is re-read from the originals and nothing is resized). The zip
+holds exactly what the site serves, in album order, each file under its own name (`<album>_<photo>.jpg`), stored without compression
+since JPEGs do not shrink. It is uploaded as `zips/<slug>-<16 random hex>.zip`, so its address cannot be guessed, with a download name
+of `<slug>.zip`. The albums table records the key, the number of photos, its size and a fingerprint of which files went in, in order.
+- The album page shows "Download all N photos (size)" only while the fingerprint still matches the album. Add, delete or reorder a photo
+  and the button disappears until the zip is rebuilt (`build-zips --all` rebuilds only what is out of date). A photo without a viewer
+  JPEG is left out. Rebuilding deletes the old file.
+- The button goes to `/albums/<slug>/zip` on our server, which redirects to the file: at most 5 per 10 minutes per address (429 after),
+  404 when there is no current zip. The zip's address is never in the page.
+- **Known limit:** someone who follows the redirect once has the real address and can fetch it from the CDN directly, bypassing our
+  limit. The limit stops casual repeat downloads, not a determined scraper; real scraping defences (private originals, Caddy rules)
+  are separate (#27).

@@ -14,6 +14,7 @@
 <h1 class="rise" style="--d: 1">{{ album.title }}</h1>
 {% if g.admin %}<p class="admin-edit"><a class="admin-link" href="{{ url_for('admin.album_edit', slug=album.slug) }}">Edit this album</a></p>{% endif %}
 <p class="muted rise" style="--d: 2">{% if album.event_date %}{{ album.event_date }} · {% endif %}{{ album.photo_count }} photo{{ '' if album.photo_count == 1 else 's' }}</p>
+{% if zip_ready %}<p class="album-zip"><a class="admin-link" href="{{ url_for('gallery.album_zip', slug=album.slug) }}" rel="nofollow">&#8595; Download all {{ album.zip_photos }} photos ({{ zip_size }})</a></p>{% endif %}
 {% if album.description %}<p class="prose">{{ album.description }}</p>{% endif %}
 {% if jumped %}
 <p class="start-bar"><a class="btn btn-primary" href="{{ url_for('gallery.album', slug=album.slug) }}">&larr; Back to the start</a></p>

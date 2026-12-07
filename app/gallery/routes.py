@@ -1,13 +1,25 @@
-from flask import Blueprint, abort, current_app, jsonify, render_template, request, url_for
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 from flask_login import login_required
 
 from ..db import get_db
 from ..journeys import came_from, enabled, record_view
+from ..security import RateLimit
 from ..storage import get_storage
+from ..zips import human_size, zip_is_current
 from . import queries
 
 bp = Blueprint("gallery", __name__)
 
+zip_downloads = RateLimit("album-zips", limit=5, window=600)  # whole-album zips per address (each is tens of MB)
 ROW_HEIGHT = 240  # target row height (px) of the justified grid; keep in sync with CSS
 ALL_MAX = 500  # an album up to this many photos sends everything after its first page in one go (see page_of)
 EAGER_TOP = 12  # the first photos of an album page load straight away; the rest of the grid loads lazily
@@ -133,11 +145,26 @@ def album(slug):
     at = request.args.get("at", type=int)
     offset = ids.index(at) if at in ids else 0  # ?at=<photo> opens the album starting at that photo
     photos, next_offset = page_of(album, offset)
+    zip_ready = zip_is_current(conn, album)
     return render_template("gallery/album.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
-                           jumped=offset > 0,
+                           jumped=offset > 0, zip_ready=zip_ready, zip_size=human_size(album["zip_bytes"]) if zip_ready else None,
                            prefetch=True, eager_top=EAGER_TOP,  # the rest follows by itself once the top has loaded
                            total=len(ids), double_tap_ms=queries.get_settings(conn)["double_tap_ms"],
                            journey_page=slug if enabled() else None, **group_context(layout, 0))
+
+
+@bp.get("/albums/<slug>/zip")
+def album_zip(slug):
+    """Send the visitor to the album's pre-built zip. The zip's own address is not in the page (it has a random part), and each
+    address may fetch only a few zips in a while. No current zip (none built, or the album changed since) is a plain 404."""
+    conn = get_db()
+    album = queries.get_album(conn, slug) or abort(404)
+    if not zip_is_current(conn, album):
+        abort(404)
+    if not zip_downloads.allow(request.remote_addr):
+        return "Too many album downloads just now: please try again in a few minutes.", 429, {"Retry-After": "600"}
+    record_view("view.album_zip", target=("album", album["id"]), album=slug)
+    return redirect(get_storage().public_url(album["zip_key"]))
 
 
 @bp.get("/albums/<slug>/photos")

@@ -41,3 +41,21 @@ def test_delete_prefix_refuses_empty():
 def test_get_storage_requires_config(app):
     with app.app_context(), pytest.raises(StorageNotConfigured):
         get_storage()
+
+
+def test_a_file_on_disk_is_uploaded_public_with_its_headers_and_the_prefix(tmp_path):
+    f = tmp_path / "big.zip"
+    f.write_bytes(b"zipdata" * 1000)
+    c = FakeClient()
+    Storage(c, "b", "https://cdn.example", prefix="dev").upload_file(
+        "zips/a-x.zip", f, "application/zip", content_disposition='attachment; filename="a.zip"')
+    o = c.objects["dev/zips/a-x.zip"]
+    assert o["Body"] == b"zipdata" * 1000 and o["ACL"] == "public-read" and o["ContentType"] == "application/zip"
+    assert o["CacheControl"] == CACHE_CONTROL and o["ContentDisposition"] == 'attachment; filename="a.zip"'
+
+
+def test_download_returns_the_bytes_of_the_prefixed_key():
+    c = FakeClient()
+    s = Storage(c, "b", "https://cdn.example", prefix="dev")
+    s.upload("a/1.jpg", b"jpegbytes", "image/jpeg")
+    assert s.download("a/1.jpg") == b"jpegbytes"
