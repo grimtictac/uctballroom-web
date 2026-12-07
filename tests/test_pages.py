@@ -92,7 +92,7 @@ def test_albums_page_with_no_albums_is_just_empty(storage, client):
 
 def test_album_page_back_arrow_goes_to_the_albums_page(app, storage, client):
     add_photos(app, "medals-2026", 1, title="Medals 2026")
-    assert 'href="/albums/" aria-label="Back to the albums"' in client.get("/albums/medals-2026").text
+    assert 'class="back-pill" href="/albums/" aria-label="Back to the albums">&larr; Albums</a>' in client.get("/albums/medals-2026").text
 
 
 def test_removed_pages_are_gone(storage, client):
