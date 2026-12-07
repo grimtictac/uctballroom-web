@@ -1,6 +1,7 @@
 // A position rail for an album: a thin bar down the right edge showing where you are in the page, and a counter ("47 / 212")
-// for the photo at the top of the screen. It shows while you scroll and for a moment after. On a phone it only shows; with a
-// mouse you can also drag it, or click it, to jump.
+// for the photo at the top of the screen. It shows while you scroll and for a moment after. With a mouse you can drag it, or
+// click it, to jump. With a finger you can drag the handle (the thumb and the counter beside it) while it is showing; a touch
+// anywhere else scrolls the page as usual.
 const rail = document.getElementById("rail");
 const grid = document.getElementById("grid");
 
@@ -10,7 +11,7 @@ if (rail && grid) {
   const total = Number(rail.dataset.total) || 0;
   const header = document.querySelector(".site-header");
   const doc = document.documentElement;
-  let hideTimer = 0, frame = 0, dragging = false;
+  let hideTimer = 0, frame = 0, dragging = false, grab = 0;
 
   const headerHeight = () => (header ? header.offsetHeight : 0);
   const maxScroll = () => Math.max(0, doc.scrollHeight - window.innerHeight);
@@ -58,20 +59,27 @@ if (rail && grid) {
   window.addEventListener("load", schedule);
   update();
 
-  // A mouse can drag the rail, or click anywhere on it, to jump. (A finger only watches: it is too close to the screen
-  // edge, where Android's Back gesture lives.)
+  // A mouse can drag the rail, or click anywhere on it, to jump. A finger can only take hold of the handle (the CSS makes it
+  // grabbable while it shows, and not on the screen edge itself, where Android's Back gesture lives), and keeps the spot it
+  // grabbed: `grab` is how far the finger was from the middle of the thumb, so the page does not jump when it is touched.
   const jump = (e) => {
     const box = rail.getBoundingClientRect();
     const thumbHeight = thumb.offsetHeight;
-    const fraction = (e.clientY - box.top - thumbHeight / 2) / Math.max(1, box.height - thumbHeight);
+    const fraction = (e.clientY - grab - box.top - thumbHeight / 2) / Math.max(1, box.height - thumbHeight);
     window.scrollTo({ top: Math.min(1, Math.max(0, fraction)) * maxScroll(), behavior: "instant" }); // not the page's smooth scroll: it would trail the mouse
   };
   rail.addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    const touch = e.pointerType !== "mouse";
+    if (touch ? !e.target.closest(".rail-thumb") : e.button !== 0) return;
     dragging = true;
+    grab = 0;
+    if (touch) {
+      const box = thumb.getBoundingClientRect();
+      grab = e.clientY - (box.top + box.height / 2);
+    }
     rail.classList.add("is-dragging");
     rail.setPointerCapture(e.pointerId);
-    jump(e);
+    if (!touch) jump(e);
     wake();
     e.preventDefault();
   });

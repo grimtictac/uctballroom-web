@@ -580,6 +580,13 @@ p { margin: 0 0 1em; }
   .rail.is-dragging, .rail.is-dragging .rail-thumb { cursor: grabbing; }
 }
 
+@media (pointer: coarse) {  /* a finger: the thumb and its counter can be dragged while they show (rail.js); the screen edge is left alone */
+  .rail.is-active .rail-thumb, .rail.is-dragging .rail-thumb { pointer-events: auto; touch-action: none; }
+  .rail-count { padding: .5rem 1rem; right: 12px; transform-origin: right center; transition: opacity .2s, transform .15s; }
+  .rail.is-dragging { width: 10px; }
+  .rail.is-dragging .rail-count { opacity: 1; transform: translateY(-50%) scale(1.3); }
+}
+
 /* ---- Photo size pill (zoom.js): three levels of photo size in the grid, at the bottom of the screen ---- */
 .zoom-pill { position: fixed; z-index: 45; left: 50%; bottom: 1rem; transform: translateX(-50%); display: flex; gap: .15rem; padding: .3rem;
   background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); }
