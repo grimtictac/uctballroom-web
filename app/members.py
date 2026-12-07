@@ -90,6 +90,16 @@ def form_token_for(form):
         return new_form_token()
 
 
+# Routes that do not exist while sign-up is parked (MEMBERS_ENABLED off): the answer is the same "not found" as any unknown address.
+PARKED_ROUTES = ("members.join", "members.welcome", "members.privacy")
+
+
+@bp.before_app_request
+def sign_up_is_parked():
+    if request.endpoint in PARKED_ROUTES and not current_app.config["MEMBERS_ENABLED"]:
+        abort(404)
+
+
 @bp.app_context_processor
 def reminders():
     """What a logged-in member still has to do, for the banner under the header. Each item is left
