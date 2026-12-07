@@ -192,12 +192,18 @@ p { margin: 0 0 1em; }
 .photo-nav { display: flex; justify-content: space-between; margin-top: 1.25rem; }
 
 /* ---- PhotoSwipe (stays dark in both themes: photos look best on dark) ----- */
-.pswp { --pswp-bg: #04060f; }
+.pswp { --pswp-bg: #04060f; --pswp-icon-color-secondary: #fff; }  /* the default grey made our own icons nearly invisible */
 .pswp__custom-caption { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; padding: 2.5rem 1.25rem 1rem;
   background: linear-gradient(transparent, rgb(0 0 0 / .7)); color: #fff; text-align: center; pointer-events: none; }
 .pswp__custom-caption p { margin: 0; }
 .pswp__custom-caption .caption-credit { color: #cfcfdc; font-size: .875rem; }
 .pswp__button { color: #fff; }
+/* A soft dark disc behind each button in the viewer's top bar, so the icons read on any photo, light or dark. */
+.pswp__top-bar .pswp__button { opacity: 1; }
+.pswp__top-bar .pswp__button::before { content: ""; position: absolute; top: 10px; left: 5px; width: 40px; height: 40px; border-radius: 50%;
+  background: rgb(8 12 28 / .62); border: 1px solid rgb(255 255 255 / .2); box-sizing: border-box; }
+.pswp__top-bar .pswp__button:hover::before, .pswp__top-bar .pswp__button:focus-visible::before { background: rgb(8 12 28 / .85);
+  border-color: rgb(255 255 255 / .45); }
 
 /* ---- Motion --------------------------------------------------------------- */
 @media (prefers-reduced-motion: no-preference) {
@@ -366,6 +372,9 @@ p { margin: 0 0 1em; }
 .atile:hover .atile-open, .atile:focus-within .atile-open { display: grid; }
 
 .admin-edit { margin: .2rem 0 1rem; }
+.eyebrow a.back-pill { display: inline-block; font-size: .85rem; font-weight: 600; letter-spacing: .02em; text-transform: none; color: var(--text);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: .35rem .9rem; text-decoration: none; }
+.eyebrow a.back-pill:hover { border-color: var(--accent); }
 
 /* ---- Navigation drawer (native popover: no JS; Escape and a tap outside close it) ---- */
 .menu-button { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; margin-left: -.5rem; border: 0;
