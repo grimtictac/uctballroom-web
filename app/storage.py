@@ -38,6 +38,17 @@ class Storage:
             **extra,
         )
 
+    def upload_file(self, key, path, content_type, cache_control=CACHE_CONTROL, content_disposition=None):
+        """Upload a file from disk (large files go up in parts without being held in memory)."""
+        extra = {"ContentType": content_type, "CacheControl": cache_control, "ACL": "public-read"}
+        if content_disposition:
+            extra["ContentDisposition"] = content_disposition
+        self.client.upload_file(Filename=str(path), Bucket=self.bucket, Key=self._key(key), ExtraArgs=extra)
+
+    def download(self, key):
+        """The bytes of an object."""
+        return self.client.get_object(Bucket=self.bucket, Key=self._key(key))["Body"].read()
+
     def public_url(self, key):
         return f"{self.public_base_url}/{quote(self._key(key))}"
 
