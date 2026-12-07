@@ -60,6 +60,14 @@ def normalise_email(value):
     return email if len(email) <= 254 and EMAIL_RE.match(email) else None
 
 
+ADMIN_LEVELS = ("admin", "super")
+
+
+def may_log_in(user):
+    """Members can log in while MEMBERS_ENABLED; while sign-up is parked only admins can. `user` is a users row."""
+    return bool(current_app.config.get("MEMBERS_ENABLED")) or user["admin"] in ADMIN_LEVELS
+
+
 @login_manager.user_loader
 def load_user(session_token):
     conn = get_db()
@@ -67,6 +75,8 @@ def load_user(session_token):
         "SELECT u.*, s.last_seen_at < datetime('now', '-1 day') AS stale FROM sessions s "
         "JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?", (hash_secret(session_token),)).fetchone()
     if row is None:
+        return None
+    if not may_log_in(row):  # sign-up is parked: only admins stay logged in
         return None
     if row["stale"]:  # at most daily, so ordinary page views don't write
         conn.execute("UPDATE sessions SET last_seen_at = datetime('now') WHERE token_hash = ?",

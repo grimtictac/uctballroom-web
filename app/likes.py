@@ -1,7 +1,17 @@
 """Likes: a member marks photos they like while browsing any album. Private to the member."""
 import logging
 
-from flask import Blueprint, abort, g, jsonify, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    g,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 from flask_login import current_user, login_required
 
 from .audit import record_event
@@ -25,9 +35,23 @@ def like_count():
     return len(liked_ids())
 
 
+# Routes that do not exist while likes are off (LIKES_ENABLED off): the likes themselves and the Highlights feed built from them.
+HIDDEN_WITHOUT_LIKES = ("likes.change", "likes.change_one", "likes.strip", "likes.mine", "gallery.highlights",
+                        "gallery.highlights_photos")
+
+
+@bp.before_app_request
+def likes_are_off():
+    if request.endpoint in HIDDEN_WITHOUT_LIKES and not current_app.config["LIKES_ENABLED"]:
+        abort(404)
+
+
 @bp.app_context_processor
 def helpers():
-    return {"liked_ids": liked_ids, "like_count": like_count}
+    enabled = bool(current_app.config["LIKES_ENABLED"])
+    # show_likes: this page shows the like buttons, hearts, selection mode and the likes sheet (a logged-in member, with likes on)
+    return {"liked_ids": liked_ids, "like_count": like_count, "likes_enabled": enabled,
+            "show_likes": enabled and current_user.is_authenticated}
 
 
 def _ids(value):

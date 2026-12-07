@@ -16,8 +16,16 @@ ip_emails = RateLimit("login-emails", limit=10, window=3600)  # login emails req
 ip_codes = RateLimit("login-codes", limit=20, window=600)  # codes tried per address
 
 
+def may_log_in(user_id):
+    row = get_db().execute("SELECT admin FROM users WHERE id = ?", (user_id,)).fetchone()
+    return bool(row) and accounts.may_log_in(row)
+
+
 def finish_login(user_id, method):
     """Log this device in, unless it already is (e.g. confirming the email on the device that joined)."""
+    if not may_log_in(user_id):  # sign-up is parked: only admins can log in
+        log.info("Login refused for user %s: members are not logging in at the moment", user_id)
+        return render_template("auth/invalid.html"), 400
     if not (current_user.is_authenticated and current_user.id == user_id):
         accounts.log_in(user_id, method)
     return redirect(url_for("pages.home"))
@@ -34,8 +42,10 @@ def login():
         log.info("Login asked with an invalid email address")
         return render_template("auth/login.html", error="Enter a valid email address."), 400
     if ip_emails.allow(request.remote_addr):
-        user = get_db().execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
-        if user:
+        user = get_db().execute("SELECT id, admin FROM users WHERE email = ?", (email,)).fetchone()
+        if user and not accounts.may_log_in(user):
+            log.info("Login asked for user %s (%s): members cannot log in at the moment, nothing sent", user["id"], email)
+        elif user:
             log.info("Login asked for user %s (%s)", user["id"], email)
             accounts.send_login(user["id"], email)
             record_event(get_db(), "login.requested", user_id=user["id"])

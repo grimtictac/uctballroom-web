@@ -8,7 +8,7 @@
 {% set ar = p.width / p.height %}
 {% set big = best_width(p, 1600) %}
 {% set vw = ([p.width, 1600] | min) if p.viewer_name else (big if big <= p.width else p.width) %}
-<a class="tile" href="{{ url_for('gallery.photo', photo_id=p.id) }}"{% if current_user.is_authenticated %} x-data :class="{ 'is-picked': $store.selection.has({{ p.id }}) }"{% endif %}
+<a class="tile" href="{{ url_for('gallery.photo', photo_id=p.id) }}"{% if show_likes %} x-data :class="{ 'is-picked': $store.selection.has({{ p.id }}) }"{% endif %}
    style="--ar: {{ '%.4f' % ar }}; background-image: url('{{ p.placeholder }}')"
    data-photo-id="{{ p.id }}" data-page="{{ url_for('gallery.photo', photo_id=p.id) }}"
    data-download="{{ viewer_url(p) }}" data-caption="{{ p.caption or '' }}" data-credit="{{ p.credit or '' }}"
@@ -18,7 +18,7 @@
        sizes="{{ (ar * row_height * zoom_factor) | round | int }}px"
        width="{{ p.width }}" height="{{ p.height }}" loading="{{ 'eager' if loop.index <= (eager_top or 0) else 'lazy' }}"{% if loop.index <= 4 and eager_top %} fetchpriority="high"{% endif %} decoding="async"
        alt="{{ p.alt or p.caption or ('Photo from ' ~ (p.album_title or album.title)) }}">
-  {% if current_user.is_authenticated %}<span class="like-mark" aria-hidden="true" x-data x-show="$store.likes.has({{ p.id }})"{% if p.id not in marks %} style="display: none"{% endif %}>
+  {% if show_likes %}<span class="like-mark" aria-hidden="true" x-data x-show="$store.likes.has({{ p.id }})"{% if p.id not in marks %} style="display: none"{% endif %}>
     <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="currentColor"/></svg></span>{% endif %}
 </a>
 {% endfor %}

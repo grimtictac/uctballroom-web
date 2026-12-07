@@ -47,6 +47,10 @@ def create_app(test_config=None):
         MAX_CONTENT_LENGTH=12 * 1024 * 1024,  # proof-of-payment uploads
         # Asking members for a proof of payment is switched off for now (#87); set PROOF_UPLOAD_ENABLED=1 to bring it back.
         PROOF_UPLOAD_ENABLED=os.environ.get("PROOF_UPLOAD_ENABLED") == "1",
+        # Sign-up is parked (albums are public, photos are shared through a WhatsApp group): with these off there is no /join, no
+        # member login (admins can still log in at /login) and no likes. MEMBERS_ENABLED=1 / LIKES_ENABLED=1 bring them back.
+        MEMBERS_ENABLED=os.environ.get("MEMBERS_ENABLED") == "1",
+        LIKES_ENABLED=os.environ.get("LIKES_ENABLED") == "1",
         # What members look at is recorded only once this is switched on (JOURNEYS_ENABLED=1), after the privacy notice is live.
         JOURNEYS_ENABLED=os.environ.get("JOURNEYS_ENABLED") == "1",
         # Who to ask about the data the site keeps (shown on the privacy page when set).
