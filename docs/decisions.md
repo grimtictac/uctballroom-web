@@ -483,3 +483,23 @@ one status line every 30 seconds and per album. If no photo finishes for four mi
 computer sleeping is the usual cause), records the photos that did finish, and says to run the command again; at the end it prints the exact
 command to re-run any album that had failures. A dry run now says what it *would* update and counts photos that already have their
 JPEG as done. Failed photos are counted as failed, not as missing from the folder.
+
+## 2026-12-07 · Sign-up is parked: public albums, no logins for members, no likes
+
+**Context.** The owner is unsure a sign-up system is wanted at all. Instead, people will post their favourite photos in a WhatsApp group,
+for which they must be able to download photos without an account (#41). The albums were already public; the sign-up and login buttons,
+the like interface and the Highlights feed were still showing.
+
+**Decision.** Two switches, both **off unless the environment sets them to `1`**, so production needs no setting:
+- `MEMBERS_ENABLED` off: there is no `/join`, `/welcome` or `/privacy` (the same plain "not found" as any unknown address, with no "closed"
+  message, because the site has not launched); the Log in and Sign Up buttons and the footer privacy link are gone; and only admins can
+  log in. A non-admin session is treated as logged out (the user loader refuses it), so members' year-long cookies stop working without
+  any clean-up command, and switching the setting back on restores them. `/login` still exists but only sends a code to an admin (anyone
+  else gets the usual neutral answer and nothing is sent), and a code or link emailed earlier cannot log a member in. Admins reach `/login`
+  by its address.
+- `LIKES_ENABLED` off: the hearts, like counts, selection mode, the tile menu, the likes sheet, double-tap to like, and the Highlights and
+  Likes menu items are gone for everyone, admins included, and the routes (`/likes`, `/likes/strip`, `/likes/<id>`, `/highlights`,
+  `/highlights/photos`) do not exist: no redirects. The admin screens that read the existing likes stay, and no like is deleted.
+
+Downloads need no account: the viewer's download button and the photo page give the viewer JPEG to anyone. The sign-up work (the privacy
+notice and tick box, the photos-on-the-home-page choice, journeys, data requests, the member-deletion tool) is paused, not removed.
