@@ -84,3 +84,43 @@ def test_the_command_builds_what_is_missing_and_skips_what_is_current(app, tmp_p
     assert runner.invoke(args=["build-zips"]).exit_code != 0  # name an album or pass --all
     assert runner.invoke(args=["build-zips", "nope"]).exit_code != 0
     assert db.connect(app.config["DATABASE"]).execute("SELECT zip_photos FROM albums").fetchone()[0] == 2
+
+
+# ---- the download route and the button -----------------------------------------------------------------------------------------
+
+def site_with_zip(app, tmp_path):
+    from app.storage import Storage
+    client, storage, conn = make(app, tmp_path)
+    app.extensions["storage"] = Storage(client, "b", "https://cdn.example")
+    build_zip(conn, storage, album_row(conn))
+    return client, conn
+
+
+def test_the_album_page_offers_the_zip_with_its_size_but_not_its_address(app, tmp_path):
+    _client, conn = site_with_zip(app, tmp_path)
+    html = app.test_client().get("/albums/o-week").text
+    assert "Download all 3 photos (" in html and 'href="/albums/o-week/zip"' in html
+    assert album_row(conn)["zip_key"] not in html  # the real address only appears in the redirect
+
+
+def test_the_zip_route_sends_the_visitor_to_the_file_and_a_visitor_needs_no_account(app, tmp_path):
+    _client, conn = site_with_zip(app, tmp_path)
+    r = app.test_client().get("/albums/o-week/zip")
+    assert r.status_code == 302 and r.headers["Location"] == "https://cdn.example/" + album_row(conn)["zip_key"]
+
+
+def test_no_button_and_a_plain_404_when_there_is_no_current_zip(app, tmp_path):
+    _client, conn = site_with_zip(app, tmp_path)
+    conn.execute("DELETE FROM photos WHERE id = 1")  # the album changed since the zip was built
+    conn.commit()
+    c = app.test_client()
+    assert "Download all" not in c.get("/albums/o-week").text
+    assert c.get("/albums/o-week/zip").status_code == 404 and c.get("/albums/nope/zip").status_code == 404
+
+
+def test_an_address_may_fetch_only_a_few_zips_in_a_while(app, tmp_path):
+    site_with_zip(app, tmp_path)
+    c = app.test_client()
+    assert [c.get("/albums/o-week/zip").status_code for _ in range(6)] == [302] * 5 + [429]
+    assert c.get("/albums/o-week/zip").headers["Retry-After"] == "600"
+    assert "Download all" in c.get("/albums/o-week").text  # the page itself is not limited

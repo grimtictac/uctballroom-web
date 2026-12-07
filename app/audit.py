@@ -43,6 +43,7 @@ ACTIONS = {
     # browsing (only recorded while JOURNEYS_ENABLED; `admin` is set when an admin was browsing, so analysis can leave them out)
     "view.albums": ("Opened the albums list", ("admin",)),
     "view.album": ("Opened an album", ("album", "came_from", "admin")),
+    "view.album_zip": ("Downloaded a whole album", ("album", "admin")),
     "view.photo": ("Opened a photo's page", ("album", "came_from", "admin")),
     "view.highlights": ("Opened Highlights", ("came_from", "admin")),
     "visit.page": ("Looked through a page", ("page", "visit", "total", "reached", "seconds", "zoom", "width", "dwell",

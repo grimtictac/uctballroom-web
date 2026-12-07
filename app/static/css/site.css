@@ -366,6 +366,7 @@ p { margin: 0 0 1em; }
 .atile:hover .atile-open, .atile:focus-within .atile-open { display: grid; }
 
 .admin-edit { margin: .2rem 0 1rem; }
+.album-zip { margin: 0 0 1rem; }
 
 /* ---- Navigation drawer (native popover: no JS; Escape and a tap outside close it) ---- */
 .menu-button { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; margin-left: -.5rem; border: 0;
