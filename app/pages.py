@@ -54,7 +54,7 @@ def home():
     photos, next_offset = page_of(album, 0) if album else ([], None)
     conn = get_db()
     seed = random.randrange(1_000_000)
-    tiles = strip_tiles(conn, seed, 0, queries.get_settings(conn)["strip_click"])
+    tiles = strip_tiles(conn, seed, 0, queries.get_settings(conn)["strip_click"]) if current_app.config["HOME_STRIP_ENABLED"] else []
     return render_template("home.html", album=album, photos=photos, more_url=more_url(album["slug"], next_offset) if album else None,
                            strip=tiles, strip_seed=seed, strip_next=len(tiles))
 
