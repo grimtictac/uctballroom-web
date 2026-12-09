@@ -127,3 +127,57 @@ def test_the_counts_screen_is_admin_only_and_remembers_the_period(site, client):
     assert "<strong>last 30 days</strong>" in client.get("/admin/counts?days=999").text  # anything else falls back
     site.config["STATS_ENABLED"] = False
     assert "switched off" in client.get("/admin/counts").text
+
+
+# ---- unique visitors per day, with no cookie ----------------------------------------------------------------------------------------
+
+def uniques(app):
+    return {
+        "site": [tuple(r) for r in query(app, "SELECT visitors FROM daily_visitors")],
+        "album": [tuple(r) for r in query(app, "SELECT visitors FROM album_visitors")],
+        "openers": {r[0]: r[1] for r in query(app, "SELECT photo_id, openers FROM photo_opens")},
+    }
+
+
+def test_the_same_visitor_twice_in_a_day_is_one_visitor_but_two_visits(site, client):
+    beacon(client, reached=3, opened=[1])
+    beacon(client, reached=8, opened=[1, 2])
+    u = uniques(site)
+    assert u["site"] == [(1,)] and u["album"] == [(1,)] and u["openers"] == {1: 1, 2: 1}
+    assert sum(v for _, v in depth(site)) == 2 and opens(site) == {1: 2, 2: 1}  # visits and opens still add up
+
+
+def test_a_different_browser_or_address_is_a_different_visitor(site):
+    def send(browser, address="10.0.0.1"):
+        site.test_client().post("/stats", data={"data": json.dumps({"page": "oweek", "reached": 2, "opened": [1]})},
+                                headers={"User-Agent": browser}, environ_overrides={"REMOTE_ADDR": address})
+    send("Phone")
+    send("Laptop")
+    assert uniques(site)["site"] == [(2,)] and uniques(site)["openers"] == {1: 2}
+    send("Phone", address="10.9.9.9")
+    send("Phone")  # the first visitor again
+    assert uniques(site)["site"] == [(3,)] and uniques(site)["openers"] == {1: 3}
+
+
+def test_the_key_is_different_every_day_and_holds_no_address(site):
+    from app.stats import visitor_key
+    with site.app_context():
+        a, b = visitor_key("2026-12-08", "10.0.0.1", "Phone"), visitor_key("2026-12-09", "10.0.0.1", "Phone")
+        assert a != b and a == visitor_key("2026-12-08", "10.0.0.1", "Phone") and "10.0.0.1" not in a and len(a) == 32
+        site.config["SECRET_KEY"] = "another secret"
+        assert visitor_key("2026-12-08", "10.0.0.1", "Phone") != a  # without the site's secret nobody can recompute it
+
+
+def test_yesterdays_hashes_are_deleted_by_the_first_beacon_of_the_next_day_but_the_totals_stay(site, client):
+    from members_helpers import execute
+    execute(site, "INSERT INTO seen (day, kind, key, ref) VALUES ('2000-01-01', 'site', 'old', 0)")
+    execute(site, "INSERT INTO daily_visitors (day, visitors) VALUES ('2000-01-01', 7)")
+    beacon(client, reached=1)
+    assert [tuple(r) for r in query(site, "SELECT day FROM seen WHERE day < '2001-01-01'")] == []
+    assert [tuple(r) for r in query(site, "SELECT visitors FROM daily_visitors WHERE day = '2000-01-01'")] == [(7,)]
+    assert {r[0] for r in query(site, "SELECT kind FROM seen")} == {"site", "album"}
+
+
+def test_no_cookie_is_ever_set_even_after_several_visits(site, client):
+    for _ in range(3):
+        assert "Set-Cookie" not in beacon(client, reached=2, opened=[1]).headers

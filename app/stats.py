@@ -1,10 +1,12 @@
 """Anonymous counts (#102): how often each photo is opened in the viewer, and how far down an album visitors get.
 
-Only daily totals are stored: no account, no address, no cookie, no visit id, so nothing links one visit to another. The page sends one
+Only daily totals are kept: no account, no cookie, no address, and nothing that links one day to another. The page sends one
 tiny beacon when the visitor leaves (static/js/stats.js). Switched off unless STATS_ENABLED=1. Members and admins are not counted (the
 admin's own browsing would drown the real numbers), and the route sits outside the CSRF check because visitors have no session to
 check it against: it only adds to totals, so a forged request is no worse than someone sending the same request by hand.
 """
+import hashlib
+import hmac
 import json
 
 from flask import Blueprint, current_app, request
@@ -19,6 +21,14 @@ MAX_BODY = 8_000
 MAX_OPENED = 100  # photos named in one beacon
 ip_beacons = RateLimit("stats", limit=120, window=600)  # per address, in memory only: a brake on abuse, never stored
 TODAY = "date('now', '+2 hours')"  # South African time
+
+
+def visitor_key(day, address, browser):
+    """Who a visitor is for one day: a one-way hash of address + browser, keyed with a secret that changes every day (made from the
+    site's secret key and the date, so there is nothing more to store). The same person on another day gets a different key, and the
+    address cannot be recovered from it."""
+    secret = hmac.new(current_app.config["SECRET_KEY"].encode(), f"stats|{day}".encode(), hashlib.sha256).digest()
+    return hmac.new(secret, f"{address}|{browser}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def _whole(value, low, high):
@@ -52,14 +62,28 @@ def count():
     if ids:
         marks = ",".join("?" * len(ids))
         ids = {r[0] for r in conn.execute(f"SELECT id FROM photos WHERE album_id = ? AND id IN ({marks})", [album["id"], *ids])}
+    day = conn.execute(f"SELECT {TODAY}").fetchone()[0]
+    key = visitor_key(day, request.remote_addr, request.headers.get("User-Agent", ""))
     with conn:
+        conn.execute("DELETE FROM seen WHERE day < ?", (day,))  # yesterday's hashes are not kept
+
+        def first_today(kind, ref):
+            """True the first time this visitor is seen today for this album or photo."""
+            return conn.execute("INSERT OR IGNORE INTO seen (day, kind, key, ref) VALUES (?, ?, ?, ?)", (day, kind, key, ref)).rowcount == 1
+
+        if first_today("site", 0):
+            conn.execute("INSERT INTO daily_visitors (day, visitors) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET visitors = visitors + 1", (day,))
+        if first_today("album", album["id"]):
+            conn.execute("INSERT INTO album_visitors (day, album_id, visitors) VALUES (?, ?, 1) "
+                         "ON CONFLICT (day, album_id) DO UPDATE SET visitors = visitors + 1", (day, album["id"]))
         if reached:
             conn.execute(f"INSERT INTO album_depth (day, album_id, tenth, visits) VALUES ({TODAY}, ?, ?, 1) "
                          "ON CONFLICT (day, album_id, tenth) DO UPDATE SET visits = visits + 1",
                          (album["id"], reached * 10 // album["n"]))
         for pid in ids:
-            conn.execute(f"INSERT INTO photo_opens (day, photo_id, opens) VALUES ({TODAY}, ?, 1) "
-                         "ON CONFLICT (day, photo_id) DO UPDATE SET opens = opens + 1", (pid,))
+            new = int(first_today("photo", pid))
+            conn.execute("INSERT INTO photo_opens (day, photo_id, opens, openers) VALUES (?, ?, 1, ?) "
+                         "ON CONFLICT (day, photo_id) DO UPDATE SET opens = opens + 1, openers = openers + excluded.openers", (day, pid, new))
     return "", 204
 
 
