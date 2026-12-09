@@ -116,12 +116,14 @@ def test_work_processes_uploads_and_returns_a_record(tmp_path):
     ib._storage = Storage(client, "b", "https://cdn.example", "")
     res = ib.work((str(f), "home", "abc", 5))
     rec = res["record"]
-    assert rec["sort_order"] == 5 and rec["sha256"] == "abc" and rec["variants"] == "400,800"
-    assert rec["base_key"] == "albums/home/p-abc"
+    assert rec["sort_order"] == 5 and rec["sha256"] == "abc" and rec["variants"] == "320,400,800"
+    assert rec["base_key"] == "albums/home/p-abc" and rec["viewer_name"] == "home_p.jpg"
+    viewer = client.objects[f"{rec['base_key']}/home_p.jpg"]  # the JPEG people download, named for its album and photo
+    assert viewer["ContentType"] == "image/jpeg" and viewer["ContentDisposition"].startswith('attachment; filename="home_p.jpg"')
     original = client.objects[f"{rec['base_key']}/original.jpg"]
     assert original["ContentDisposition"].startswith('attachment; filename="p.jpg"')
     assert "ContentDisposition" not in client.objects[f"{rec['base_key']}/400.webp"]
-    assert set(client.objects) == {f"{rec['base_key']}/{n}" for n in ("400.webp", "800.webp", "original.jpg")}
+    assert set(client.objects) == {f"{rec['base_key']}/{n}" for n in ("320.webp", "400.webp", "800.webp", "home_p.jpg", "original.jpg")}
     assert res["sent"] == sum(len(o["Body"]) for o in client.objects.values())
 
 

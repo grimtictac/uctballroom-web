@@ -15,7 +15,7 @@
   {% block head %}{% endblock %}
   <link rel="stylesheet" href="{{ asset('css/site.css') }}">
   <script src="{{ asset('vendor/htmx.min.js') }}" defer></script>
-  {% if current_user.is_authenticated %}
+  {% if show_likes %}
   {# likes.js first: it registers the store when Alpine starts #}
   <script src="{{ asset('js/likes.js') }}" defer></script>
   <script src="{{ asset('vendor/alpinejs/alpine.min.js') }}" defer></script>
@@ -28,17 +28,19 @@
       {% if current_user.is_authenticated %}
       <button class="menu-button" type="button" popovertarget="drawer" aria-label="Open the menu" aria-controls="drawer">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <span class="menu-badge" aria-hidden="true" x-data x-text="$store.likes.count" x-show="$store.likes.count > 0"{% if not like_count() %} style="display: none"{% endif %} data-like-count>{{ like_count() }}</span>
+        {% if show_likes %}<span class="menu-badge" aria-hidden="true" x-data x-text="$store.likes.count" x-show="$store.likes.count > 0"{% if not like_count() %} style="display: none"{% endif %} data-like-count>{{ like_count() }}</span>{% endif %}
       </button>
       {% endif %}
       <a class="brand" href="{{ url_for('pages.home') }}" aria-label="UCT Ballroom and Latin Dancing Society home">{% include "_logo.html" %}</a>
       {% if current_user.is_authenticated %}
+      {% if show_likes %}
       <button class="likes-link" type="button" popovertarget="like-sheet" aria-label="Your likes">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
         <span class="likes-count" x-data x-text="$store.likes.count" data-like-count>{{ like_count() }}</span>
       </button>
+      {% endif %}
       <a class="account account--avatar" href="{{ url_for('members.me') }}" aria-label="Your profile">{{ current_user['full_name'] | initials }}</a>
-      {% else %}
+      {% elif members_enabled %}
       <div class="visitor-actions">
         {% if request.endpoint not in ('auth.login', 'auth.confirm') %}<a class="visitor-login" href="{{ url_for('auth.login') }}">Log in</a>{% endif %}
         {% if request.endpoint != 'members.join' %}<a class="btn btn-primary btn-sm" href="{{ url_for('members.join') }}">Sign Up</a>{% endif %}
@@ -63,8 +65,10 @@
     <button class="drawer-close" type="button" popovertarget="drawer" popovertargetaction="hide" aria-label="Close the menu">&times;</button>
     <ul>
       <li><a href="{{ url_for('gallery.albums') }}">Albums</a></li>
+      {% if show_likes %}
       <li><a href="{{ url_for('gallery.highlights') }}">Highlights</a></li>
       <li><button type="button" popovertarget="like-sheet">Likes <span class="muted">(<span x-data x-text="$store.likes.count" data-like-count>{{ like_count() }}</span>)</span></button></li>
+      {% endif %}
       <li><a href="{{ url_for('members.me') }}">Your details</a></li>
     </ul>
     {% if g.admin %}
@@ -77,7 +81,7 @@
     </form>
   </nav>
   {% endif %}
-  {% if current_user.is_authenticated %}
+  {% if show_likes %}
   <aside id="like-sheet" class="sheet" popover aria-label="Your likes" x-data
          @toggle="if ($event.newState === 'open') htmx.ajax('GET', '{{ url_for('likes.strip') }}', { target: '#sheet-strip', swap: 'innerHTML' })">
     <div class="sheet-head">
@@ -89,8 +93,8 @@
     {% include "members/_featuring_note.html" %}
   </aside>
   {% endif %}
-  {% if current_user.is_authenticated %}<div id="toast" class="toast" popover="manual" role="status"></div>{% endif %}
-  {% if current_user.is_authenticated %}<script type="application/json" id="like-data">{{ liked_ids() | list | sort | tojson }}</script>{% endif %}
+  {% if show_likes %}<div id="toast" class="toast" popover="manual" role="status"></div>{% endif %}
+  {% if show_likes %}<script type="application/json" id="like-data">{{ liked_ids() | list | sort | tojson }}</script>{% endif %}
   <main id="main">
     {% block hero %}{% endblock %}
     {% block full %}{% endblock %}
@@ -99,7 +103,7 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div>
-        <p class="muted">&copy; {{ current_year }} UCT Ballroom and Latin Dancing Society</p>
+        <p class="muted">&copy; {{ current_year }} UCT Ballroom and Latin Dancing Society{% if members_enabled %} · <a href="{{ url_for('members.privacy') }}">How we use your data</a>{% endif %}</p>
       </div>
     </div>
   </footer>

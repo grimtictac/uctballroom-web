@@ -12,6 +12,7 @@ from functools import wraps
 from flask import (
     Blueprint,
     abort,
+    current_app,
     g,
     jsonify,
     redirect,
@@ -21,8 +22,9 @@ from flask import (
 )
 from flask_login import current_user
 
-from . import accounts, people
-from .audit import ACTIONS, GROUPS, describe, record_event, when
+from . import accounts, journeys_stats, people
+from . import stats as counts
+from .audit import ACTIONS, GROUPS, describe, record_event, sast, when
 from .db import get_db
 from .gallery import queries
 from .gallery.routes import best_width, photo_url
@@ -33,6 +35,9 @@ bp = Blueprint("admin", __name__)
 log = logging.getLogger(__name__)
 
 MAX_DELETE = 500
+
+
+bp.add_app_template_filter(sast)
 
 
 @bp.before_app_request
@@ -252,6 +257,51 @@ def albums():
     return render_template("admin/albums.html", albums=queries.list_albums(get_db(), exclude=""))
 
 
+def _journey_filters():
+    """The shared filters of the Journeys screens: how many days back, whether admins' own browsing counts, zoom and device."""
+    days = request.args.get("days", type=int)
+    return {"days": days if days in (7, 30, 90, 180) else 30, "include_admin": request.args.get("admins") == "1",
+            "zoom": request.args.get("zoom") if request.args.get("zoom") in ("large", "medium", "small") else "",
+            "device": request.args.get("device") if request.args.get("device") in ("phone", "desktop") else ""}
+
+
+@bp.get("/admin/counts")
+def counts_screen():
+    """The anonymous counts (app/stats.py): visits and bottom-reached per album, and the most opened photos."""
+    days = request.args.get("days", 30, type=int)
+    days = days if days in (7, 30, 90, 0) else 30
+    conn = get_db()
+    return render_template("admin/counts.html", days=days, albums=counts.album_depths(conn, days), photos=counts.top_photos(conn, days), per_day=counts.visitors_per_day(conn, days),
+                           enabled=current_app.config["STATS_ENABLED"])
+
+
+@bp.get("/admin/journeys")
+def journeys():
+    """Which albums members open, and how far and how long they look through them (events from journey.js, app/journeys.py)."""
+    f = _journey_filters()
+    return render_template("admin/journeys.html", f=f, data=journeys_stats.overview(get_db(), f["days"], f["include_admin"]),
+                           enabled=current_app.config.get("JOURNEYS_ENABLED"))
+
+
+@bp.get("/admin/journeys/albums/<slug>")
+def journeys_album(slug):
+    """One album: how far down members got and how long each photo was on screen, in blocks of ten photos."""
+    f = _journey_filters()
+    conn = get_db()
+    album = queries.get_album(conn, slug) or abort(404)
+    return render_template("admin/journeys_album.html", f=f, album=album,
+                           data=journeys_stats.attention(conn, album, f["days"], f["zoom"], f["device"], f["include_admin"]))
+
+
+@bp.get("/admin/journeys/members/<int:user_id>")
+def journeys_member(user_id):
+    """What one member looked at and when."""
+    f = _journey_filters()
+    conn = get_db()
+    user = conn.execute("SELECT id, full_name, email FROM users WHERE id = ?", (user_id,)).fetchone() or abort(404)
+    return render_template("admin/journeys_member.html", f=f, user=user, items=journeys_stats.trail(conn, user_id, f["days"]))
+
+
 AUDIT_PAGE = 100
 
 
@@ -298,8 +348,9 @@ def audit():
         detail = json.loads(r["detail"]) if r["detail"] else None
         album = r["target_type"] == "album"  # an album target shows its name, so the detail need not repeat it
         events.append({**dict(r), "when": when(r["ts"]), "label": ACTIONS.get(r["action"], (r["action"],))[0],
-                       "album_name": (detail or {}).get("album") if album else None,
-                       "text": describe(detail, skip=("album",) if album else ())})
+                       "album_name": ((detail or {}).get("album") or (detail or {}).get("page")) if album else None,
+                       "text": describe(detail, skip=(("album", "page") if album else ())
+                                        + (("dwell", "viewer", "visit") if r["action"] == "visit.page" else ()))})
     filters = {k: v for k, v in (("member", member), ("action", action), ("from", since), ("to", until)) if v}
     return render_template("admin/audit.html", events=events, filters=filters, groups=GROUPS, actions=ACTIONS,
                            older=rows[-1]["id"] if more else None)

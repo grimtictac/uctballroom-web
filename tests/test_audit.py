@@ -134,7 +134,7 @@ def test_the_prune_command(app):
     result = app.test_cli_runner().invoke(args=["prune-events"])
     assert "Deleted 1 events" in result.output and len(events(app)) == 1
     old(app, 20)
-    assert "Deleted 1 events older than 10 days" in app.test_cli_runner().invoke(args=["prune-events", "--days", "10"]).output
+    assert "Deleted 1 events (audit older than 10 days" in app.test_cli_runner().invoke(args=["prune-events", "--days", "10"]).output
 
 
 # ---- members, logins and account changes ---------------------------------------------------------------------------
@@ -146,6 +146,8 @@ def kinds(app):
 def test_joining_is_recorded_and_so_is_the_login_it_starts(app, client, sent):
     join(client)
     assert kinds(app) == [("member.joined", 1, {"kind": "student", "level": "beginner", "role": "both"}),
+                          ("privacy.accepted", 1, {"version": 1, "where": "join"}),
+                          ("member.featured_choice", 1, {"answer": "yes", "where": "join"}),
                           ("member.logged_in", 1, {"method": "joined"})]
 
 
@@ -172,7 +174,7 @@ def test_logging_in_by_code_records_the_failures_and_the_login(app, client, sent
     other.post("/login/code", data={**data, "code": "000000"})
     other.post("/login/code", data={**data, "code": "12"})
     other.post("/login/code", data={**data, "code": code_in(sent)})
-    got = kinds(app)[2:]  # after joined and the login that joining starts
+    got = kinds(app)[4:]  # after joined, the privacy notice, the photo choice and the login that joining starts
     assert [g[0] for g in got] == ["login.requested", "login.code_failed", "login.code_failed", "email.confirmed",
                                    "member.logged_in"]
     assert [g[2] for g in got if g[0] == "login.code_failed"] == [{"reason": "wrong_code"}, {"reason": "not_six_digits"}]

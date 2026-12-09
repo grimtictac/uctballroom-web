@@ -10,8 +10,15 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from . import accounts, db, security
 from .accounts import login_manager
 from .audit import prune_events_cmd
-from .importer import album_state_cmd, import_album_cmd, register_photos_cmd
+from .importer import (
+    album_photos_cmd,
+    album_state_cmd,
+    import_album_cmd,
+    register_photos_cmd,
+    update_photos_cmd,
+)
 from .migrate import migrate
+from .stats import bp as stats_bp
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -41,6 +48,18 @@ def create_app(test_config=None):
         MAX_CONTENT_LENGTH=12 * 1024 * 1024,  # proof-of-payment uploads
         # Asking members for a proof of payment is switched off for now (#87); set PROOF_UPLOAD_ENABLED=1 to bring it back.
         PROOF_UPLOAD_ENABLED=os.environ.get("PROOF_UPLOAD_ENABLED") == "1",
+        # Sign-up is parked (albums are public, photos are shared through a WhatsApp group): with these off there is no /join, no
+        # member login (admins can still log in at /login) and no likes. MEMBERS_ENABLED=1 / LIKES_ENABLED=1 bring them back.
+        MEMBERS_ENABLED=os.environ.get("MEMBERS_ENABLED") == "1",
+        LIKES_ENABLED=os.environ.get("LIKES_ENABLED") == "1",
+        # The scrolling strip of photos on the front page is taken off for now; HOME_STRIP_ENABLED=1 brings it back.
+        HOME_STRIP_ENABLED=os.environ.get("HOME_STRIP_ENABLED") == "1",
+        # Anonymous counts of photo opens and how far down albums visitors scroll (app/stats.py); STATS_ENABLED=1 turns them on.
+        STATS_ENABLED=os.environ.get("STATS_ENABLED") == "1",
+        # What members look at is recorded only once this is switched on (JOURNEYS_ENABLED=1), after the privacy notice is live.
+        JOURNEYS_ENABLED=os.environ.get("JOURNEYS_ENABLED") == "1",
+        # Who to ask about the data the site keeps (shown on the privacy page when set).
+        PRIVACY_CONTACT=os.environ.get("PRIVACY_CONTACT"),
         JOIN_MIN_SECONDS=3,  # a join form posted sooner than this after it was shown is turned away
         JOIN_FORM_MAX_AGE=24 * 3600,  # ...and so is one older than this
         SESSION_COOKIE_SECURE=os.environ.get("APP_ENV") == "production",
@@ -66,7 +85,7 @@ def create_app(test_config=None):
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)  # Caddy is the one proxy in front
     app.teardown_appcontext(db.close_db)
     login_manager.init_app(app)
-    for cmd in (import_album_cmd, album_state_cmd, register_photos_cmd, prune_events_cmd):
+    for cmd in (import_album_cmd, album_state_cmd, register_photos_cmd, album_photos_cmd, update_photos_cmd, prune_events_cmd):
         app.cli.add_command(cmd)
 
     @app.cli.command("migrate")
@@ -126,15 +145,18 @@ def create_app(test_config=None):
     from .admin import bp as admin_bp
     from .auth import bp as auth_bp
     from .gallery.routes import bp as gallery_bp
+    from .journeys import bp as journeys_bp
     from .likes import bp as likes_bp
     from .members import bp as members_bp
     from .pages import bp as pages_bp
 
     app.register_blueprint(admin_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(journeys_bp)
     app.register_blueprint(likes_bp)
     app.register_blueprint(members_bp)
     app.register_blueprint(pages_bp)
+    app.register_blueprint(stats_bp)
     app.register_blueprint(gallery_bp)
     security.init_app(app)  # after the blueprints: the admin 404 guard must run first
 

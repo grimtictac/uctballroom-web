@@ -144,3 +144,12 @@ def test_an_album_event_shows_the_album_once_and_empty_details_are_left_out(site
     [row] = rows(admin.get("/admin/audit").text)
     assert row[2] == "Changed an album's featured photos a · added: 3, 4"  # the album once; the empty 'removed' is not shown
     assert 'href="/admin/albums/a"' in admin.get("/admin/audit").text
+
+
+def test_a_browsing_visit_shows_a_short_summary_not_the_per_photo_lists(site, admin):
+    add_event(site, "2026-12-01 10:00:00", "visit.page", 1, ("album", 1),
+              '{"page": "a", "visit": "abc123", "total": 3, "reached": 2, "seconds": 40, "dwell": [[1, 2000], [2, 900]], "viewer": [[2, 5000]]}')
+    [row] = rows(admin.get("/admin/audit", query_string={"action": "group:browsing"}).text)
+    assert row[2].startswith("Looked through a page") and "reached: 2" in row[2] and "seconds: 40" in row[2]
+    assert "dwell" not in row[2] and "viewer" not in row[2] and "abc123" not in row[2]
+    assert row[2].startswith("Looked through a page a ·") and 'href="/admin/albums/a"' in admin.get("/admin/audit").text

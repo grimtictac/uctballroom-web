@@ -1,7 +1,8 @@
 from flask import Blueprint, abort, current_app, jsonify, render_template, request, url_for
-from flask_login import login_required
+from flask_login import current_user, login_required
 
 from ..db import get_db
+from ..journeys import came_from, enabled, record_view
 from ..storage import get_storage
 from . import queries
 
@@ -35,6 +36,14 @@ def photo_srcset(photo):
     return ", ".join(f"{photo_url(photo, w)} {w}w" for w in variants_of(photo))
 
 
+def viewer_url(photo):
+    """The image the photo viewer shows and the download button gives: the photo's JPEG, named for its album and photo. A photo
+    that does not have one yet falls back to its largest WebP."""
+    if photo["viewer_name"]:
+        return get_storage().public_url(f"{photo['base_key']}/{photo['viewer_name']}")
+    return photo_url(photo, best_width(photo, 1600))
+
+
 def original_url(photo):
     return get_storage().public_url(f"{photo['base_key']}/original.{photo['original_ext']}")
 
@@ -57,6 +66,7 @@ def helpers():
         "photo_srcset": photo_srcset,
         "best_width": best_width,
         "original_url": original_url,
+        "viewer_url": viewer_url,
         "row_height": ROW_HEIGHT,
     }
 
@@ -86,6 +96,7 @@ def strip():
 
 @bp.get("/albums/")
 def albums():
+    record_view("view.albums")
     conn = get_db()
     hl = queries.get_settings(conn)
     return render_template("gallery/albums.html", albums=queries.shuffled(queries.list_albums(conn), hl), hl=hl)
@@ -116,16 +127,17 @@ def group_context(layout, offset):
 def album(slug):
     conn = get_db()
     album = queries.get_album(conn, slug) or abort(404)
+    record_view("view.album", target=("album", album["id"]), album=slug, came_from=came_from())
     layout = queries.album_layout(conn, album["id"])
     ids = layout[0]
     at = request.args.get("at", type=int)
     offset = ids.index(at) if at in ids else 0  # ?at=<photo> opens the album starting at that photo
     photos, next_offset = page_of(album, offset)
     return render_template("gallery/album.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
-                           jumped=offset > 0,
+                           jumped=offset > 0, stats_page=slug if current_app.config["STATS_ENABLED"] and not current_user.is_authenticated else None,
                            prefetch=True, eager_top=EAGER_TOP,  # the rest follows by itself once the top has loaded
                            total=len(ids), double_tap_ms=queries.get_settings(conn)["double_tap_ms"],
-                           **group_context(layout, 0))
+                           journey_page=slug if enabled() else None, **group_context(layout, 0))
 
 
 @bp.get("/albums/<slug>/photos")
@@ -152,7 +164,9 @@ def _highlights_page(offset):
 def highlights():
     """Photos members have liked, as a feed: for logged-in members only, with no counts and no names."""
     photos, more = _highlights_page(0)
+    record_view("view.highlights", came_from=came_from())
     return render_template("gallery/highlights.html", photos=photos, more_url=more,
+                           journey_page="@highlights" if enabled() else None,
                            double_tap_ms=queries.get_settings(get_db())["double_tap_ms"])
 
 
@@ -168,5 +182,6 @@ def highlights_photos():
 def photo(photo_id):
     conn = get_db()
     photo = queries.get_photo(conn, photo_id) or abort(404)
+    record_view("view.photo", target=("photo", photo_id), album=photo["album_slug"], came_from=came_from())
     prev_id, next_id = queries.neighbours(conn, photo["album_id"], photo_id)
     return render_template("gallery/photo.html", photo=photo, prev_id=prev_id, next_id=next_id)

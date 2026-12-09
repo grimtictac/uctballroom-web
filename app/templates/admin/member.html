@@ -23,6 +23,8 @@
 <p class="status">Not registered for {{ year }}</p>
 {% endif %}
 
+<p><a href="{{ url_for('admin.journeys_member', user_id=user.id) }}">What {{ user.full_name.split()[0] }} looks at &rarr;</a></p>
+
 <dl class="details">
   <dt>Type</dt><dd>{{ membership.kind | capitalize if membership else '—' }}</dd>
   {% if user.student_number %}<dt>Student number</dt><dd>{{ user.student_number }}</dd>{% endif %}
@@ -30,6 +32,7 @@
   <dt>Level</dt><dd>{{ levels.get(user.level, '—') }}</dd>
   <dt>Lead or follow</dt><dd>{{ roles.get(user.role, '—') }}</dd>
   <dt>Email</dt><dd>{{ user.email }}{% if not user.email_verified_at %} <span class="muted">(not confirmed)</span>{% endif %}</dd>
+  <dt>Photos on the home page</dt><dd>{% if user.featured_ok == 1 %}Yes{% elif user.featured_ok == 0 %}<strong>No</strong> <span class="muted">(group photos may still be used)</span>{% else %}<span class="muted">Not asked</span>{% endif %}{% if user.featured_ok_at %} <span class="muted">· {{ user.featured_ok_at[:10] }}</span>{% endif %}</dd>
   <dt>Joined</dt><dd>{{ user.created_at[:10] }}</dd>
 </dl>
 

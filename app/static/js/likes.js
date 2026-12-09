@@ -104,7 +104,7 @@ document.addEventListener("alpine:init", () => {
   const MENU_W = 224, MENU_H = 150;
   Alpine.store("menu", {
     photoId: 0,
-    original: "",
+    download: "",
 
     liked() { return Alpine.store("likes").has(this.photoId); },
 
@@ -113,7 +113,7 @@ document.addEventListener("alpine:init", () => {
       const el = document.getElementById("tile-menu");
       if (!el) return;
       this.photoId = Number(tile.dataset.photoId);
-      this.original = tile.dataset.original || "";
+      this.download = tile.dataset.download || "";
       el.style.left = `${Math.max(8, Math.min(x - MENU_W / 2, innerWidth - MENU_W - 8))}px`;
       el.style.top = `${y > MENU_H + 40 ? y - MENU_H - 16 : Math.min(y + 24, innerHeight - MENU_H - 8)}px`;
       if (!el.matches(":popover-open")) el.showPopover();

@@ -6,10 +6,12 @@
 {% block scripts %}
   <script type="module" src="{{ asset('js/gallery.js') }}"></script>
   <script type="module" src="{{ asset('js/zoom.js') }}"></script>
+  {% if stats_page %}<script type="module" src="{{ asset('js/stats.js') }}"></script>{% endif %}
+  {% if journey_page %}<script type="module" src="{{ asset('js/journey.js') }}"></script>{% endif %}
   <script type="module" src="{{ asset('js/rail.js') }}"></script>
 {% endblock %}
 {% block content %}
-<p class="eyebrow rise" style="--d: 0"><a href="{{ url_for('gallery.albums') }}" aria-label="Back to the albums">&larr;</a></p>
+<p class="eyebrow rise" style="--d: 0"><a class="back-pill" href="{{ url_for('gallery.albums') }}" aria-label="Back to the albums">&larr; Albums</a></p>
 <h1 class="rise" style="--d: 1">{{ album.title }}</h1>
 {% if g.admin %}<p class="admin-edit"><a class="admin-link" href="{{ url_for('admin.album_edit', slug=album.slug) }}">Edit this album</a></p>{% endif %}
 <p class="muted rise" style="--d: 2">{% if album.event_date %}{{ album.event_date }} · {% endif %}{{ album.photo_count }} photo{{ '' if album.photo_count == 1 else 's' }}</p>

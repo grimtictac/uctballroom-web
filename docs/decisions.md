@@ -395,3 +395,196 @@ app's code already does. The health check calls the app on 127.0.0.1 and never p
 
 **Consequence.** Plain `curl` against the live site gets no answer; use a browser user-agent (`-A`). Google Read Aloud (a reader
 fetching a page for a person) is not blocked.
+
+## 2026-12-02 · What members look at (journeys), and the privacy notice
+
+**Context.** Before user testing the owner wants to know which albums people open, how far down an album they scroll and how long
+photos are on screen, above all whether the photos at the top of an album get more attention than those further down (#89). It
+should be self-hosted, tied to the member, cheap for the page, and the members should be told.
+
+**Decision: record it ourselves, on the events table.** Off-the-shelf analytics were rejected: the privacy-first ones are anonymous
+by design (no per-member trail) and the ones that can do photo-level attention need several gigabytes of RAM and several services
+(the droplet was set up with 512 MB). The audit's `events` table (app/audit.py) already ties events to members and has retention.
+
+**What is recorded**, only while `JOURNEYS_ENABLED=1`: the server notes each member's `view.*` (albums list, album, photo page,
+Highlights) with where they came from; the page (`journey.js`) sends one `visit.page` summary per visit when the member leaves or
+switches away: how far they got, how long each photo was on screen (a photo counts once it has been at least half visible for a
+third of a second, and the clock stops when the tab is hidden or the viewer covers the grid), how long they paused scrolling, time in
+the photo viewer, total time, zoom level and screen width. The server works out the album's true size and how far "furthest photo"
+is, and validates and caps everything the page sends. Admin pages are never recorded; an admin browsing member pages is recorded
+but marked, and the screens leave admins out unless asked. No IP address or user agent is stored.
+
+**Cost to the page.** Nothing is sent while scrolling: the browser's IntersectionObserver reports photos entering and leaving the
+screen, the scroll handler only writes a timestamp, and one `sendBeacon` goes out on leaving. Measured in a phone-sized Chromium on a
+150-photo album: no extra long tasks with it on compared with off.
+
+**Retention.** Browsing events 180 days, the audit 90 days (`flask prune-events --days --usage-days`, and the daily self-prune).
+
+**The screens.** `/admin/journeys`: per album, how often it was opened, by how many members, and how far and how long members
+typically looked through it. `/admin/journeys/albums/<slug>`: by block of ten photos, the share of visits that got that far and the
+average seconds each photo was on screen, filterable by photo size and phone or desktop, plus where visits came from and the most
+looked-at photos. `/admin/journeys/members/<id>`: one member's trail. All admin only.
+
+**Reading it.** Dozens of visits show a pattern, not proof. At the small photo size many photos are on screen at once, so time on
+screen is not attention: filter by size. Photos are in album order, so position and quality go together.
+
+**The privacy notice.** A `How we use your data` page (`/privacy`, linked from the footer) says what is recorded, why, who can see it
+and how long it is kept. The join form has a required tick box; the version and date a member accepted it are kept on the member
+(`PRIVACY_VERSION` in app/members.py); members who joined before it get a reminder in the banner until they read it. The text is a
+draft for the owner to edit, and `PRIVACY_CONTACT` sets the address for data requests. Recording should only be switched on once the
+notice is live. The audit (#23, #64) already records member actions, so the notice covers that too.
+
+## 2026-12-02 · A two-sentence privacy notice, and a photos-on-the-home-page choice
+
+**Context.** The first privacy notice (journeys, #89) was longer than the owner wanted and came with a reminder banner and an email address.
+The owner also needs to know whether members are happy for photos of them to be used in the featured photos on the home page.
+
+**Decision: the notice.** `/privacy` says one thing in two sentences: we track how albums and photos are viewed, to see what is most popular,
+and to see or delete your data, ask a committee member. The wording describes the tracking as how albums and photos are *viewed*, which covers
+scroll depth and time on screen without listing each measure. It does not list retention periods or who can see the data, and it carries no
+email address (an address on a public page attracts spam; `PRIVACY_CONTACT` still shows one if it is ever set). The reminder banner and its
+"OK, I've read it" step are gone; the footer link and the required tick box on the join form stay, and the version and date a member accepted
+are still kept on the member. Members who joined before the notice have no accepted-notice date: they are told by hand.
+
+**Decision: the photos choice.** A required drop-down on the join form, *Photos of me on the home page*, with a placeholder that cannot be
+submitted and two answers: *Yes, you can use photos of me* and *No, please don't use photos of me. (Group photos may still be used.)*. A drop-down,
+not a tick box, because an empty box cannot tell "no" from "did not see it". Either answer is fine; joining needs one. The answer and its date are
+kept on the member (`featured_ok`: 1 yes, 0 no, NULL not asked, which counts as unknown and never as yes), recorded in the audit, shown on the
+member's admin page, and can be changed on *Your details*, where existing members are asked and may leave it for later.
+
+**What a "no" means in practice.** The featured photos are curated by hand, and the site can only keep out whole photos (the opt-out mark), never one
+person from within a photo. A "no" therefore means: do not feature photos of that person, but group photos with everybody may still be used, as the
+wording says. The site cannot yet tell which photos a member appears in: only couples' names are typed against groups. Tagging people in photos
+(photo_tags exists, with no screen) would let it warn when a photo includes someone who said no.
+
+**Not built yet.** A request form for "remove my account and data" and "remove photos of me" (with a per-photo button), and the member-deletion tool (#19).
+
+## 2026-12-06 · A viewer JPEG for every photo, a 320 px size, and re-processing without re-uploading
+
+**Context.** Sign-up is parked: albums are public, members post their favourite photos to a WhatsApp group, so people must be able to
+download or save photos easily (#41). The viewer showed a `1600.webp`, so a long-press "save image" gave an oddly named WebP that
+some phones and WhatsApp may not treat as a normal photo, and the web-size files had no useful names. The zoomed-out grid (#82) also
+wanted a smaller image.
+
+**Decision.** Each photo gets one more file: a **viewer JPEG**, 1600 px wide (never upscaled), quality 85, progressive, made from the
+**original** (not from the WebP), orientation applied, with EXIF and GPS removed (only the colour profile is kept). It is stored in the
+photo's own folder as `<album-slug>_<photo-name>.jpg` (the album first, so a name is unique wherever it ends up) with an `attachment`
+download header, so the download button saves it under that name while the viewer shows it as an ordinary image. The viewer, the
+download button, the photo page and the long-press menu all use it, so one file does all four jobs; the album zips (#41) will contain it
+too. A photo without one yet falls back to its largest WebP. No page links an original any more. The grid keeps WebP (smaller, and every
+visitor loads dozens): the existing 400, 800 and 1600 px files are untouched and a **320 px WebP** is added for the zoomed-out view. The
+blurry preview stays a WebP.
+
+**What it costs.** Measured on 16 real photos from the live originals: the JPEG averages about 437 KB against 304 KB for the largest
+WebP (about 44% more), the 320 px file about 25 KB, against originals averaging 11 MB in that sample (5.3 MB across all albums). That
+is paid only when a photo is opened in the viewer or downloaded, never for the grid. Storage grows by about 2.8 GB across the 6,034
+photos in `albums/all-albums.tsv`.
+
+**How existing photos are done without re-uploading anything big.** `deploy/reprocess_batch.py` reads each photo from the originals on
+disk, matches it to the site's row by content (so renamed files are fine), makes only the 320 px WebP and the JPEG (about 0.4 s a photo
+on one core, against 1.0 s for the full old pipeline), uploads just those, and updates the row (`variants`, `viewer_name`). The originals
+are not read from or written to the Space and the old files are not overwritten, because the new files have new names; an album switches
+over when its row is updated, so the live site works throughout. It is safe to re-run (photos with a JPEG are skipped, `--force` redoes
+them) and has `--dry-run`. Albums not on the site yet are imported normally with `deploy/import_batch.py`, which now makes the new files
+too. Two server commands support it: `flask album-photos` and `flask update-photos`.
+
+**Not decided yet.** Making the originals private (nothing links them now, but their addresses can still be guessed from a thumbnail's);
+the whole-album and multi-select zips, the download rate limits, and parking sign-up and hiding likes are separate pieces.
+
+## 2026-12-06 · The re-process script shows what it is doing
+
+**Context.** The first full run of `deploy/reprocess_batch.py` (5,735 photos) had no overall progress or time estimate, sat silently while
+it asked the server about each album one at a time, hung for about an hour and a half when the computer went to sleep, and reported 32
+failed photos as "on the site but not in the folder".
+
+**Decision.** The script now asks the server about up to four albums at once, with a progress line and an estimate, and prints a table of
+what each album has (photos here, on the site, with the JPEG, still to do) before it asks to continue. On a terminal it keeps a live
+four-line meter: the current album, all files read with a bar and percent, the speed now and on average, time elapsed and left, bytes
+uploaded, and how many files were updated, already done, not on the site, or failed; messages scroll above it. In a log or pipe it prints
+one status line every 30 seconds and per album. If no photo finishes for four minutes it stops with a clear message (the network or the
+computer sleeping is the usual cause), records the photos that did finish, and says to run the command again; at the end it prints the exact
+command to re-run any album that had failures. A dry run now says what it *would* update and counts photos that already have their
+JPEG as done. Failed photos are counted as failed, not as missing from the folder.
+
+## 2026-12-07 · Sign-up is parked: public albums, no logins for members, no likes
+
+**Context.** The owner is unsure a sign-up system is wanted at all. Instead, people will post their favourite photos in a WhatsApp group,
+for which they must be able to download photos without an account (#41). The albums were already public; the sign-up and login buttons,
+the like interface and the Highlights feed were still showing.
+
+**Decision.** Two switches, both **off unless the environment sets them to `1`**, so production needs no setting:
+- `MEMBERS_ENABLED` off: there is no `/join`, `/welcome` or `/privacy` (the same plain "not found" as any unknown address, with no "closed"
+  message, because the site has not launched); the Log in and Sign Up buttons and the footer privacy link are gone; and only admins can
+  log in. A non-admin session is treated as logged out (the user loader refuses it), so members' year-long cookies stop working without
+  any clean-up command, and switching the setting back on restores them. `/login` still exists but only sends a code to an admin (anyone
+  else gets the usual neutral answer and nothing is sent), and a code or link emailed earlier cannot log a member in. Admins reach `/login`
+  by its address.
+- `LIKES_ENABLED` off: the hearts, like counts, selection mode, the tile menu, the likes sheet, double-tap to like, and the Highlights and
+  Likes menu items are gone for everyone, admins included, and the routes (`/likes`, `/likes/strip`, `/likes/<id>`, `/highlights`,
+  `/highlights/photos`) do not exist: no redirects. The admin screens that read the existing likes stay, and no like is deleted.
+
+Downloads need no account: the viewer's download button and the photo page give the viewer JPEG to anyone. The sign-up work (the privacy
+notice and tick box, the photos-on-the-home-page choice, journeys, data requests, the member-deletion tool) is paused, not removed.
+
+## 2026-12-08 · Anonymous counts: photo opens and how far down albums people get (#102)
+
+**Context.** Logins are parked, so the journeys tracking (#89, logged-in members only, switched off) sees nobody. The owner wants to know,
+anonymously, which photos are opened and how far down an album visitors scroll. No dwell time. Caddy cannot answer this: photo files come
+from the Space's CDN and the viewer opens photos without a page request to us.
+
+**Decision.** Aggregate counters only, behind their own switch (`STATS_ENABLED=1`, off by default).
+- Stored: `photo_opens(day, photo_id, opens)` and `album_depth(day, album_id, tenth, visits)` (migration 016). A day is a South African
+  date. Depth is the furthest photo reached in tenths of the album (10 = the end). No account, address, cookie, visit id or timestamp
+  finer than a day, so nothing can link one visit to another. Deleting a photo or album deletes its counts.
+- Collected: an album page sends ONE beacon (`static/js/stats.js`) when the visitor leaves or switches away: the furthest photo reached and the
+  photos that stayed in the viewer for 0.7 s (a flick past does not count; each photo counts at most once per visit). Depth is sent once per
+  page load, so a visitor who switches tabs and scrolls further is under-counted rather than double-counted.
+- Who: visitors only. A logged-in member or admin is not counted (and gets no script), or the admin's own browsing would drown the numbers.
+- `POST /stats` is exempt from the CSRF check, because visitors have no session and so no token; it adds to totals and nothing else, so a forged
+  request is no worse than the same request sent by hand. It is rate limited per address (120 per 10 minutes, in memory, never stored).
+- Shown: admin **Counts** screen (7, 30, 90 days or everything): visits, typical depth and how many reached the end per album, and the most
+  opened photos. The footer says the counts are kept, and that nothing identifies the visitor.
+
+**Update (same day): unique visitors per day, still no cookie, and no footer notice.** The owner wanted unique counts. A cookie would give
+return visits but means a privacy page and an opt-out, so the cookie-free daily hash was chosen: a visitor is a one-way hash of address + browser,
+keyed with a secret made from the site's secret key and the date, so it differs every day and cannot be turned back into an address. The hashes
+are kept in `seen` only to avoid double counting within the day; the first beacon of a new day deletes all earlier days' rows. So the server does
+briefly hold a one-way hash derived from an address: this is the usual cookie-free analytics approach, not "nothing at all", and is described
+that way on purpose. What is kept for good is only totals: visitors per day, per album and per photo (migration 017). Because the key changes
+daily, the same person on another day counts again, and a phone and a laptop count twice: the screen says "visitor-days" and says so in words.
+Return visits are not possible without a cookie. With no cookie and nothing identifying anyone kept, the footer notice was removed.
+
+**Known limits.** Depth is a count of tiles that have been on screen, so a fast drag down the rail counts as reaching the bottom. A visit that
+never leaves cleanly (a killed browser) is not counted. Counts cannot say how many different people there were. (Superseded on 2026-12-09:
+depth was dropped, see below.)
+
+## 2026-12-09 · Counts: depth dropped, beacons sent at the moment, and "reached the bottom" instead (#102)
+
+**Context.** The first live numbers were wrong in two ways. Depth was a single beacon sent when the page was hidden, once per page load: a
+visitor who switched apps early had their depth frozen there (a long scroll of Medals 2026 Intermediate Latin showed 0%), a phone that killed the
+page sent nothing (a visit to an album did not show), and nothing arrived while a tab stayed open. Averages of tenths over a handful of visits
+said nothing anyway, and the CDN logs are a more reliable source for anything depth-like (see the Space logs entry).
+
+**Decision.**
+- Depth in tenths is no longer recorded or shown. The page sends a small beacon at the moment each thing happens, not on leaving: the album
+  page opened (`visit`), a photo held in the viewer for 0.7 s (`opened`, each photo once per page load; a photo closed sooner is not counted,
+  via `viewer:closing`) and the "That's all N photos" notice coming on screen (`end`; the notice carries `data-album-end`). The notice appears
+  only after the last photos have loaded, and counting it when it is on screen, not when it is merely in the page, means a jump to the middle
+  does not count while a visitor who lands at the end does.
+- No migration: `album_depth` keeps two kinds of row, tenth 0 (a visit) and tenth 10 (reached the bottom). Old rows for tenths 1-9 stay in the
+  table and are ignored.
+- The per-address limit rises from 120 to 600 beacons per 10 minutes, since opens now arrive one at a time.
+- Counts are per page load, so a refresh counts as a new visit. Everything else (visitors only, the daily hash, no cookie) is as before.
+
+## 2026-12-08 · Space CDN access logs, as a second, rough source (script only)
+
+**Context.** The anonymous counter in the app (#102) is the main way to see which photos are opened and how far down albums people scroll.
+DigitalOcean can also write the Space's CDN requests to a bucket, which shows the same things from the outside.
+
+**Decision.** `deploy/space_logs.py` (`status`, `enable`, `disable`, `report`) switches the logs on and summarises them; nothing in the app
+changes. It needs a full-access Spaces key, passed as `SPACES_ADMIN_KEY` / `SPACES_ADMIN_SECRET` for that one command and never put in `.env`.
+The logs hold visitor addresses, so `enable --expire-days N` sets the log files to delete themselves, and `report` masks addresses to the first
+three parts in memory and prints none. It reports opens per viewer JPEG (a little high: the viewer preloads neighbours, and the download button
+fetches the same file) and, per album, the distinct thumbnails a visit loaded (a rough measure of how far down they scrolled, since thumbnails
+load as they near the screen). Written from DigitalOcean's description of the CloudFront log format and tested on sample lines only: the first
+real log files may need the parser adjusted.

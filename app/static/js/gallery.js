@@ -100,14 +100,14 @@ if (grid) {
       order: 8,
       isButton: true,
       tagName: "a",
-      title: "Download original",
-      ariaLabel: "Download original",
+      title: "Download photo",
+      ariaLabel: "Download photo",
       html: svg("M20.5 14.3 17.1 18V10h-2.2v8l-3.4-3.7-1.6 1.5L16 22.2l6.1-6.4zM25 24H7v2h18z"),
       onInit: (el, pswp) => {
         el.target = "_blank";
         el.rel = "noopener";
         el.setAttribute("download", "");
-        pswp.on("change", () => { el.href = tileData(pswp).original || "#"; });
+        pswp.on("change", () => { el.href = tileData(pswp).download || "#"; });
       },
     });
 
@@ -165,9 +165,16 @@ if (grid) {
     pushed = !HASH_RE.test(location.hash); // opened from a click, not from a shared link
     setHash(pswp, !pushed);
     pswp.on("change", () => setHash(pswp, true));
+    // Tell the page (journey.js) which photo is in the viewer, and when it closes, so time in the viewer is counted apart.
+    const announce = () => document.dispatchEvent(new CustomEvent("viewer:photo", { detail: { id: Number(tileData(pswp).photoId) } }));
+    announce(); // the photo it opened on (its first "change" came before this listener existed), then each one swiped to
+    pswp.on("change", announce);
   });
 
+  lightbox.on("destroy", () => document.dispatchEvent(new Event("viewer:close")));
+
   lightbox.on("close", () => {
+    document.dispatchEvent(new Event("viewer:closing")); // the moment closing starts; viewer:close comes after the animation
     if (closingFromPop) return;
     if (pushed) history.back(); // pops our entry; popstate fires with the hash gone
     else history.replaceState(null, "", location.pathname + location.search);

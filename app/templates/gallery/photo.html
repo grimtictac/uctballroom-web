@@ -9,7 +9,7 @@
   <meta property="og:url" content="{{ url_for('gallery.photo', photo_id=photo.id, _external=True) }}">
 {% endblock %}
 {% block content %}
-<p class="eyebrow"><a href="{{ url_for('gallery.album', slug=photo.album_slug) }}">&larr; {{ photo.album_title }}</a></p>
+<p class="eyebrow"><a class="back-pill" href="{{ url_for('gallery.album', slug=photo.album_slug) }}">&larr; {{ photo.album_title }}</a></p>
 <figure class="photo">
   <img src="{{ photo_url(photo, w) }}" srcset="{{ photo_srcset(photo) }}" sizes="(min-width: 1200px) 1200px, 100vw"
        width="{{ photo.width }}" height="{{ photo.height }}"
@@ -24,7 +24,7 @@
     </p>
   </figcaption>
 </figure>
-{% if current_user.is_authenticated %}
+{% if show_likes %}
 {% set is_liked = photo.id in liked_ids() %}
 <form class="like-form" method="post" action="{{ url_for('likes.change_one', photo_id=photo.id) }}">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -37,7 +37,7 @@
 {% endif %}
 <nav class="photo-nav">
   {% if prev_id %}<a href="{{ url_for('gallery.photo', photo_id=prev_id) }}">&larr; Previous</a>{% else %}<span></span>{% endif %}
-  <a href="{{ original_url(photo) }}" download>Download original</a>
+  <a href="{{ viewer_url(photo) }}" download>Download photo</a>
   {% if next_id %}<a href="{{ url_for('gallery.photo', photo_id=next_id) }}">Next &rarr;</a>{% else %}<span></span>{% endif %}
 </nav>
 {% endblock %}

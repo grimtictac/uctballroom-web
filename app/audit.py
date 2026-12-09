@@ -20,12 +20,16 @@ from flask_login import current_user
 from . import db
 
 log = logging.getLogger(__name__)
-RETENTION_DAYS = 90
+RETENTION_DAYS = 90  # the audit: who did what
+USAGE_RETENTION_DAYS = 180  # what members looked at (the view.* and visit.* events), kept longer for analysis
+USAGE_PREFIXES = ("view.", "visit.")
 
 # action code -> (what the audit screen shows, the detail keys the event may carry)
 ACTIONS = {
     # members
     "member.joined": ("Joined the society", ("kind", "level", "role")),
+    "privacy.accepted": ("Accepted the privacy notice", ("version", "where")),
+    "member.featured_choice": ("Chose whether photos of them can be used on the home page", ("answer", "where")),
     "join.known_email": ("Tried to join with an email we know (login code sent)", ()),
     "member.logged_in": ("Logged in", ("method",)),
     "member.logged_out": ("Logged out", ()),
@@ -36,6 +40,13 @@ ACTIONS = {
     "member.proof_added": ("Added a proof of payment", ()),
     "member.proof_viewed": ("Viewed their own proof of payment", ()),
     "reminders.dismissed": ("Dismissed the reminders banner", ()),
+    # browsing (only recorded while JOURNEYS_ENABLED; `admin` is set when an admin was browsing, so analysis can leave them out)
+    "view.albums": ("Opened the albums list", ("admin",)),
+    "view.album": ("Opened an album", ("album", "came_from", "admin")),
+    "view.photo": ("Opened a photo's page", ("album", "came_from", "admin")),
+    "view.highlights": ("Opened Highlights", ("came_from", "admin")),
+    "visit.page": ("Looked through a page", ("page", "visit", "total", "reached", "seconds", "zoom", "width", "dwell",
+                                             "viewer", "pauses", "admin")),
     # likes
     "photo.liked": ("Liked a photo", ("album",)),
     "photo.unliked": ("Unliked a photo", ("album",)),
@@ -64,9 +75,10 @@ ACTIONS = {
 # How the audit screen's action filter groups the actions: key -> (label, the action codes in it). Every action is in one group.
 GROUPS = {
     "logins": ("Logins", ("member.logged_in", "member.logged_out", "login.requested", "login.code_failed", "email.confirmed")),
-    "members": ("Members' own changes", ("member.joined", "join.known_email", "member.profile_saved", "member.proof_added",
+    "members": ("Members' own changes", ("member.joined", "privacy.accepted", "member.featured_choice", "join.known_email", "member.profile_saved", "member.proof_added",
                                          "member.proof_viewed", "reminders.dismissed")),
     "likes": ("Likes", ("photo.liked", "photo.unliked")),
+    "browsing": ("Browsing", tuple(a for a in ACTIONS if a.startswith(USAGE_PREFIXES))),
     "admin": ("Admin actions", tuple(a for a in ACTIONS if a.startswith("admin."))),
 }
 
@@ -76,6 +88,11 @@ SAST = timezone(timedelta(hours=2))  # South African time: UTC+2, no daylight sa
 def when(ts):
     """A stored UTC timestamp as South African time, for display."""
     return datetime.strptime(ts, "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC).astimezone(SAST)
+
+
+def sast(ts):
+    """Template filter: a stored UTC timestamp as 'dd Mon HH:MM:SS' South African time."""
+    return when(ts).strftime("%d %b %H:%M:%S")
 
 
 def describe(detail, skip=()):
@@ -129,9 +146,12 @@ def record_event(conn, action, user_id=_CURRENT, target=None, **detail):
         log.exception("Audit event not recorded: %s", action)
 
 
-def prune(conn, days=RETENTION_DAYS):
-    """Delete events older than `days`. Returns how many."""
-    return conn.execute("DELETE FROM events WHERE ts < datetime('now', ?)", (f"-{int(days)} days",)).rowcount
+def prune(conn, days=RETENTION_DAYS, usage_days=USAGE_RETENTION_DAYS):
+    """Delete audit events older than `days` and browsing events (view.*, visit.*) older than `usage_days`. Returns how many."""
+    return conn.execute(
+        "DELETE FROM events WHERE ts < datetime('now', ?) OR "
+        "(action NOT LIKE 'view.%' AND action NOT LIKE 'visit.%' AND ts < datetime('now', ?))",
+        (f"-{int(usage_days)} days", f"-{int(days)} days")).rowcount
 
 
 def prune_if_due(conn):
@@ -144,18 +164,21 @@ def prune_if_due(conn):
     conn.execute("INSERT INTO settings (key, value) VALUES ('events_pruned_on', ?) "
                  "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (today,))
     if removed:
-        log.info("Pruned %s audit events older than %s days", removed, RETENTION_DAYS)
+        log.info("Pruned %s old events (audit older than %s days, browsing older than %s)", removed, RETENTION_DAYS,
+                 USAGE_RETENTION_DAYS)
 
 
 @click.command("prune-events")
 @with_appcontext
-@click.option("--days", default=RETENTION_DAYS, show_default=True, help="Keep events this many days.")
-def prune_events_cmd(days):
-    """Delete audit events older than --days (this also happens by itself once a day)."""
+@click.option("--days", default=RETENTION_DAYS, show_default=True, help="Keep audit events this many days.")
+@click.option("--usage-days", default=USAGE_RETENTION_DAYS, show_default=True, help="Keep browsing events this many days.")
+def prune_events_cmd(days, usage_days):
+    """Delete old events: audit events older than --days, browsing events older than --usage-days (it also happens
+    by itself once a day)."""
     conn = db.connect(current_app.config["DATABASE"])
     try:
-        removed = prune(conn, days)
+        removed = prune(conn, days, usage_days)
         conn.commit()
     finally:
         conn.close()
-    click.echo(f"Deleted {removed} events older than {days} days.")
+    click.echo(f"Deleted {removed} events (audit older than {days} days, browsing older than {usage_days}).")

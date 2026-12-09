@@ -1,0 +1,23 @@
+{# The shared filters of the Journeys screens. `f` is the current choice; `zoom_device` shows the zoom and device pickers. #}
+<form class="audit-filter" method="get">
+  <label>Last
+    <select name="days">
+      {% for d in (7, 30, 90, 180) %}<option value="{{ d }}"{% if f.days == d %} selected{% endif %}>{{ d }} days</option>{% endfor %}
+    </select>
+  </label>
+  {% if zoom_device %}
+  <label>Photo size
+    <select name="zoom"><option value="">Any</option>
+      {% for z in ('large', 'medium', 'small') %}<option value="{{ z }}"{% if f.zoom == z %} selected{% endif %}>{{ z | capitalize }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Device
+    <select name="device"><option value="">Any</option>
+      <option value="phone"{% if f.device == 'phone' %} selected{% endif %}>Phone (narrow screen)</option>
+      <option value="desktop"{% if f.device == 'desktop' %} selected{% endif %}>Desktop</option>
+    </select>
+  </label>
+  {% endif %}
+  <label class="journey-check"><input type="checkbox" name="admins" value="1"{% if f.include_admin %} checked{% endif %}> Include admins' own browsing</label>
+  <button class="btn btn-primary" type="submit">Show</button>
+</form>

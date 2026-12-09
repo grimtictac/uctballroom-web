@@ -1,6 +1,6 @@
 {# The photo grid with everything members get on it (select, tip, selection bar, tile menu, the "..." button) and the
    paging marker. Shared by an album and the highlights page; the paging URL comes in as `more_url`. #}
-{% if current_user.is_authenticated %}
+{% if show_likes %}
 <div class="grid-tools" x-data>
   <p class="press-tip" x-data="pressTip" x-show="show" style="display: none">
     Tip: press and hold a photo for more options, or tap Select to pick several.
@@ -17,19 +17,19 @@
   <button type="button" class="select-done" @click="$store.selection.done()">Done</button>
 </div>
 {% endif %}
-<div id="grid" class="grid" data-zoom="{{ zoom }}" style="--zoom: {{ zoom_factor }}"{% if current_user.is_authenticated %}
+<div id="grid" class="grid" data-zoom="{{ zoom }}" style="--zoom: {{ zoom_factor }}"{% if stats_page %} data-stats="{{ stats_page }}"{% endif %}{% if journey_page %} data-journey="{{ journey_page }}" data-journey-total="{{ total or 0 }}"{% endif %}{% if show_likes %}
      x-data="gridTools" data-double-tap="{{ double_tap_ms }}" @click.capture="onClick($event)" :class="{ selecting: $store.selection.active }"
      @pointerdown="pressStart($event)" @pointermove="pressMove($event); hover($event)" @pointerup="cancel()" @pointercancel="cancel()"
      @pointerleave="leave()" @scroll.window="leave()" @contextmenu="onContextMenu($event)"{% endif %}>
-  {% if current_user.is_authenticated %}<button class="tile-more" type="button" aria-label="Photo options" aria-haspopup="menu" x-show="more.visible"
+  {% if show_likes %}<button class="tile-more" type="button" aria-label="Photo options" aria-haspopup="menu" x-show="more.visible"
           :style="{ left: more.x + 'px', top: more.y + 'px' }" style="display: none" @click="openMore()">&#8943;</button>{% endif %}
   {% include "gallery/_tiles.html" %}
 </div>
-{% if current_user.is_authenticated %}
+{% if show_likes %}
 <div id="tile-menu" class="tile-menu" popover x-data role="menu" aria-label="Photo options">
   <button type="button" role="menuitem" @click="$store.menu.toggleLike()" x-text="$store.menu.liked() ? 'Unlike' : 'Like'">Like</button>
   <button type="button" role="menuitem" @click="$store.menu.select()">Select</button>
-  <a role="menuitem" :href="$store.menu.original" target="_blank" rel="noopener" download @click="$store.menu.hide()">Download original</a>
+  <a role="menuitem" :href="$store.menu.download" target="_blank" rel="noopener" download @click="$store.menu.hide()">Download photo</a>
 </div>
 {% endif %}
 {% include "gallery/_sentinel.html" %}

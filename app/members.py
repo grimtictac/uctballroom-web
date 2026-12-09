@@ -41,6 +41,12 @@ KINDS = [("student", "Student"), ("non-student", "Non-student")]
 MAX_NAME = 100
 MAX_PDF = 5 * 1024 * 1024
 PROOF_MAX_SIDE = 2000
+PRIVACY_VERSION = 1  # the version of the "How we use your data" notice a new member accepts by ticking the box when joining
+# Are photos of the member OK on the home page (the featured photos)? Group photos may still be used either way.
+FEATURED_CHOICES = (("yes", "Yes, you can use photos of me"),
+                    ("no", "No, please don't use photos of me. (Group photos may still be used.)"))
+FEATURED_VALUE = {"yes": 1, "no": 0}
+FEATURED_WORD = {1: "yes", 0: "no", None: ""}
 STUDENT_NUMBER_RE = re.compile(r"^[A-Z]{6}[0-9]{3}$")  # UCT: 6 letters, 3 digits
 
 ip_joins = RateLimit("joins", limit=10, window=3600)  # registrations per address per hour (a stall shares one address)
@@ -82,6 +88,16 @@ def form_token_for(form):
         return form["form_token"]
     except (BadSignature, KeyError):
         return new_form_token()
+
+
+# Routes that do not exist while sign-up is parked (MEMBERS_ENABLED off): the answer is the same "not found" as any unknown address.
+PARKED_ROUTES = ("members.join", "members.welcome", "members.privacy")
+
+
+@bp.before_app_request
+def sign_up_is_parked():
+    if request.endpoint in PARKED_ROUTES and not current_app.config["MEMBERS_ENABLED"]:
+        abort(404)
 
 
 @bp.app_context_processor
@@ -153,6 +169,7 @@ def read_details(form, with_email):
         "phone": " ".join((form.get("phone") or "").split()),
         "level": form.get("level") or "",
         "role": form.get("role") or "",
+        "featured_ok": form.get("featured_ok") or "",
     }
     errors = {}
     if with_email:
@@ -177,6 +194,8 @@ def read_details(form, with_email):
         errors["level"] = "Choose your level."
     if v["role"] not in dict(ROLES):
         errors["role"] = "Choose lead, follow or both."
+    if v["featured_ok"] and v["featured_ok"] not in FEATURED_VALUE:
+        errors["featured_ok"] = "Choose yes or no."
     return v, errors
 
 
@@ -210,7 +229,7 @@ def student_number_taken(conn, number, user_id=None):
 
 
 def form_context(**kw):
-    return {"levels": LEVELS, "roles": ROLES, "kinds": KINDS, **kw}
+    return {"levels": LEVELS, "roles": ROLES, "kinds": KINDS, "featured_choices": FEATURED_CHOICES, **kw}
 
 
 @bp.route("/join", methods=["GET", "POST"])
@@ -243,6 +262,11 @@ def join():
             return render_template("auth/sent.html", email=email, known=True)
     if student_number_taken(conn, v["student_number"]):
         errors["student_number"] = "This student number is already registered. Log in with the email you used."
+    if not v["featured_ok"]:  # joining needs an answer (either one); the details page can leave it for later
+        errors["featured_ok"] = "Please choose whether we can use photos of you on the home page."
+    v["privacy"] = bool(request.form.get("privacy"))
+    if not v["privacy"]:
+        errors["privacy"] = "Please confirm that you have read how the site uses your data."
     if not errors and not ip_joins.allow(request.remote_addr):
         errors["form"] = "Too many registrations from this connection. Try again later."
     if errors:
@@ -253,11 +277,15 @@ def join():
 
     try:
         user_id = conn.execute(
-            "INSERT INTO users (email, full_name, phone, student_number, level, role) VALUES (?, ?, ?, ?, ?, ?)",
-            (email, v["full_name"], v["phone"], v["student_number"] or None, v["level"], v["role"])).lastrowid
+            "INSERT INTO users (email, full_name, phone, student_number, level, role, privacy_version, privacy_accepted_at, "
+            "featured_ok, featured_ok_at) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, datetime('now'))",
+            (email, v["full_name"], v["phone"], v["student_number"] or None, v["level"], v["role"],
+             PRIVACY_VERSION, FEATURED_VALUE[v["featured_ok"]])).lastrowid
         conn.execute("INSERT INTO memberships (user_id, year, kind) VALUES (?, ?, ?)",
                      (user_id, this_year(), v["kind"]))
         record_event(conn, "member.joined", user_id=user_id, kind=v["kind"], level=v["level"], role=v["role"])
+        record_event(conn, "privacy.accepted", user_id=user_id, version=PRIVACY_VERSION, where="join")
+        record_event(conn, "member.featured_choice", user_id=user_id, answer=v["featured_ok"], where="join")
         conn.commit()
     except sqlite3.IntegrityError:  # someone registered the same email or number a moment ago
         conn.rollback()
@@ -270,6 +298,12 @@ def join():
     accounts.send_welcome(user_id, email)  # a failed email must not undo the registration
     # The welcome step only asks about payment, so without proof uploads (#87) joining ends here.
     return redirect(url_for("members.welcome" if current_app.config["PROOF_UPLOAD_ENABLED"] else "pages.home"))
+
+
+@bp.get("/privacy")
+def privacy():
+    """How the site uses members' data."""
+    return render_template("members/privacy.html", contact=current_app.config["PRIVACY_CONTACT"])
 
 
 @bp.route("/welcome", methods=["GET", "POST"])
@@ -309,7 +343,8 @@ def render_me(status=200, **kw):
     user = conn.execute("SELECT * FROM users WHERE id = ?", (current_user.id,)).fetchone()
     membership = current_membership(conn, current_user.id)
     v = kw.pop("v", None) or {**dict(user), "kind": membership["kind"] if membership else "",
-                               "student_number": user["student_number"] or ""}
+                               "student_number": user["student_number"] or "",
+                               "featured_ok": FEATURED_WORD[user["featured_ok"]]}
     return render_template("members/me.html", **form_context(
         user=user, membership=membership, year=this_year(), v=v, errors=kw.pop("errors", {}), **kw)), status
 
@@ -352,6 +387,10 @@ def save():
     if proof:
         save_proof(conn, membership_id, proof)
         record_event(conn, "member.proof_added")
+    if v["featured_ok"] and FEATURED_VALUE[v["featured_ok"]] != before["featured_ok"]:  # left blank: no change
+        conn.execute("UPDATE users SET featured_ok = ?, featured_ok_at = datetime('now') WHERE id = ?",
+                     (FEATURED_VALUE[v["featured_ok"]], current_user.id))
+        record_event(conn, "member.featured_choice", answer=v["featured_ok"], where="details")
     record_event(conn, "member.profile_saved", fields=changed)
     conn.commit()
     log.info("User %s saved their profile: %s%s; %s", current_user.id,
