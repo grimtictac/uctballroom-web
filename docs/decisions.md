@@ -503,3 +503,34 @@ the like interface and the Highlights feed were still showing.
 
 Downloads need no account: the viewer's download button and the photo page give the viewer JPEG to anyone. The sign-up work (the privacy
 notice and tick box, the photos-on-the-home-page choice, journeys, data requests, the member-deletion tool) is paused, not removed.
+
+## 2026-12-08 · Anonymous counts: photo opens and how far down albums people get (#102)
+
+**Context.** Logins are parked, so the journeys tracking (#89, logged-in members only, switched off) sees nobody. The owner wants to know,
+anonymously, which photos are opened and how far down an album visitors scroll. No dwell time. Caddy cannot answer this: photo files come
+from the Space's CDN and the viewer opens photos without a page request to us.
+
+**Decision.** Aggregate counters only, behind their own switch (`STATS_ENABLED=1`, off by default).
+- Stored: `photo_opens(day, photo_id, opens)` and `album_depth(day, album_id, tenth, visits)` (migration 016). A day is a South African
+  date. Depth is the furthest photo reached in tenths of the album (10 = the end). No account, address, cookie, visit id or timestamp
+  finer than a day, so nothing can link one visit to another. Deleting a photo or album deletes its counts.
+- Collected: an album page sends ONE beacon (`static/js/stats.js`) when the visitor leaves or switches away: the furthest photo reached and the
+  photos that stayed in the viewer for 0.7 s (a flick past does not count; each photo counts at most once per visit). Depth is sent once per
+  page load, so a visitor who switches tabs and scrolls further is under-counted rather than double-counted.
+- Who: visitors only. A logged-in member or admin is not counted (and gets no script), or the admin's own browsing would drown the numbers.
+- `POST /stats` is exempt from the CSRF check, because visitors have no session and so no token; it adds to totals and nothing else, so a forged
+  request is no worse than the same request sent by hand. It is rate limited per address (120 per 10 minutes, in memory, never stored).
+- Shown: admin **Counts** screen (7, 30, 90 days or everything): visits, typical depth and how many reached the end per album, and the most
+  opened photos. The footer says the counts are kept, and that nothing identifies the visitor.
+
+**Update (same day): unique visitors per day, still no cookie, and no footer notice.** The owner wanted unique counts. A cookie would give
+return visits but means a privacy page and an opt-out, so the cookie-free daily hash was chosen: a visitor is a one-way hash of address + browser,
+keyed with a secret made from the site's secret key and the date, so it differs every day and cannot be turned back into an address. The hashes
+are kept in `seen` only to avoid double counting within the day; the first beacon of a new day deletes all earlier days' rows. So the server does
+briefly hold a one-way hash derived from an address: this is the usual cookie-free analytics approach, not "nothing at all", and is described
+that way on purpose. What is kept for good is only totals: visitors per day, per album and per photo (migration 017). Because the key changes
+daily, the same person on another day counts again, and a phone and a laptop count twice: the screen says "visitor-days" and says so in words.
+Return visits are not possible without a cookie. With no cookie and nothing identifying anyone kept, the footer notice was removed.
+
+**Known limits.** Depth is a count of tiles that have been on screen, so a fast drag down the rail counts as reaching the bottom. A visit that
+never leaves cleanly (a killed browser) is not counted. Counts cannot say how many different people there were.

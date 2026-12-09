@@ -18,6 +18,7 @@ from .importer import (
     update_photos_cmd,
 )
 from .migrate import migrate
+from .stats import bp as stats_bp
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -53,6 +54,8 @@ def create_app(test_config=None):
         LIKES_ENABLED=os.environ.get("LIKES_ENABLED") == "1",
         # The scrolling strip of photos on the front page is taken off for now; HOME_STRIP_ENABLED=1 brings it back.
         HOME_STRIP_ENABLED=os.environ.get("HOME_STRIP_ENABLED") == "1",
+        # Anonymous counts of photo opens and how far down albums visitors scroll (app/stats.py); STATS_ENABLED=1 turns them on.
+        STATS_ENABLED=os.environ.get("STATS_ENABLED") == "1",
         # What members look at is recorded only once this is switched on (JOURNEYS_ENABLED=1), after the privacy notice is live.
         JOURNEYS_ENABLED=os.environ.get("JOURNEYS_ENABLED") == "1",
         # Who to ask about the data the site keeps (shown on the privacy page when set).
@@ -153,6 +156,7 @@ def create_app(test_config=None):
     app.register_blueprint(likes_bp)
     app.register_blueprint(members_bp)
     app.register_blueprint(pages_bp)
+    app.register_blueprint(stats_bp)
     app.register_blueprint(gallery_bp)
     security.init_app(app)  # after the blueprints: the admin 404 guard must run first
 

@@ -623,3 +623,8 @@ p { margin: 0 0 1em; }
 .journey-bar span { display: block; height: .7rem; border-radius: 3px; background: var(--accent); opacity: .85; }
 .journey-bar--b span { background: #ffd666; }
 .journey-blocks td { vertical-align: middle; }
+
+/* ---- Admin Counts screen: the most opened photos ---- */
+.count-grid { list-style: none; margin: 1rem 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .8rem; }
+.count-grid a { display: block; text-decoration: none; color: var(--text); font-size: .8rem; }
+.count-grid img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; margin-bottom: .3rem; }
