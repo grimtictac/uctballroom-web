@@ -14,3 +14,4 @@ data/*.db-*
 albums/
 import-batch.log
 goaccess-report.html
+logs/
