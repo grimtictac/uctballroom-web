@@ -523,5 +523,14 @@ from the Space's CDN and the viewer opens photos without a page request to us.
 - Shown: admin **Counts** screen (7, 30, 90 days or everything): visits, typical depth and how many reached the end per album, and the most
   opened photos. The footer says the counts are kept, and that nothing identifies the visitor.
 
+**Update (same day): unique visitors per day, still no cookie, and no footer notice.** The owner wanted unique counts. A cookie would give
+return visits but means a privacy page and an opt-out, so the cookie-free daily hash was chosen: a visitor is a one-way hash of address + browser,
+keyed with a secret made from the site's secret key and the date, so it differs every day and cannot be turned back into an address. The hashes
+are kept in `seen` only to avoid double counting within the day; the first beacon of a new day deletes all earlier days' rows. So the server does
+briefly hold a one-way hash derived from an address: this is the usual cookie-free analytics approach, not "nothing at all", and is described
+that way on purpose. What is kept for good is only totals: visitors per day, per album and per photo (migration 017). Because the key changes
+daily, the same person on another day counts again, and a phone and a laptop count twice: the screen says "visitor-days" and says so in words.
+Return visits are not possible without a cookie. With no cookie and nothing identifying anyone kept, the footer notice was removed.
+
 **Known limits.** Depth is a count of tiles that have been on screen, so a fast drag down the rail counts as reaching the bottom. A visit that
 never leaves cleanly (a killed browser) is not counted. Counts cannot say how many different people there were.
