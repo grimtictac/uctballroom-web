@@ -267,7 +267,7 @@ def _journey_filters():
 
 @bp.get("/admin/counts")
 def counts_screen():
-    """The anonymous counts (app/stats.py): how far down each album visitors get, and the most opened photos."""
+    """The anonymous counts (app/stats.py): visits and bottom-reached per album, and the most opened photos."""
     days = request.args.get("days", 30, type=int)
     days = days if days in (7, 30, 90, 0) else 30
     conn = get_db()

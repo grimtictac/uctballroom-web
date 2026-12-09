@@ -533,7 +533,26 @@ daily, the same person on another day counts again, and a phone and a laptop cou
 Return visits are not possible without a cookie. With no cookie and nothing identifying anyone kept, the footer notice was removed.
 
 **Known limits.** Depth is a count of tiles that have been on screen, so a fast drag down the rail counts as reaching the bottom. A visit that
-never leaves cleanly (a killed browser) is not counted. Counts cannot say how many different people there were.
+never leaves cleanly (a killed browser) is not counted. Counts cannot say how many different people there were. (Superseded on 2026-12-09:
+depth was dropped, see below.)
+
+## 2026-12-09 · Counts: depth dropped, beacons sent at the moment, and "reached the bottom" instead (#102)
+
+**Context.** The first live numbers were wrong in two ways. Depth was a single beacon sent when the page was hidden, once per page load: a
+visitor who switched apps early had their depth frozen there (a long scroll of Medals 2026 Intermediate Latin showed 0%), a phone that killed the
+page sent nothing (a visit to an album did not show), and nothing arrived while a tab stayed open. Averages of tenths over a handful of visits
+said nothing anyway, and the CDN logs are a more reliable source for anything depth-like (see the Space logs entry).
+
+**Decision.**
+- Depth in tenths is no longer recorded or shown. The page sends a small beacon at the moment each thing happens, not on leaving: the album
+  page opened (`visit`), a photo held in the viewer for 0.7 s (`opened`, each photo once per page load; a photo closed sooner is not counted,
+  via `viewer:closing`) and the "That's all N photos" notice coming on screen (`end`; the notice carries `data-album-end`). The notice appears
+  only after the last photos have loaded, and counting it when it is on screen, not when it is merely in the page, means a jump to the middle
+  does not count while a visitor who lands at the end does.
+- No migration: `album_depth` keeps two kinds of row, tenth 0 (a visit) and tenth 10 (reached the bottom). Old rows for tenths 1-9 stay in the
+  table and are ignored.
+- The per-address limit rises from 120 to 600 beacons per 10 minutes, since opens now arrive one at a time.
+- Counts are per page load, so a refresh counts as a new visit. Everything else (visitors only, the daily hash, no cookie) is as before.
 
 ## 2026-12-08 · Space CDN access logs, as a second, rough source (script only)
 

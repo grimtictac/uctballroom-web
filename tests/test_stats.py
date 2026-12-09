@@ -2,7 +2,7 @@ import json
 
 import pytest
 from fakes import FakeClient
-from members_helpers import query
+from members_helpers import execute, query
 from test_admin import make_album, sign_in
 
 from app.storage import Storage
@@ -21,6 +21,7 @@ def beacon(client, **data):
 
 
 def depth(app):
+    """album_depth rows as (kind, count): tenth 0 is a visit, tenth 10 is reaching the bottom."""
     return [tuple(r) for r in query(app, "SELECT tenth, visits FROM album_depth ORDER BY tenth")]
 
 
@@ -29,17 +30,18 @@ def opens(app):
 
 
 def test_a_visitor_needs_no_session_or_token_and_gets_no_cookie(site, client):
-    r = beacon(client, reached=5, opened=[1])
+    r = beacon(client, visit=True, opened=[1])
     assert r.status_code == 204 and "Set-Cookie" not in r.headers
-    assert depth(site) == [(5, 1)] and opens(site) == {1: 1}
+    assert depth(site) == [(0, 1)] and opens(site) == {1: 1}
 
 
-def test_depth_is_kept_in_tenths_and_the_end_is_its_own_bucket(site, client):
-    for reached in (1, 4, 5, 9, 10):
-        beacon(client, reached=reached)
-    assert depth(site) == [(1, 1), (4, 1), (5, 1), (9, 1), (10, 1)]  # reached * 10 // 10 photos
-    beacon(client, reached=10)
-    assert depth(site)[-1] == (10, 2)
+def test_a_visit_and_reaching_the_bottom_are_counted_separately(site, client):
+    beacon(client, visit=True)
+    beacon(client, visit=True)
+    beacon(client, end=True)
+    assert depth(site) == [(0, 2), (10, 1)]  # two visits, one of which got to the bottom
+    beacon(client, visit=True, end=True)  # both in one beacon is fine too
+    assert depth(site) == [(0, 3), (10, 2)]
 
 
 def test_counts_add_up_per_photo_and_a_photo_from_another_album_is_ignored(site, client):
@@ -55,43 +57,49 @@ def test_nonsense_is_refused_or_ignored_and_nothing_is_stored(site, client):
     assert client.post("/stats", data={"data": json.dumps([1])}).status_code == 400
     assert client.post("/stats", data={"data": json.dumps({"page": "nope", "reached": 1})}).status_code == 400
     assert client.post("/stats", data={"data": "x" * 9000}).status_code == 413
-    assert beacon(client, reached=0, opened=["a", True, -3, None]).status_code == 204  # nothing valid in it
-    assert beacon(client, reached=11).status_code == 204 and beacon(client, reached="5").status_code == 204
+    assert beacon(client, opened=["a", True, -3, None]).status_code == 204  # nothing valid in it
+    assert beacon(client, visit="yes", end=1).status_code == 204 and beacon(client, reached=5).status_code == 204  # only true means true
     assert depth(site) == [] and opens(site) == {}
 
 
 def test_a_logged_in_member_or_admin_is_not_counted(site, client):
     sign_in(client, level="admin")
-    assert beacon(client, reached=5, opened=[1]).status_code == 204
+    assert beacon(client, visit=True, end=True, opened=[1]).status_code == 204
     assert depth(site) == [] and opens(site) == {}
 
 
 def test_nothing_is_counted_while_the_switch_is_off(site, client):
     site.config["STATS_ENABLED"] = False
-    assert beacon(client, reached=5, opened=[1]).status_code == 204
+    assert beacon(client, visit=True, opened=[1]).status_code == 204
     assert depth(site) == [] and opens(site) == {}
 
 
 def test_an_address_may_send_only_so_many(site, client):
-    codes = [beacon(client, reached=1).status_code for _ in range(122)]
-    assert codes[:120] == [204] * 120 and codes[120:] == [429, 429]
+    codes = [beacon(client, visit=True).status_code for _ in range(602)]
+    assert codes[:600] == [204] * 600 and codes[600:] == [429, 429]
 
 
 def test_deleting_a_photo_or_album_takes_its_counts_with_it(site, client):
-    beacon(client, reached=3, opened=[1])
-    from members_helpers import execute
+    beacon(client, visit=True, opened=[1])
     execute(site, "DELETE FROM photos WHERE id = 1")
     assert opens(site) == {}
     execute(site, "DELETE FROM albums WHERE slug = 'oweek'")
     assert depth(site) == []
 
 
-# ---- the page: script, footer line, and who gets them -----------------------------------------------------------------------------------
+# ---- the page: script, notice hook, and who gets them -----------------------------------------------------------------------------------
 
 def test_a_visitor_to_an_album_gets_the_counter_script_and_no_notice(site, client):
     html = client.get("/albums/oweek").text
     assert 'data-stats="oweek"' in html and "js/stats.js" in html
     assert "We count" not in html and "cookie" not in html.lower()  # nothing identifies anyone, so there is nothing to give notice of
+
+
+def test_the_end_of_album_notice_carries_the_hook_the_script_watches_for(site, client):
+    site.config["GALLERY_PAGE_SIZE"] = 3
+    assert "data-album-end" not in client.get("/albums/oweek").text  # more is on its way
+    rest = client.get("/albums/oweek/photos?offset=3").text  # the last part of the album brings the notice
+    assert "data-album-end" in rest and "That&#39;s all 10 photos" in rest
 
 
 def test_the_script_is_not_on_the_page_when_switched_off_or_for_an_admin(site, client):
@@ -106,15 +114,17 @@ def test_the_script_is_not_on_the_page_when_switched_off_or_for_an_admin(site, c
 
 # ---- the admin screen ---------------------------------------------------------------------------------------------------------------
 
-def test_the_counts_screen_shows_depth_per_album_and_the_most_opened_photos(site, client):
+def test_the_counts_screen_shows_visits_and_the_bottom_per_album_and_the_most_opened_photos(site, client):
     visitor = site.test_client()
-    for reached in (10, 10, 4):
-        beacon(visitor, reached=reached, opened=[2])
+    for end in (True, True, False):
+        beacon(visitor, visit=True, end=end, opened=[2])
     beacon(visitor, opened=[1])
+    execute(site, "INSERT INTO album_depth (day, album_id, tenth, visits) VALUES (date('now', '+2 hours'), 1, 4, 9)")  # old depth data
     sign_in(client, level="admin")
     html = client.get("/admin/counts").text
     assert "O-Week" in html and "<td>1</td><td>3</td>" in html  # one visitor-day, three visits counted
-    assert "Reached the end" in html and "2 (67%)" in html and "80% of the album" in html  # tenths 10, 10 and 4: on average 8
+    assert "Reached the bottom" in html and "2 (67%)" in html  # two of the three visits got to the bottom
+    assert "% of the album" not in html  # the old depth rows are ignored
     flat = " ".join(html.split())
     assert "3 opens, 1 visitor-day" in flat and "1 open, 1 visitor-day" in flat
     assert flat.index("3 opens") < flat.index("1 open,")  # the most opened first
@@ -142,16 +152,16 @@ def uniques(app):
 
 
 def test_the_same_visitor_twice_in_a_day_is_one_visitor_but_two_visits(site, client):
-    beacon(client, reached=3, opened=[1])
-    beacon(client, reached=8, opened=[1, 2])
+    beacon(client, visit=True, opened=[1])
+    beacon(client, visit=True, opened=[1, 2])
     u = uniques(site)
     assert u["site"] == [(1,)] and u["album"] == [(1,)] and u["openers"] == {1: 1, 2: 1}
-    assert sum(v for _, v in depth(site)) == 2 and opens(site) == {1: 2, 2: 1}  # visits and opens still add up
+    assert depth(site) == [(0, 2)] and opens(site) == {1: 2, 2: 1}  # visits and opens still add up
 
 
 def test_a_different_browser_or_address_is_a_different_visitor(site):
     def send(browser, address="10.0.0.1"):
-        site.test_client().post("/stats", data={"data": json.dumps({"page": "oweek", "reached": 2, "opened": [1]})},
+        site.test_client().post("/stats", data={"data": json.dumps({"page": "oweek", "visit": True, "opened": [1]})},
                                 headers={"User-Agent": browser}, environ_overrides={"REMOTE_ADDR": address})
     send("Phone")
     send("Laptop")
@@ -171,10 +181,9 @@ def test_the_key_is_different_every_day_and_holds_no_address(site):
 
 
 def test_yesterdays_hashes_are_deleted_by_the_first_beacon_of_the_next_day_but_the_totals_stay(site, client):
-    from members_helpers import execute
     execute(site, "INSERT INTO seen (day, kind, key, ref) VALUES ('2000-01-01', 'site', 'old', 0)")
     execute(site, "INSERT INTO daily_visitors (day, visitors) VALUES ('2000-01-01', 7)")
-    beacon(client, reached=1)
+    beacon(client, visit=True)
     assert [tuple(r) for r in query(site, "SELECT day FROM seen WHERE day < '2001-01-01'")] == []
     assert [tuple(r) for r in query(site, "SELECT visitors FROM daily_visitors WHERE day = '2000-01-01'")] == [(7,)]
     assert {r[0] for r in query(site, "SELECT kind FROM seen")} == {"site", "album"}
@@ -182,4 +191,4 @@ def test_yesterdays_hashes_are_deleted_by_the_first_beacon_of_the_next_day_but_t
 
 def test_no_cookie_is_ever_set_even_after_several_visits(site, client):
     for _ in range(3):
-        assert "Set-Cookie" not in beacon(client, reached=2, opened=[1]).headers
+        assert "Set-Cookie" not in beacon(client, visit=True, opened=[1]).headers

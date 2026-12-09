@@ -3,7 +3,7 @@
 {% block page_class %} page--wide{% endblock %}
 {% block content %}
 <h1>Counts</h1>
-<p class="muted">Anonymous totals from visitors: how many come, how far down each album they get, and which photos they open. No cookie is used and no address is kept; members and admins are not counted.</p>
+<p class="muted">Anonymous totals from visitors: how many come, whether they get to the bottom of each album, and which photos they open. No cookie is used and no address is kept; members and admins are not counted.</p>
 {% if not enabled %}<p class="status">Counting is switched off (STATS_ENABLED is not set), so nothing new is being collected.</p>{% endif %}
 <p class="admin-links">Show:
   {% for d, label in ((7, 'last 7 days'), (30, 'last 30 days'), (90, 'last 90 days'), (0, 'everything')) %}
@@ -17,20 +17,20 @@
 {% else %}<p class="muted">Nothing counted yet.</p>{% endif %}
 <p class="muted">A visitor is one address and browser on one day, recognised through a one-way code that changes every day and is thrown away the next day. The same person on another day, or on their phone and their laptop, counts again, and people sharing one network and browser type count as one. So the numbers say how busy it is, not exactly how many people.</p>
 
-<h2>How far down albums people get</h2>
+<h2>Albums: visits and getting to the bottom</h2>
 {% if albums %}
 <div class="audit-scroll">
 <table class="audit-table">
-  <thead><tr><th>Album</th><th>Visitor-days</th><th>Visits counted</th><th>Typically got to</th><th>Reached the end</th></tr></thead>
+  <thead><tr><th>Album</th><th>Visitor-days</th><th>Visits</th><th>Reached the bottom</th></tr></thead>
   <tbody>
   {% for a in albums %}
   <tr><td><a href="{{ url_for('gallery.album', slug=a.slug) }}">{{ a.title }}</a></td><td>{{ a.visitors }}</td><td>{{ a.visits }}</td>
-      <td>{{ '%.0f' | format(a.depth) }}% of the album</td><td>{{ a.ended }} ({{ '%.0f' | format(a.ended_pct) }}%)</td></tr>
+      <td>{{ a.ended }} ({{ '%.0f' | format(a.ended_pct) }}%)</td></tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
-<p class="muted">A visit is counted once, when the visitor leaves the album or switches away; it records the furthest photo they scrolled to. "Typically" is the average, in steps of a tenth of the album.</p>
+<p class="muted">A visit is one opening of the album page (a refresh counts again). "Reached the bottom" means the "That's all N photos" notice came on screen.</p>
 {% else %}
 <p class="muted">Nothing counted yet.</p>
 {% endif %}
@@ -44,7 +44,7 @@
     <span>{{ p.opens }} open{{ '' if p.opens == 1 else 's' }}, {{ p.openers }} visitor-day{{ '' if p.openers == 1 else 's' }} · {{ p.album_title }}</span></a></li>
   {% endfor %}
 </ul>
-<p class="muted">A photo counts as opened when it stays in the viewer for a moment; each photo is counted at most once per visit. "Visitor-days" are different visitors added up day by day.</p>
+<p class="muted">A photo counts as opened when it stays in the viewer for a moment; each photo is counted at most once per visit to the album. "Visitor-days" are different visitors added up day by day.</p>
 {% else %}
 <p class="muted">Nothing counted yet.</p>
 {% endif %}
