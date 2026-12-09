@@ -113,11 +113,13 @@ def test_the_counts_screen_shows_depth_per_album_and_the_most_opened_photos(site
     beacon(visitor, opened=[1])
     sign_in(client, level="admin")
     html = client.get("/admin/counts").text
-    assert "O-Week" in html and "3</td>" in html  # three visits counted
+    assert "O-Week" in html and "<td>1</td><td>3</td>" in html  # one visitor-day, three visits counted
     assert "Reached the end" in html and "2 (67%)" in html and "80% of the album" in html  # tenths 10, 10 and 4: on average 8
     flat = " ".join(html.split())
-    assert "3 opens" in flat and "1 open " in flat and flat.index("3 opens") < flat.index("1 open ")  # the most opened first
+    assert "3 opens, 1 visitor-day" in flat and "1 open, 1 visitor-day" in flat
+    assert flat.index("3 opens") < flat.index("1 open,")  # the most opened first
     assert "Counts</a>" in html  # the admin nav link
+    assert "Visitors per day" in html and "<strong>1</strong>" in html
 
 
 def test_the_counts_screen_is_admin_only_and_remembers_the_period(site, client):

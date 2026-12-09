@@ -271,7 +271,7 @@ def counts_screen():
     days = request.args.get("days", 30, type=int)
     days = days if days in (7, 30, 90, 0) else 30
     conn = get_db()
-    return render_template("admin/counts.html", days=days, albums=counts.album_depths(conn, days), photos=counts.top_photos(conn, days),
+    return render_template("admin/counts.html", days=days, albums=counts.album_depths(conn, days), photos=counts.top_photos(conn, days), per_day=counts.visitors_per_day(conn, days),
                            enabled=current_app.config["STATS_ENABLED"])
 
 

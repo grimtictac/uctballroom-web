@@ -97,16 +97,23 @@ def _since(days):
 def album_depths(conn, days):
     """Per album: visits counted, the typical depth reached (as a percentage, from the tenths) and how many got to the end."""
     rows = conn.execute(
-        f"""SELECT a.slug, a.title, SUM(d.visits) AS visits, SUM(d.visits * d.tenth) * 10.0 / SUM(d.visits) AS depth,
+        f"""SELECT a.id AS album_id, a.slug, a.title, SUM(d.visits) AS visits, SUM(d.visits * d.tenth) * 10.0 / SUM(d.visits) AS depth,
                    COALESCE(SUM(CASE WHEN d.tenth = 10 THEN d.visits END), 0) AS ended
             FROM album_depth d JOIN albums a ON a.id = d.album_id WHERE d.day >= {_since(days)}
             GROUP BY a.id ORDER BY visits DESC, a.title""").fetchall()
-    return [dict(r, ended_pct=100.0 * r["ended"] / r["visits"]) for r in rows]
+    visitors = {r["album_id"]: r["n"] for r in conn.execute(
+        f"SELECT album_id, SUM(visitors) AS n FROM album_visitors WHERE day >= {_since(days)} GROUP BY album_id")}
+    return [dict(r, ended_pct=100.0 * r["ended"] / r["visits"], visitors=visitors.get(r["album_id"], 0)) for r in rows]
 
 
 def top_photos(conn, days, limit=24):
     """The most opened photos (with what a thumbnail and a link need)."""
     return conn.execute(
-        f"""SELECT p.*, a.slug AS album_slug, a.title AS album_title, SUM(o.opens) AS opens
+        f"""SELECT p.*, a.slug AS album_slug, a.title AS album_title, SUM(o.opens) AS opens, SUM(o.openers) AS openers
             FROM photo_opens o JOIN photos p ON p.id = o.photo_id JOIN albums a ON a.id = p.album_id
             WHERE o.day >= {_since(days)} GROUP BY p.id ORDER BY opens DESC, p.id LIMIT ?""", (limit,)).fetchall()
+
+
+def visitors_per_day(conn, days):
+    """(day, visitors) newest first, for the period (at most the last 60 days are listed)."""
+    return conn.execute(f"SELECT day, visitors FROM daily_visitors WHERE day >= {_since(days)} ORDER BY day DESC LIMIT 60").fetchall()
