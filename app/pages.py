@@ -32,8 +32,7 @@ def asset(filename):
 @bp.app_context_processor
 def site_context():
     return {"current_year": date.today().year, "asset": asset,
-            "members_enabled": bool(current_app.config["MEMBERS_ENABLED"]),
-            "stats_enabled": bool(current_app.config["STATS_ENABLED"])}
+            "members_enabled": bool(current_app.config["MEMBERS_ENABLED"])}
 
 
 # No crawling or indexing by anyone: well-behaved bots read robots.txt; the header also covers pages a

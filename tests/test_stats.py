@@ -88,16 +88,16 @@ def test_deleting_a_photo_or_album_takes_its_counts_with_it(site, client):
 
 # ---- the page: script, footer line, and who gets them -----------------------------------------------------------------------------------
 
-def test_a_visitor_to_an_album_gets_the_counter_script_and_the_footer_line(site, client):
+def test_a_visitor_to_an_album_gets_the_counter_script_and_no_notice(site, client):
     html = client.get("/albums/oweek").text
     assert 'data-stats="oweek"' in html and "js/stats.js" in html
-    assert "Nothing identifies you" in html and "Nothing identifies you" in client.get("/").text
+    assert "We count" not in html and "cookie" not in html.lower()  # nothing identifies anyone, so there is nothing to give notice of
 
 
-def test_nothing_of_it_is_on_the_page_when_switched_off_or_for_an_admin(site, client):
+def test_the_script_is_not_on_the_page_when_switched_off_or_for_an_admin(site, client):
     site.config["STATS_ENABLED"] = False
     html = client.get("/albums/oweek").text
-    assert "data-stats" not in html and "stats.js" not in html and "Nothing identifies you" not in html
+    assert "data-stats" not in html and "stats.js" not in html
     site.config["STATS_ENABLED"] = True
     sign_in(client, level="admin")
     html = client.get("/albums/oweek").text
