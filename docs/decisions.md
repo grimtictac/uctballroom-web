@@ -396,6 +396,17 @@ app's code already does. The health check calls the app on 127.0.0.1 and never p
 **Consequence.** Plain `curl` against the live site gets no answer; use a browser user-agent (`-A`). Google Read Aloud (a reader
 fetching a page for a person) is not blocked.
 
+**Update (2026-12-09): the evidence, and the rules go live.** The GoAccess report for 29 Nov to 9 Dec showed 48% of all requests were
+crawlers. One masked address block (57.141.20.x) made 10,193 requests, 47% of the total: `meta-webindexer` (about 9,900) and
+`meta-externalagent` (about 180), in browser-like disguises (Chrome, Edge and Firefox on Windows, macOS and Linux), loading every album,
+paging endpoint and photo page and the page assets like a rendering browser. It read `robots.txt` (about 250 fetches) and carried on. The
+cost was small (25 MB through Caddy); the reason to stop it is the owner's wish for a discreet site. The rules above already name both
+agents and keep WhatsApp, Telegram and `facebookexternalhit` (link previews) working. Probe traffic (`/wp-admin/index.php` alone 246 hits,
+`.env`, `.git`, `.svn`, PHP shells) was already all 404s, so nothing was exposed; it is now dropped without an answer. Caveat for the
+uptime monitor ticket (#111): a monitor whose agent contains "bot" (UptimeRobot's contains "Robot") would be turned away too and needs an
+exception before it is switched on.
+
+
 ## 2026-12-02 · What members look at (journeys), and the privacy notice
 
 **Context.** Before user testing the owner wants to know which albums people open, how far down an album they scroll and how long
