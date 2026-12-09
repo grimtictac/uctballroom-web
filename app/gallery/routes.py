@@ -1,5 +1,5 @@
 from flask import Blueprint, abort, current_app, jsonify, render_template, request, url_for
-from flask_login import login_required
+from flask_login import current_user, login_required
 
 from ..db import get_db
 from ..journeys import came_from, enabled, record_view
@@ -134,7 +134,7 @@ def album(slug):
     offset = ids.index(at) if at in ids else 0  # ?at=<photo> opens the album starting at that photo
     photos, next_offset = page_of(album, offset)
     return render_template("gallery/album.html", album=album, photos=photos, more_url=more_url(slug, next_offset),
-                           jumped=offset > 0,
+                           jumped=offset > 0, stats_page=slug if current_app.config["STATS_ENABLED"] and not current_user.is_authenticated else None,
                            prefetch=True, eager_top=EAGER_TOP,  # the rest follows by itself once the top has loaded
                            total=len(ids), double_tap_ms=queries.get_settings(conn)["double_tap_ms"],
                            journey_page=slug if enabled() else None, **group_context(layout, 0))

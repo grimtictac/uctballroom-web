@@ -17,7 +17,7 @@
   <button type="button" class="select-done" @click="$store.selection.done()">Done</button>
 </div>
 {% endif %}
-<div id="grid" class="grid" data-zoom="{{ zoom }}" style="--zoom: {{ zoom_factor }}"{% if journey_page %} data-journey="{{ journey_page }}" data-journey-total="{{ total or 0 }}"{% endif %}{% if show_likes %}
+<div id="grid" class="grid" data-zoom="{{ zoom }}" style="--zoom: {{ zoom_factor }}"{% if stats_page %} data-stats="{{ stats_page }}"{% endif %}{% if journey_page %} data-journey="{{ journey_page }}" data-journey-total="{{ total or 0 }}"{% endif %}{% if show_likes %}
      x-data="gridTools" data-double-tap="{{ double_tap_ms }}" @click.capture="onClick($event)" :class="{ selecting: $store.selection.active }"
      @pointerdown="pressStart($event)" @pointermove="pressMove($event); hover($event)" @pointerup="cancel()" @pointercancel="cancel()"
      @pointerleave="leave()" @scroll.window="leave()" @contextmenu="onContextMenu($event)"{% endif %}>
