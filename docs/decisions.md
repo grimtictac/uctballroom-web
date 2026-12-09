@@ -534,3 +534,16 @@ Return visits are not possible without a cookie. With no cookie and nothing iden
 
 **Known limits.** Depth is a count of tiles that have been on screen, so a fast drag down the rail counts as reaching the bottom. A visit that
 never leaves cleanly (a killed browser) is not counted. Counts cannot say how many different people there were.
+
+## 2026-12-08 · Space CDN access logs, as a second, rough source (script only)
+
+**Context.** The anonymous counter in the app (#102) is the main way to see which photos are opened and how far down albums people scroll.
+DigitalOcean can also write the Space's CDN requests to a bucket, which shows the same things from the outside.
+
+**Decision.** `deploy/space_logs.py` (`status`, `enable`, `disable`, `report`) switches the logs on and summarises them; nothing in the app
+changes. It needs a full-access Spaces key, passed as `SPACES_ADMIN_KEY` / `SPACES_ADMIN_SECRET` for that one command and never put in `.env`.
+The logs hold visitor addresses, so `enable --expire-days N` sets the log files to delete themselves, and `report` masks addresses to the first
+three parts in memory and prints none. It reports opens per viewer JPEG (a little high: the viewer preloads neighbours, and the download button
+fetches the same file) and, per album, the distinct thumbnails a visit loaded (a rough measure of how far down they scrolled, since thumbnails
+load as they near the screen). Written from DigitalOcean's description of the CloudFront log format and tested on sample lines only: the first
+real log files may need the parser adjusted.
