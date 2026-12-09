@@ -1,7 +1,8 @@
-"""Anonymous counts (#102): how often each photo is opened in the viewer, and how far down an album visitors get.
+"""Anonymous counts (#102): how often each photo is opened in the viewer, and whether an album's visitors get to the bottom.
 
-Only daily totals are kept: no account, no cookie, no address, and nothing that links one day to another. The page sends one
-tiny beacon when the visitor leaves (static/js/stats.js). Switched off unless STATS_ENABLED=1. Members and admins are not counted (the
+Only daily totals are kept: no account, no cookie, no address, and nothing that links one day to another. The page sends a tiny
+beacon at the moment something happens, not when the visitor leaves (static/js/stats.js): the album opened, a photo opened in the
+viewer, the end-of-album notice scrolled into view. Switched off unless STATS_ENABLED=1. Members and admins are not counted (the
 admin's own browsing would drown the real numbers), and the route sits outside the CSRF check because visitors have no session to
 check it against: it only adds to totals, so a forged request is no worse than someone sending the same request by hand.
 """
@@ -19,7 +20,7 @@ bp = Blueprint("stats", __name__)
 
 MAX_BODY = 8_000
 MAX_OPENED = 100  # photos named in one beacon
-ip_beacons = RateLimit("stats", limit=120, window=600)  # per address, in memory only: a brake on abuse, never stored
+ip_beacons = RateLimit("stats", limit=600, window=600)  # per address, in memory only: a brake on abuse, never stored
 TODAY = "date('now', '+2 hours')"  # South African time
 
 
@@ -37,8 +38,8 @@ def _whole(value, low, high):
 
 @bp.post("/stats")
 def count():
-    """One visit's summary, sent by navigator.sendBeacon as form data `data` (JSON): the album's slug, the furthest photo reached
-    (1 = the first) and the ids of the photos that were opened in the viewer."""
+    """One thing that happened on an album page, sent as form data `data` (JSON): the album's slug (`page`) and any of `visit` (the
+    album was opened), `end` (the end-of-album notice came on screen) and `opened` (ids of photos opened in the viewer)."""
     if not current_app.config["STATS_ENABLED"] or current_user.is_authenticated:
         return "", 204
     if not ip_beacons.allow(request.remote_addr):
@@ -56,7 +57,7 @@ def count():
                          (slug,)).fetchone() if isinstance(slug, str) else None
     if not album or not album["n"]:
         return "", 400
-    reached = _whole(data.get("reached"), 1, album["n"])
+    visit, end = data.get("visit") is True, data.get("end") is True
     opened = data.get("opened") if isinstance(data.get("opened"), list) else []
     ids = {i for i in opened[:MAX_OPENED] if _whole(i, 1, 2**40)}
     if ids:
@@ -76,10 +77,10 @@ def count():
         if first_today("album", album["id"]):
             conn.execute("INSERT INTO album_visitors (day, album_id, visitors) VALUES (?, ?, 1) "
                          "ON CONFLICT (day, album_id) DO UPDATE SET visitors = visitors + 1", (day, album["id"]))
-        if reached:
-            conn.execute(f"INSERT INTO album_depth (day, album_id, tenth, visits) VALUES ({TODAY}, ?, ?, 1) "
-                         "ON CONFLICT (day, album_id, tenth) DO UPDATE SET visits = visits + 1",
-                         (album["id"], reached * 10 // album["n"]))
+        for happened, tenth in ((visit, 0), (end, 10)):  # album_depth keeps two kinds of row: 0 = a visit, 10 = reached the bottom
+            if happened:
+                conn.execute(f"INSERT INTO album_depth (day, album_id, tenth, visits) VALUES ({TODAY}, ?, ?, 1) "
+                             "ON CONFLICT (day, album_id, tenth) DO UPDATE SET visits = visits + 1", (album["id"], tenth))
         for pid in ids:
             new = int(first_today("photo", pid))
             conn.execute("INSERT INTO photo_opens (day, photo_id, opens, openers) VALUES (?, ?, 1, ?) "
@@ -95,15 +96,17 @@ def _since(days):
 
 
 def album_depths(conn, days):
-    """Per album: visits counted, the typical depth reached (as a percentage, from the tenths) and how many got to the end."""
+    """Per album: visits, and how many reached the bottom. album_depth rows for tenths 1-9 are from when depth was recorded; they are
+    ignored."""
     rows = conn.execute(
-        f"""SELECT a.id AS album_id, a.slug, a.title, SUM(d.visits) AS visits, SUM(d.visits * d.tenth) * 10.0 / SUM(d.visits) AS depth,
+        f"""SELECT a.id AS album_id, a.slug, a.title,
+                   COALESCE(SUM(CASE WHEN d.tenth = 0 THEN d.visits END), 0) AS visits,
                    COALESCE(SUM(CASE WHEN d.tenth = 10 THEN d.visits END), 0) AS ended
-            FROM album_depth d JOIN albums a ON a.id = d.album_id WHERE d.day >= {_since(days)}
+            FROM album_depth d JOIN albums a ON a.id = d.album_id WHERE d.day >= {_since(days)} AND d.tenth IN (0, 10)
             GROUP BY a.id ORDER BY visits DESC, a.title""").fetchall()
     visitors = {r["album_id"]: r["n"] for r in conn.execute(
         f"SELECT album_id, SUM(visitors) AS n FROM album_visitors WHERE day >= {_since(days)} GROUP BY album_id")}
-    return [dict(r, ended_pct=100.0 * r["ended"] / r["visits"], visitors=visitors.get(r["album_id"], 0)) for r in rows]
+    return [dict(r, ended_pct=100.0 * r["ended"] / r["visits"] if r["visits"] else 0.0, visitors=visitors.get(r["album_id"], 0)) for r in rows]
 
 
 def top_photos(conn, days, limit=24):

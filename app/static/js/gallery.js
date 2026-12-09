@@ -174,6 +174,7 @@ if (grid) {
   lightbox.on("destroy", () => document.dispatchEvent(new Event("viewer:close")));
 
   lightbox.on("close", () => {
+    document.dispatchEvent(new Event("viewer:closing")); // the moment closing starts; viewer:close comes after the animation
     if (closingFromPop) return;
     if (pushed) history.back(); // pops our entry; popstate fires with the hash gone
     else history.replaceState(null, "", location.pathname + location.search);
