@@ -1,0 +1,13 @@
+{# The dates a screen covers: presets, and a from/to picker. `p` is stats.period(); `endpoint` the page; `extra` other query values to keep
+   (a dict). A custom range clears the preset, and a preset clears the dates. #}
+<p class="admin-links">Show:
+  {% for key, label in presets %}
+  {% if p.preset == key %}<strong>{{ label }}</strong>{% else %}<a href="{{ url_for(endpoint, range=key, **extra) }}">{{ label }}</a>{% endif %}{% if not loop.last %} · {% endif %}
+  {% endfor %}</p>
+<form method="get" action="{{ url_for(endpoint) }}" class="period-form">
+  {% for k, v in extra.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <label>From <input type="date" name="from" value="{{ '' if p.preset else p.start }}"></label>
+  <label>to <input type="date" name="to" value="{{ '' if p.preset else p.end }}"></label>
+  <button class="btn" type="submit">Show</button>
+  {% if not p.preset %}<span class="muted">Showing {{ p.label }}</span>{% endif %}
+</form>

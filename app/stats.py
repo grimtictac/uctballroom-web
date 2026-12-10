@@ -10,6 +10,7 @@ check it against: it only adds to totals, so a forged request is no worse than s
 import hashlib
 import hmac
 import json
+from datetime import date, datetime, timedelta, timezone
 
 from flask import Blueprint, current_app, request
 from flask_login import current_user
@@ -100,35 +101,69 @@ def count():
     return "", 204
 
 
-# ---- what the admin screen shows ----------------------------------------------------------------------------------------------------
+# ---- what the admin screens show ----------------------------------------------------------------------------------------------------
 
-def _since(days):
-    """SQL for the first day counted: `days` = 0 means everything."""
-    return f"date('now', '+2 hours', '-{int(days)} days')" if days else "'0000-00-00'"
+SAST = timezone(timedelta(hours=2))
+PRESETS = (("today", "Today"), ("yesterday", "Yesterday"), ("7", "Last 7 days"), ("30", "Last 30 days"), ("90", "Last 90 days"),
+           ("all", "Everything"))
+OLD_DAYS = {"7": "7", "30": "30", "90": "90", "0": "all"}  # the ?days= of the first Counts screen, still understood
 
 
-def album_depths(conn, days):
+def today():
+    return datetime.now(SAST).date()
+
+
+def period(args, default="30"):
+    """The dates a screen covers, from its query string: `from` and `to` (YYYY-MM-DD, either may be left out), or `range` (one of
+    PRESETS; the old `days` is understood too). Returns {start, end, preset, label}: dates as text, both included, South African time."""
+    def parse(text):
+        try:
+            return date.fromisoformat(text)
+        except (TypeError, ValueError):
+            return None
+
+    start, end = parse(args.get("from")), parse(args.get("to"))
+    if start or end:
+        start, end = start or date(2000, 1, 1), end or today()
+        start, end = min(start, end), max(start, end)
+        label = f"{start}" if start == end else f"{start} to {end}"
+        return {"start": start.isoformat(), "end": end.isoformat(), "preset": None, "label": label}
+    preset = args.get("range") or OLD_DAYS.get(args.get("days", ""), default)
+    preset = preset if preset in dict(PRESETS) else default
+    now = today()
+    if preset == "all":
+        first, last = date(2000, 1, 1), date(2100, 1, 1)
+    elif preset == "today":
+        first = last = now
+    elif preset == "yesterday":
+        first = last = now - timedelta(days=1)
+    else:
+        first, last = now - timedelta(days=int(preset) - 1), now
+    return {"start": first.isoformat(), "end": last.isoformat(), "preset": preset, "label": dict(PRESETS)[preset]}
+
+
+def album_depths(conn, start, end):
     """Per album: visits, and how many reached the bottom. album_depth rows for tenths 1-9 are from when depth was recorded; they are
     ignored."""
     rows = conn.execute(
-        f"""SELECT a.id AS album_id, a.slug, a.title,
-                   COALESCE(SUM(CASE WHEN d.tenth = 0 THEN d.visits END), 0) AS visits,
-                   COALESCE(SUM(CASE WHEN d.tenth = 10 THEN d.visits END), 0) AS ended
-            FROM album_depth d JOIN albums a ON a.id = d.album_id WHERE d.day >= {_since(days)} AND d.tenth IN (0, 10)
-            GROUP BY a.id ORDER BY visits DESC, a.title""").fetchall()
+        """SELECT a.id AS album_id, a.slug, a.title,
+                  COALESCE(SUM(CASE WHEN d.tenth = 0 THEN d.visits END), 0) AS visits,
+                  COALESCE(SUM(CASE WHEN d.tenth = 10 THEN d.visits END), 0) AS ended
+           FROM album_depth d JOIN albums a ON a.id = d.album_id WHERE d.day BETWEEN ? AND ? AND d.tenth IN (0, 10)
+           GROUP BY a.id ORDER BY visits DESC, a.title""", (start, end)).fetchall()
     visitors = {r["album_id"]: r["n"] for r in conn.execute(
-        f"SELECT album_id, SUM(visitors) AS n FROM album_visitors WHERE day >= {_since(days)} GROUP BY album_id")}
+        "SELECT album_id, SUM(visitors) AS n FROM album_visitors WHERE day BETWEEN ? AND ? GROUP BY album_id", (start, end))}
     return [dict(r, ended_pct=100.0 * r["ended"] / r["visits"] if r["visits"] else 0.0, visitors=visitors.get(r["album_id"], 0)) for r in rows]
 
 
-def top_photos(conn, days, limit=24):
+def top_photos(conn, start, end, limit=24):
     """The most opened photos (with what a thumbnail and a link need)."""
     return conn.execute(
-        f"""SELECT p.*, a.slug AS album_slug, a.title AS album_title, SUM(o.opens) AS opens, SUM(o.openers) AS openers
-            FROM photo_opens o JOIN photos p ON p.id = o.photo_id JOIN albums a ON a.id = p.album_id
-            WHERE o.day >= {_since(days)} GROUP BY p.id ORDER BY opens DESC, p.id LIMIT ?""", (limit,)).fetchall()
+        """SELECT p.*, a.slug AS album_slug, a.title AS album_title, SUM(o.opens) AS opens, SUM(o.openers) AS openers
+           FROM photo_opens o JOIN photos p ON p.id = o.photo_id JOIN albums a ON a.id = p.album_id
+           WHERE o.day BETWEEN ? AND ? GROUP BY p.id ORDER BY opens DESC, p.id LIMIT ?""", (start, end, limit)).fetchall()
 
 
-def visitors_per_day(conn, days):
+def visitors_per_day(conn, start, end):
     """(day, visitors) newest first, for the period (at most the last 60 days are listed)."""
-    return conn.execute(f"SELECT day, visitors FROM daily_visitors WHERE day >= {_since(days)} ORDER BY day DESC LIMIT 60").fetchall()
+    return conn.execute("SELECT day, visitors FROM daily_visitors WHERE day BETWEEN ? AND ? ORDER BY day DESC LIMIT 60", (start, end)).fetchall()

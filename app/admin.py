@@ -6,7 +6,7 @@ is not an admin. CSRF is checked app-wide (app/security.py).
 """
 import json
 import logging
-from datetime import date
+from datetime import date, timedelta
 from functools import wraps
 
 from flask import (
@@ -23,6 +23,7 @@ from flask import (
 from flask_login import current_user
 
 from . import accounts, journeys_stats, people
+from . import activity as act
 from . import stats as counts
 from .audit import ACTIONS, GROUPS, describe, record_event, sast, when
 from .db import get_db
@@ -268,11 +269,40 @@ def _journey_filters():
 @bp.get("/admin/counts")
 def counts_screen():
     """The anonymous counts (app/stats.py): visits and bottom-reached per album, and the most opened photos."""
-    days = request.args.get("days", 30, type=int)
-    days = days if days in (7, 30, 90, 0) else 30
+    p = counts.period(request.args, "30")
     conn = get_db()
-    return render_template("admin/counts.html", days=days, albums=counts.album_depths(conn, days), photos=counts.top_photos(conn, days), per_day=counts.visitors_per_day(conn, days),
+    return render_template("admin/counts.html", p=p, presets=counts.PRESETS, albums=counts.album_depths(conn, p["start"], p["end"]),
+                           photos=counts.top_photos(conn, p["start"], p["end"]), per_day=counts.visitors_per_day(conn, p["start"], p["end"]),
                            enabled=current_app.config["STATS_ENABLED"])
+
+
+@bp.get("/admin/activity")
+def activity():
+    """Charts of clicks per album and per photo, the most clicked photos, and a timeline of who clicked what and when (app/activity.py)."""
+    args = request.args
+    tab = args.get("tab") if args.get("tab") in ("albums", "photos", "top", "timeline") else "albums"
+    p = counts.period(args, "7")
+    conn = get_db()
+    ctx = {"tab": tab, "p": p, "presets": counts.PRESETS, "enabled": current_app.config["STATS_ENABLED"]}
+    if tab == "albums":
+        ctx["albums"] = act.album_totals(conn, p["start"], p["end"])
+    elif tab == "photos":
+        choices = act.albums_with_clicks(conn, p["start"], p["end"])
+        chosen = next((c for c in choices if c["slug"] == args.get("album")), choices[0] if choices else None)
+        whole = args.get("whole") == "1"
+        ctx.update(choices=choices, chosen=chosen, whole=whole,
+                   photos=act.album_photos(conn, chosen["id"], p["start"], p["end"], whole) if chosen else [])
+    elif tab == "top":
+        ctx["photos"] = counts.top_photos(conn, p["start"], p["end"], 30)
+    else:
+        day = act.parse_day(args.get("day") or (p["end"] if p["preset"] is None else None))
+        album = next((a for a in act.day_albums(conn, day) if str(a["id"]) == args.get("album")), None)
+        device = args.get("device") if args.get("device") in ("phone", "desktop") else None
+        visitor = args.get("visitor", type=int)
+        ctx.update(day=day, albums_that_day=act.day_albums(conn, day), album_id=album["id"] if album else None, device=device, visitor=visitor,
+                   zooms=act.ZOOMS, tl=act.timeline(conn, day, album["id"] if album else None, device, visitor, args.get("zoom", type=int) or act.DEFAULT_ZOOM),
+                   yesterday=(date.fromisoformat(day) - timedelta(days=1)).isoformat(), today=counts.today().isoformat())
+    return render_template("admin/activity.html", **ctx)
 
 
 @bp.get("/admin/journeys")

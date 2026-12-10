@@ -573,6 +573,26 @@ beacons are exact, now arrive at the moment of each click, and do not expire aft
   pseudonymous, not anonymous, and the screens are admin-only.
 - Not stored: the flyer `?source=` (owner: not now), scroll position, thumbnails seen, time held open beyond the 0.7 s threshold.
 
+## 2026-12-10 · The Activity screen: charts, top photos, a timeline and a date picker (#102)
+
+**Context.** The Counts screen offered only 7, 30, 90 days or everything, and said "visitor-days", which nobody could be expected to
+understand. The owner wanted charts of clicks per album and per photo, the most clicked photos with thumbnails, and a timeline of who
+clicked what and when, built on the click log (see the entry above).
+
+**Decision.** A separate admin page, `/admin/activity`, beside Counts (which stays). Four tabs: Albums (two bars per album: times it was
+opened, photos opened in it), Photos (one album at a time, its 25 most opened photos or every photo in album order, numbered by place in
+the album, because a bar per photo of a 300-photo album is unreadable), Top photos (across albums, thumbnail at the end of each bar) and
+Timeline. The first three come from the daily totals and so cover any dates; the timeline comes from the click log and shows one South
+African day at a time, one lane per visitor code, a thumbnail where a photo was opened, with clicks that overlap stacked in sub-rows,
+filters for album, device and visitor, and a zoom of 1 to 30 px a minute. Visitor numbers ("Visitor 1" is whoever clicked first that day) are
+made from the whole day, so filtering does not renumber anyone; a new day starts again, because the code changes daily.
+- Both screens take their dates from one helper (`stats.period`): Today, Yesterday, 7, 30, 90 days, everything, or a from/to picker, in
+  South African time. Data is stored per day, so a day is the smallest unit; hourly totals were left for later (they would need a new table).
+- "Visitor-days" became "visitors", counted once per day, with a plain sentence saying the same person on two days counts twice.
+- Drawn on the server with plain HTML and CSS: no chart library and no JavaScript.
+
+**Not done.** Hourly totals; building the timeline from the Caddy and CDN logs (the app's own click log replaced the need).
+
 ## 2026-12-08 · Space CDN access logs, as a second, rough source (script only)
 
 **Context.** The anonymous counter in the app (#102) is the main way to see which photos are opened and how far down albums people scroll.
