@@ -33,6 +33,12 @@ def test_album_page_first_page_and_sentinel(gallery, client):
     assert "k0/400.webp" in html  # smallest variant as src
 
 
+def test_the_albums_pill_on_an_album_page_is_the_one_that_floats(gallery, client):
+    html = client.get("/albums/oweek").text
+    assert 'class="eyebrow eyebrow--float rise"' in html and 'href="/albums/" aria-label="Back to the albums"' in html
+    assert "eyebrow--float" not in client.get("/photo/1").text  # a photo page is short: its back link stays where it is
+
+
 def test_fragment_paging_to_the_end_for_a_big_album(gallery, client):
     gallery.config["GALLERY_ALL_MAX"] = 0  # an album too big to send in one go keeps paging
     html = client.get("/albums/oweek/photos?offset=3").text
