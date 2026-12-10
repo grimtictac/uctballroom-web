@@ -6,6 +6,17 @@
   <title>{% block title %}UCT Ballroom and Latin Dancing Society{% endblock %}</title>
   <meta name="description" content="{% block description %}UCT Ballroom: the university ballroom and Latin dance society.{% endblock %}">
   <meta name="theme-color" content="#0a1128">
+  {# The card a link shows when it is pasted into WhatsApp, Telegram, Facebook and the like. A page can pass `share` (title, description,
+     image: an absolute URL); anything missing is the site's own: its name, the O-Week line and the hero picture as a JPEG (WhatsApp is
+     unreliable with WebP). #}
+  {% set s = share|default({}) %}
+  <meta property="og:site_name" content="UCT Ballroom and Latin Dancing Society">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{ s.title or 'UCT Ballroom and Latin Dancing Society' }}">
+  <meta property="og:description" content="{{ s.description or 'Join us at O-Week!' }}">
+  <meta property="og:image" content="{{ s.image or (request.host_url.rstrip('/') ~ asset('img/og-home.jpg')) }}">
+  <meta property="og:url" content="{{ request.base_url }}">
+  <meta name="twitter:card" content="summary_large_image">
   {% if current_user.is_authenticated %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endif %}
   <link rel="icon" href="{{ asset('img/favicon-32.png') }}" type="image/png" sizes="32x32">
   <link rel="icon" href="{{ asset('img/icon-192.png') }}" type="image/png" sizes="192x192">

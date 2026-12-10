@@ -375,6 +375,11 @@ p { margin: 0 0 1em; }
 .eyebrow a.back-pill { display: inline-block; font-size: .85rem; font-weight: 600; letter-spacing: .02em; text-transform: none; color: var(--text);
   background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: .35rem .9rem; text-decoration: none; }
 .eyebrow a.back-pill:hover { border-color: var(--accent); }
+/* On an album the pill stays in the corner as you scroll (below the sticky site header), so the way back to the albums is always one
+   tap away. It hugs the pill (fit-content), so it covers no photos beside it; the viewer opens above it. --header-h is set by rail.js. */
+.eyebrow--float { position: sticky; top: calc(var(--header-h, 5.5rem) + .5rem); z-index: 20; width: fit-content; }  /* just below the sticky site header */
+.eyebrow--float a.back-pill { background: rgb(21 33 69 / .9); backdrop-filter: blur(6px); box-shadow: 0 4px 14px rgb(0 0 0 / .35); }
+:root[data-theme="light"] .eyebrow--float a.back-pill { background: rgb(255 255 255 / .92); }
 
 /* ---- Navigation drawer (native popover: no JS; Escape and a tap outside close it) ---- */
 .menu-button { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; margin-left: -.5rem; border: 0;

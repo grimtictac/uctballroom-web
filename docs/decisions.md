@@ -609,6 +609,24 @@ a few minutes was a few pixels wide.
 
 **Not done.** Hourly totals; building the timeline from the Caddy and CDN logs (the app's own click log replaced the need).
 
+## 2026-12-10 · Link previews, and the way back to the albums stays in reach
+
+**Context.** Pasting the site into WhatsApp showed only the bare domain: no title, no picture. Members will post album links in WhatsApp groups
+and the owner will post the front page at O-Week. And on a long album the only way back to the albums list was to scroll to the top.
+
+**Decision.**
+- Every page's head now carries Open Graph and Twitter-card tags (`base.html`): the site name, a description ("Join us at O-Week!", the
+  owner's wording) and the picture. The default picture is the hero as `app/static/img/og-home.jpg` (1148 x 600, 157 KB): a JPEG, because
+  WhatsApp is unreliable with WebP, and under the size WhatsApp is said to skip. Addresses are absolute and follow Caddy's https (ProxyFix).
+- An album passes its title and its cover photo (the chosen one, else the first) as the viewer JPEG; a photo page passes its caption and its own
+  viewer JPEG, replacing the tags it carried itself. An album's description line ("Photos from the UCT Ballroom and Latin Dancing Society") is
+  placeholder copy for the owner to change. Viewer JPEGs are about 1600 px wide and may be larger than WhatsApp likes; if a preview picture
+  is missing in WhatsApp, the fix is a small purpose-made preview image, not a different tag.
+- WhatsApp keeps a link's preview for a long time: to test a change, paste the address with a made-up ending such as `/?x=2`.
+- The "Albums" pill on an album page now floats (a sticky position, just below the sticky site header, whose height `rail.js` measures), rather
+  than a back-to-top button: it goes where people want to go in one tap. It only takes the width of the pill, so no photo is covered, and the
+  viewer opens above it. Photo pages are short and keep their back link in place.
+
 ## 2026-12-08 · Space CDN access logs, as a second, rough source (script only)
 
 **Context.** The anonymous counter in the app (#102) is the main way to see which photos are opened and how far down albums people scroll.

@@ -130,7 +130,7 @@ def test_the_jump_starts_the_album_at_that_photo_and_offers_a_way_back(adm, clie
     pub = adm.test_client()
     start = pub.get("/albums/a").text
     assert "Back to the start" not in start and start.count('class="tile"') == 6
-    jumped = pub.get("/albums/a?at=3").text  # photo 3 is mid-group
+    jumped = pub.get("/albums/a?at=3").text.split("</head>", 1)[1]  # photo 3 is mid-group; the head names the cover for link previews
     assert jumped.count('class="tile"') == 4 and "albums/a/k0/" not in jumped and "albums/a/k1/" not in jumped
     assert names(client.get("/albums/a?at=3").text) == []  # an admin sees no names on the public page either
     assert 'href="/albums/a">&larr; Back to the start' in jumped and "back-fab" in jumped
