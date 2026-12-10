@@ -10,7 +10,7 @@ check it against: it only adds to totals, so a forged request is no worse than s
 import hashlib
 import hmac
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from flask import Blueprint, current_app, request
 from flask_login import current_user
@@ -114,32 +114,73 @@ def today():
 
 
 def period(args, default="30"):
-    """The dates a screen covers, from its query string: `from` and `to` (YYYY-MM-DD, either may be left out), or `range` (one of
-    PRESETS; the old `days` is understood too). Returns {start, end, preset, label}: dates as text, both included, South African time."""
+    """The dates (and, if asked, times) a screen covers, from its query string: `from` and `to` (YYYY-MM-DD, or YYYY-MM-DDTHH:MM to the
+    minute; either may be left out), or `range` (one of PRESETS; the old `days` is understood too). Returns a dict:
+      start, end   the dates, both included, as text (for the daily totals)
+      timed        True if a time of day was given: the screens then read the click log, which has minutes
+      start_ts, end_ts  the same span as UTC text for the click log (end excluded)
+      preset, label, from_value, to_value, from_time, to_time  for the picker."""
     def parse(text):
+        """(date, time or None), or None."""
         try:
-            return date.fromisoformat(text)
+            if text and "T" in text:
+                moment = datetime.fromisoformat(text)
+                return moment.date(), moment.time().replace(second=0, microsecond=0)
+            return date.fromisoformat(text), None
         except (TypeError, ValueError):
             return None
 
-    start, end = parse(args.get("from")), parse(args.get("to"))
-    if start or end:
-        start, end = start or date(2000, 1, 1), end or today()
-        start, end = min(start, end), max(start, end)
-        label = f"{start}" if start == end else f"{start} to {end}"
-        return {"start": start.isoformat(), "end": end.isoformat(), "preset": None, "label": label}
+    def with_time(day_text, time_text):
+        """A date box and an optional time box (HH:MM) as one text; a time with no date means today."""
+        okay = isinstance(time_text, str) and len(time_text) == 5 and time_text[2] == ":"
+        if okay and not day_text:
+            day_text = today().isoformat()
+        return f"{day_text}T{time_text}" if okay and day_text and "T" not in day_text else day_text
+
+    first, last = parse(with_time(args.get("from"), args.get("ftime"))), parse(with_time(args.get("to"), args.get("ttime")))
+    if first or last:
+        first = first or (date(2000, 1, 1), None)
+        last = last or (today(), None)
+        (d0, t0), (d1, t1) = first, last
+        timed = t0 is not None or t1 is not None
+        a = datetime.combine(d0, t0 or time(0, 0))
+        b = datetime.combine(d1, t1 or time(23, 59))
+        if a > b:
+            (d0, t0), (d1, t1), a, b = (d1, t1), (d0, t0), b, a
+        utc = timedelta(hours=2)
+        fmt = "%Y-%m-%d %H:%M:%S"
+        shown = f"{a:%Y-%m-%d %H:%M}" if timed else f"{d0}"
+        shown_end = f"{b:%Y-%m-%d %H:%M}" if timed else f"{d1}"
+        same_day = timed and d0 == d1
+        label = f"{d0} {a:%H:%M} to {b:%H:%M}" if same_day else shown if (not timed and d0 == d1) else f"{shown} to {shown_end}"
+        return {"start": d0.isoformat(), "end": d1.isoformat(), "preset": None, "label": label, "timed": timed,
+                "start_ts": (a - utc).strftime(fmt), "end_ts": (b + timedelta(minutes=1) - utc).strftime(fmt),
+                "from_value": d0.isoformat(), "to_value": d1.isoformat(),
+                "from_time": f"{a:%H:%M}" if t0 is not None else "", "to_time": f"{b:%H:%M}" if t1 is not None else ""}
     preset = args.get("range") or OLD_DAYS.get(args.get("days", ""), default)
     preset = preset if preset in dict(PRESETS) else default
     now = today()
     if preset == "all":
-        first, last = date(2000, 1, 1), date(2100, 1, 1)
+        d0, d1 = date(2000, 1, 1), date(2100, 1, 1)
     elif preset == "today":
-        first = last = now
+        d0 = d1 = now
     elif preset == "yesterday":
-        first = last = now - timedelta(days=1)
+        d0 = d1 = now - timedelta(days=1)
     else:
-        first, last = now - timedelta(days=int(preset) - 1), now
-    return {"start": first.isoformat(), "end": last.isoformat(), "preset": preset, "label": dict(PRESETS)[preset]}
+        d0, d1 = now - timedelta(days=int(preset) - 1), now
+    utc = timedelta(hours=2)
+    fmt = "%Y-%m-%d %H:%M:%S"
+    return {"start": d0.isoformat(), "end": d1.isoformat(), "preset": preset, "label": dict(PRESETS)[preset], "timed": False,
+            "start_ts": (datetime.combine(d0, time(0, 0)) - utc).strftime(fmt),
+            "end_ts": (datetime.combine(d1, time(0, 0)) + timedelta(days=1) - utc).strftime(fmt), "from_value": "", "to_value": "",
+            "from_time": "", "to_time": ""}
+
+
+def period_query(p):
+    """The query-string values that give the same period again (for links and hidden form fields)."""
+    if p["preset"]:
+        return {"range": p["preset"]}
+    return {k: v for k, v in (("from", p["from_value"]), ("ftime", p["from_time"]), ("to", p["to_value"]), ("ttime", p["to_time"])) if v}
 
 
 def album_depths(conn, start, end):

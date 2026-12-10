@@ -664,3 +664,11 @@ p { margin: 0 0 1em; }
 .tl-mark { position: absolute; width: 12px; height: 12px; border-radius: 50%; }
 .tl-mark--visit { background: var(--accent); }
 .tl-mark--end { background: #ffd666; }
+.preview { position: fixed; z-index: 50; display: none; max-width: min(520px, 45vw); max-height: 70vh; border-radius: 8px; box-shadow: var(--shadow); outline: 1px solid var(--line); pointer-events: none; background: var(--bg-elev); }
+.preview--on { display: block; }
+.period-form .zoom span { display: flex; align-items: center; gap: .5rem; }
+.period-form input[type="range"] { width: 14rem; }
+.btn--small { padding: .35rem .8rem; font-size: .85rem; }
+.swatch--photo { background: linear-gradient(135deg, #2a6fb0, #2a9aa0); }
+.swatch--dot { border-radius: 50%; }
+.swatch--end { background: #ffd666; }

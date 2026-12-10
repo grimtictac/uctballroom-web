@@ -591,6 +591,22 @@ made from the whole day, so filtering does not renumber anyone; a new day starts
 - "Visitor-days" became "visitors", counted once per day, with a plain sentence saying the same person on two days counts twice.
 - Drawn on the server with plain HTML and CSS: no chart library and no JavaScript.
 
+**Update (same day, after first use): a window you can zoom, hover previews, and times to the minute.** At 30 px a minute a browsing session of
+a few minutes was a few pixels wide.
+- The timeline now shows a window, not a day: a start and an end time to the minute, ten minutes from the first matching click unless asked
+  otherwise (at most six hours, never past midnight), with earlier/later links that move it by its own length. Only visitors who clicked in the
+  window get a lane. The zoom is a slider from 50 to 1,000 px a minute in steps of 50 (the default, 150, makes ten minutes about a screen
+  wide) and a Fit to screen button.
+- The slider is live without any layout code in the browser: the form asks the server for the page again (htmx, already on every page) and
+  swaps in the new timeline, so the server keeps being the only place the layout is worked out and tested. Moving the day is an ordinary
+  page load, because the album and visitor choices depend on the day.
+- A photo's thumbnail (timeline and the Top photos bars) shows the 800 px version in a floating preview while the pointer is over it
+  (`static/js/activity.js`); touch screens are left alone. A colour key explains the photo, the blue dot (an album page loaded, so a refresh is a
+  second dot) and the gold dot (the end reached).
+- The charts take times too: a from/to date with optional times to the minute. With a time of day they read the click log (which only begins
+  when it was deployed, and the screen says when); with dates alone they use the daily totals, which go back further.
+- Not done: the timeline is still one day at a time, and the time boxes show 12 or 24 hour clock as the browser decides.
+
 **Not done.** Hourly totals; building the timeline from the Caddy and CDN logs (the app's own click log replaced the need).
 
 ## 2026-12-08 · Space CDN access logs, as a second, rough source (script only)
