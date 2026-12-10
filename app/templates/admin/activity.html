@@ -6,13 +6,13 @@
 <h1>Activity</h1>
 <p class="muted">Clicks by visitors: a click is an album opened or a photo held open in the viewer for a moment. Members and admins are not counted.</p>
 {% if not enabled %}<p class="status">Counting is switched off (STATS_ENABLED is not set), so nothing new is being collected.</p>{% endif %}
-{% set keep = {} if tab == 'timeline' else ({'from': p.start, 'to': p.end} if not p.preset else {'range': p.preset}) %}
+{% set keep = {} if tab == 'timeline' else pq %}
 <nav class="tabs" aria-label="Activity">
   {{ tab_link('albums', 'Albums', tab, keep) }}{{ tab_link('photos', 'Photos', tab, keep) }}{{ tab_link('top', 'Top photos', tab, keep) }}{{ tab_link('timeline', 'Timeline', tab, keep) }}
 </nav>
 
 {% if tab != 'timeline' %}
-{% set endpoint = 'admin.activity' %}{% set extra = {'tab': tab} %}{% include "admin/_period.html" %}
+{% set endpoint = 'admin.activity' %}{% set extra = {'tab': tab} %}{% set minutes = true %}{% include "admin/_period.html" %}
 <h2 class="muted-h">{{ p.label }}</h2>
 {% endif %}
 
@@ -68,7 +68,7 @@
     <a class="bar-label" href="{{ url_for('gallery.album', slug=ph.album_slug, at=ph.id) }}">{{ ph.album_title }}<small>{{ ph.viewer_name or ('photo ' ~ ph.id) }}</small></a>
     <div class="bar-cell"><div class="bar-line"><div class="bar bar--b" style="width: {{ (100 * ph.opens / top) | round(1) }}%"></div>
       <span>{{ ph.opens }}</span></div></div>
-    <img class="bar-thumb" src="{{ photo_url(ph, best_width(ph, 100)) }}" alt="" width="48" height="36" loading="lazy">
+    <img class="bar-thumb" src="{{ photo_url(ph, best_width(ph, 100)) }}" data-preview="{{ photo_url(ph, best_width(ph, 800)) }}" alt="" width="48" height="36" loading="lazy">
   </div>
   {% endfor %}
 </div>
@@ -79,20 +79,36 @@
 {% else %}
 <form method="get" action="{{ url_for('admin.activity') }}" class="period-form">
   <input type="hidden" name="tab" value="timeline">
-  <label>Day <input type="date" name="day" value="{{ day }}"></label>
+  <label>Day <input type="date" name="day" value="{{ day }}" onchange="this.form.submit()"></label>
+  <a href="{{ url_for('admin.activity', tab='timeline', day=today) }}">Today</a>
+  <a href="{{ url_for('admin.activity', tab='timeline', day=yesterday) }}">The day before</a>
+</form>
+{% if tl.start is not none %}
+<form id="tl-form" method="get" action="{{ url_for('admin.activity') }}" class="period-form"
+      hx-get="{{ url_for('admin.activity') }}" hx-trigger="change, input from:#zoom delay:120ms" hx-target="#tl-wrap" hx-select="#tl-wrap" hx-swap="outerHTML" hx-push-url="true">
+  <input type="hidden" name="tab" value="timeline"><input type="hidden" name="day" value="{{ day }}">
+  <label>From <input type="time" name="tstart" step="60" value="{{ hhmm(tl.start) }}"></label>
+  <label>to <input type="time" name="tend" step="60" value="{{ hhmm(tl.end) }}"></label>
   <label>Album <select name="album"><option value="">All</option>
     {% for a in albums_that_day %}<option value="{{ a.id }}"{% if a.id == album_id %} selected{% endif %}>{{ a.title }}</option>{% endfor %}</select></label>
   <label>Device <select name="device"><option value="">Both</option>
     <option value="phone"{% if device == 'phone' %} selected{% endif %}>Phone</option><option value="desktop"{% if device == 'desktop' %} selected{% endif %}>Desktop</option></select></label>
   <label>Visitor <select name="visitor"><option value="">All</option>
     {% for code, n in tl.visitors.items() %}<option value="{{ n }}"{% if n == visitor %} selected{% endif %}>Visitor {{ n }}</option>{% endfor %}</select></label>
-  <label>Zoom <select name="zoom">{% for z in zooms %}<option value="{{ z }}"{% if z == tl.zoom %} selected{% endif %}>{{ z }} px a minute</option>{% endfor %}</select></label>
-  <button class="btn" type="submit">Show</button>
+  <label class="zoom">Zoom <span><input type="range" id="zoom" name="zoom" min="{{ zoom_range[0] }}" max="{{ zoom_range[1] }}" step="{{ zoom_range[2] }}" value="{{ tl.zoom }}">
+    <output for="zoom">{{ tl.zoom }}</output> px a minute</span></label>
+  <button class="btn btn--small" type="button" id="zoom-fit" data-minutes="{{ tl.end - tl.start }}">Fit to screen</button>
+  <noscript><button class="btn" type="submit">Show</button></noscript>
 </form>
-<p class="admin-links"><a href="{{ url_for('admin.activity', tab='timeline', day=today) }}">Today</a> · <a href="{{ url_for('admin.activity', tab='timeline', day=yesterday) }}">The day before</a></p>
-<p class="muted">{{ day }}, South African time. One lane per visitor: a photo is shown where it was opened, a dot where an album was opened and a tick where its end was reached. Visitor numbers are for this day only; a new day starts again.</p>
+{% endif %}
+<p class="legend"><span class="swatch swatch--photo"></span> photo opened <span class="swatch bar--a swatch--dot"></span> album opened (each page load)
+  <span class="swatch swatch--dot swatch--end"></span> reached the end of the album</p>
+<div id="tl-wrap">
 {% if tl.lanes %}
-<div class="tl audit-scroll">
+<p class="muted">{{ day }}, {{ hhmm(tl.start) }} to {{ hhmm(tl.end) }}, South African time. One lane per visitor; hover a photo for a bigger view and its time. Visitor numbers are for this day only.
+  {% if earlier_url %}<a href="{{ earlier_url }}">&larr; earlier</a>{% endif %}
+  {% if later_url %}<a href="{{ later_url }}">later &rarr;</a>{% endif %}</p>
+<div class="tl audit-scroll" id="tl" data-width="{{ tl.width }}">
   <div class="tl-inner" style="width: {{ tl.width }}px">
     <div class="tl-axis">{% for t in tl.ticks %}<span class="tl-tick" style="left: {{ t.x }}px">{{ t.label }}</span>{% endfor %}</div>
     {% for lane in tl.lanes %}
@@ -102,7 +118,8 @@
         {% for it in lane.events %}
         {% if it.kind == 'open' %}
         <a class="tl-open" style="left: {{ it.x }}px; top: {{ it.y }}px" title="{{ it.time }} · {{ it.album }} · {{ it.photo.viewer_name or ('photo ' ~ it.photo.photo_id) }}"
-           href="{{ url_for('gallery.album', slug=it.slug, at=it.photo.photo_id) }}"><img src="{{ photo_url(it.photo, best_width(it.photo, 100)) }}" alt="" width="32" height="32" loading="lazy"></a>
+           href="{{ url_for('gallery.album', slug=it.slug, at=it.photo.photo_id) }}"><img src="{{ photo_url(it.photo, best_width(it.photo, 100)) }}"
+           data-preview="{{ photo_url(it.photo, best_width(it.photo, 800)) }}" alt="" width="32" height="32" loading="lazy"></a>
         {% else %}
         <span class="tl-mark tl-mark--{{ it.kind }}" style="left: {{ it.x }}px; top: {{ it.y + 10 }}px" title="{{ it.time }} · {{ 'Opened ' if it.kind == 'visit' else 'Reached the end of ' }}{{ it.album }}"></span>
         {% endif %}
@@ -112,6 +129,12 @@
     {% endfor %}
   </div>
 </div>
-{% else %}<p class="muted">No clicks for this day{% if album_id or device or visitor %} with these filters{% endif %}.</p>{% endif %}
+{% elif tl.start is none %}
+<p class="muted">No clicks for this day{% if album_id or device or visitor %} with these filters{% endif %}.</p>
+{% else %}
+<p class="muted">No clicks between {{ hhmm(tl.start) }} and {{ hhmm(tl.end) }}{% if tl.clicks %} (there are {{ tl.clicks }} on this day: move the window){% endif %}.</p>
+{% endif %}
+</div>
 {% endif %}
 {% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('js/activity.js') }}"></script>{% endblock %}
