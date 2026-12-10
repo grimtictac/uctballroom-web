@@ -1,6 +1,7 @@
 """Anonymous counts (#102): how often each photo is opened in the viewer, and whether an album's visitors get to the bottom.
 
-Only daily totals are kept: no account, no cookie, no address, and nothing that links one day to another. The page sends a tiny
+Two things are kept: daily totals, and a click log (the `clicks` table) of each beacon with its time, the day's one-way visitor code and
+phone/desktop, deleted after 180 days. Either way: no account, no cookie, no address, and nothing that links one day to another. The page sends a tiny
 beacon at the moment something happens, not when the visitor leaves (static/js/stats.js): the album opened, a photo opened in the
 viewer, the end-of-album notice scrolled into view. Switched off unless STATS_ENABLED=1. Members and admins are not counted (the
 admin's own browsing would drown the real numbers), and the route sits outside the CSRF check because visitors have no session to
@@ -20,6 +21,8 @@ bp = Blueprint("stats", __name__)
 
 MAX_BODY = 8_000
 MAX_OPENED = 100  # photos named in one beacon
+CLICK_DAYS = 180  # how long the click log (the `clicks` table) is kept
+DEVICES = ("phone", "desktop")
 ip_beacons = RateLimit("stats", limit=600, window=600)  # per address, in memory only: a brake on abuse, never stored
 TODAY = "date('now', '+2 hours')"  # South African time
 
@@ -39,7 +42,8 @@ def _whole(value, low, high):
 @bp.post("/stats")
 def count():
     """One thing that happened on an album page, sent as form data `data` (JSON): the album's slug (`page`) and any of `visit` (the
-    album was opened), `end` (the end-of-album notice came on screen) and `opened` (ids of photos opened in the viewer)."""
+    album was opened), `end` (the end-of-album notice came on screen) and `opened` (ids of photos opened in the viewer), and `device`
+    ("phone" or "desktop", from the screen width). Besides adding to the daily totals, each is written to the click log with its time."""
     if not current_app.config["STATS_ENABLED"] or current_user.is_authenticated:
         return "", 204
     if not ip_beacons.allow(request.remote_addr):
@@ -58,6 +62,7 @@ def count():
     if not album or not album["n"]:
         return "", 400
     visit, end = data.get("visit") is True, data.get("end") is True
+    device = data.get("device") if data.get("device") in DEVICES else None
     opened = data.get("opened") if isinstance(data.get("opened"), list) else []
     ids = {i for i in opened[:MAX_OPENED] if _whole(i, 1, 2**40)}
     if ids:
@@ -67,6 +72,11 @@ def count():
     key = visitor_key(day, request.remote_addr, request.headers.get("User-Agent", ""))
     with conn:
         conn.execute("DELETE FROM seen WHERE day < ?", (day,))  # yesterday's hashes are not kept
+        conn.execute("DELETE FROM clicks WHERE ts < strftime('%Y-%m-%d %H:%M:%S', 'now', ?)", (f"-{CLICK_DAYS} days",))
+
+        def log_click(kind, photo_id=None):
+            conn.execute("INSERT INTO clicks (album_id, photo_id, kind, visitor, device) VALUES (?, ?, ?, ?, ?)",
+                         (album["id"], photo_id, kind, key, device))
 
         def first_today(kind, ref):
             """True the first time this visitor is seen today for this album or photo."""
@@ -81,10 +91,12 @@ def count():
             if happened:
                 conn.execute(f"INSERT INTO album_depth (day, album_id, tenth, visits) VALUES ({TODAY}, ?, ?, 1) "
                              "ON CONFLICT (day, album_id, tenth) DO UPDATE SET visits = visits + 1", (album["id"], tenth))
+                log_click("visit" if tenth == 0 else "end")
         for pid in ids:
             new = int(first_today("photo", pid))
             conn.execute("INSERT INTO photo_opens (day, photo_id, opens, openers) VALUES (?, ?, 1, ?) "
                          "ON CONFLICT (day, photo_id) DO UPDATE SET opens = opens + 1, openers = openers + excluded.openers", (day, pid, new))
+            log_click("open", pid)
     return "", 204
 
 
