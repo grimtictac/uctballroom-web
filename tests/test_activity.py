@@ -137,7 +137,7 @@ def test_the_top_tab_lists_photos_across_albums_with_a_thumbnail_at_the_end_of_t
     other = query(site, "SELECT MIN(id) FROM photos WHERE album_id = (SELECT id FROM albums WHERE slug = 'other')")[0][0]
     opens(site, DAY, 1, 3)
     opens(site, DAY, other, 6)
-    html = admin.get(f"/admin/activity?tab=top&from={DAY}&to={DAY}").text
+    html = admin.get(f"/admin/activity?tab=top&from={DAY}&to={DAY}").text.split("</head>", 1)[1]  # the head has the link-preview tags
     assert html.index("Other") < html.index("O-Week")
     assert html.count('class="bar-thumb"') == 2 and "cdn.example" in html
 
@@ -273,7 +273,7 @@ def test_a_time_of_day_switches_the_charts_to_the_click_log(site, admin):
     assert "read from the click log" in albums and "South African time" in albums
     photos = admin.get(f"/admin/activity?tab=photos&{q}").text
     assert "Photo 1" in photos and "Photo 3<" not in photos and "O-Week (2)" in photos
-    top = admin.get(f"/admin/activity?tab=top&{q}").text
+    top = admin.get(f"/admin/activity?tab=top&{q}").text.split("</head>", 1)[1]
     assert top.count('class="bar-thumb"') == 2 and 'data-preview="https://cdn.example' in top
     assert top.index("O-Week") < top.index("Other")  # two opens before one
     whole_day = " ".join(admin.get(f"/admin/activity?tab=albums&from={DAY}&to={DAY}").text.split())

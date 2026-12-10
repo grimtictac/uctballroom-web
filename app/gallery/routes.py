@@ -123,6 +123,16 @@ def group_context(layout, offset):
     return {"gmap": group_of, "prev_gid": group_of.get(ids[offset - 1]) if 0 < offset <= len(ids) else None}
 
 
+def share_for_album(conn, album):
+    """The link-preview card for an album: its title, and its cover photo (the chosen one, else the first) as a JPEG."""
+    cover = conn.execute("SELECT * FROM photos WHERE id = ?", (album["cover_photo_id"],)).fetchone() if album["cover_photo_id"] else None
+    if cover is None:
+        first, _more = queries.album_photos(conn, album["id"], 1, 0)
+        cover = first[0] if first else None
+    return {"title": f"{album['title']} · UCT Ballroom", "description": "Photos from the UCT Ballroom and Latin Dancing Society",
+            "image": viewer_url(cover) if cover else None}
+
+
 @bp.get("/albums/<slug>")
 def album(slug):
     conn = get_db()
@@ -137,7 +147,7 @@ def album(slug):
                            jumped=offset > 0, stats_page=slug if current_app.config["STATS_ENABLED"] and not current_user.is_authenticated else None,
                            prefetch=True, eager_top=EAGER_TOP,  # the rest follows by itself once the top has loaded
                            total=len(ids), double_tap_ms=queries.get_settings(conn)["double_tap_ms"],
-                           journey_page=slug if enabled() else None, **group_context(layout, 0))
+                           journey_page=slug if enabled() else None, share=share_for_album(conn, album), **group_context(layout, 0))
 
 
 @bp.get("/albums/<slug>/photos")
@@ -184,4 +194,6 @@ def photo(photo_id):
     photo = queries.get_photo(conn, photo_id) or abort(404)
     record_view("view.photo", target=("photo", photo_id), album=photo["album_slug"], came_from=came_from())
     prev_id, next_id = queries.neighbours(conn, photo["album_id"], photo_id)
-    return render_template("gallery/photo.html", photo=photo, prev_id=prev_id, next_id=next_id)
+    share = {"title": photo["caption"] or f"Photo from {photo['album_title']}", "description": "UCT Ballroom and Latin Dancing Society",
+             "image": viewer_url(photo)}
+    return render_template("gallery/photo.html", photo=photo, prev_id=prev_id, next_id=next_id, share=share)

@@ -126,7 +126,7 @@ def test_ordering_pinned_first_then_date(gallery, client):
     conn = db.connect(gallery.config["DATABASE"])
     conn.execute("UPDATE photos SET sort_order = 1 WHERE id = 7")
     conn.commit()
-    html = client.get("/albums/oweek").text
+    html = client.get("/albums/oweek").text.split("</head>", 1)[1]  # the page itself: the head names the cover for link previews
     assert html.index("k6/") < html.index("k0/") < html.index("k1/")
 
 
