@@ -554,6 +554,25 @@ said nothing anyway, and the CDN logs are a more reliable source for anything de
 - The per-address limit rises from 120 to 600 beacons per 10 minutes, since opens now arrive one at a time.
 - Counts are per page load, so a refresh counts as a new visit. Everything else (visitors only, the daily hash, no cookie) is as before.
 
+## 2026-12-10 · A click log, so a timeline can be drawn (#102)
+
+**Context.** The counter kept only daily totals, which cannot say who did what when. The owner wants a timeline: lanes per visitor, photos
+at the moment they were opened, with filters. Nothing recorded before such a log exists can be recovered, so recording starts first and the
+screens follow. The Caddy and CDN logs could give times too (Caddy sees album page loads, the CDN sees photo files), but the app's own
+beacons are exact, now arrive at the moment of each click, and do not expire after 14 or 30 days.
+
+**Decision.**
+- A `clicks` table (migration 019; 018 stays reserved for the parked zips branch, because the migration runner skips any number at or below
+  the database's version): one row per beacon event: time (UTC), album, photo (for opens), kind (`visit`, `open`, `end`), the day's visitor
+  code and `phone` or `desktop` (from the screen width: under 768 px is a phone).
+- The visitor code is the same one-way daily code the totals use (address + browser, keyed by a secret that changes daily), so rows from
+  different days cannot be linked and no address or browser string is stored. Lanes are therefore per day.
+- Kept 180 days, pruned by the beacon route. The daily totals are untouched and kept as before.
+- No notice on the site: the owner decided against one. The trade is accepted knowingly: with rows kept for six months, anyone holding the
+  site's secret key can recompute a code from a known address and browser and see what that visitor opened on a given day. The data is
+  pseudonymous, not anonymous, and the screens are admin-only.
+- Not stored: the flyer `?source=` (owner: not now), scroll position, thumbnails seen, time held open beyond the 0.7 s threshold.
+
 ## 2026-12-08 · Space CDN access logs, as a second, rough source (script only)
 
 **Context.** The anonymous counter in the app (#102) is the main way to see which photos are opened and how far down albums people scroll.
