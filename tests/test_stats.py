@@ -126,17 +126,17 @@ def test_the_counts_screen_shows_visits_and_the_bottom_per_album_and_the_most_op
     assert "Reached the bottom" in html and "2 (67%)" in html  # two of the three visits got to the bottom
     assert "% of the album" not in html  # the old depth rows are ignored
     flat = " ".join(html.split())
-    assert "3 opens, 1 visitor-day" in flat and "1 open, 1 visitor-day" in flat
+    assert "3 opens, 1 visitor" in flat and "1 open, 1 visitor" in flat
     assert flat.index("3 opens") < flat.index("1 open,")  # the most opened first
-    assert "Counts</a>" in html  # the admin nav link
+    assert "Counts</a>" in html and "Activity</a>" in html  # the admin nav links
     assert "Visitors per day" in html and "<strong>1</strong>" in html
 
 
 def test_the_counts_screen_is_admin_only_and_remembers_the_period(site, client):
     assert client.get("/admin/counts").status_code in (302, 404)
     sign_in(client, level="admin")
-    assert "<strong>last 7 days</strong>" in client.get("/admin/counts?days=7").text
-    assert "<strong>last 30 days</strong>" in client.get("/admin/counts?days=999").text  # anything else falls back
+    assert "<strong>Last 7 days</strong>" in client.get("/admin/counts?days=7").text  # the first screen's link still works
+    assert "<strong>Last 30 days</strong>" in client.get("/admin/counts?days=999").text  # anything else falls back
     site.config["STATS_ENABLED"] = False
     assert "switched off" in client.get("/admin/counts").text
 
