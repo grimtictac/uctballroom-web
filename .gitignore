@@ -15,3 +15,6 @@ albums/
 import-batch.log
 goaccess-report.html
 logs/
+# Google service-account keys must live outside the repository (see app/sheets.py); this is only a second guard
+*sheets-key*.json
+*service-account*.json
