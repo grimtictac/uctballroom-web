@@ -18,6 +18,7 @@ from .importer import (
     update_photos_cmd,
 )
 from .migrate import migrate
+from .sheets import sheets_check_cmd, sheets_test_row_cmd
 from .stats import bp as stats_bp
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -58,6 +59,9 @@ def create_app(test_config=None):
         STATS_ENABLED=os.environ.get("STATS_ENABLED") == "1",
         # What members look at is recorded only once this is switched on (JOURNEYS_ENABLED=1), after the privacy notice is live.
         JOURNEYS_ENABLED=os.environ.get("JOURNEYS_ENABLED") == "1",
+        # Google Sheets (app/sheets.py): the service-account key file (kept OUTSIDE the repository) and the sheet's ID.
+        GOOGLE_SHEETS_KEY_FILE=os.environ.get("GOOGLE_SHEETS_KEY_FILE"),
+        GOOGLE_SHEET_ID=os.environ.get("GOOGLE_SHEET_ID"),
         # Who to ask about the data the site keeps (shown on the privacy page when set).
         PRIVACY_CONTACT=os.environ.get("PRIVACY_CONTACT"),
         JOIN_MIN_SECONDS=3,  # a join form posted sooner than this after it was shown is turned away
@@ -85,7 +89,8 @@ def create_app(test_config=None):
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)  # Caddy is the one proxy in front
     app.teardown_appcontext(db.close_db)
     login_manager.init_app(app)
-    for cmd in (import_album_cmd, album_state_cmd, register_photos_cmd, album_photos_cmd, update_photos_cmd, prune_events_cmd):
+    for cmd in (import_album_cmd, album_state_cmd, register_photos_cmd, album_photos_cmd, update_photos_cmd, prune_events_cmd,
+                sheets_check_cmd, sheets_test_row_cmd):
         app.cli.add_command(cmd)
 
     @app.cli.command("migrate")

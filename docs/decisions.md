@@ -627,6 +627,26 @@ and the owner will post the front page at O-Week. And on a long album the only w
   than a back-to-top button: it goes where people want to go in one tap. It only takes the width of the pill, so no photo is covered, and the
   viewer opens above it. Photo pages are short and keep their back link in place.
 
+## 2026-12-11 · Google Sheets from the site, for a sign-up form (first step: the connection)
+
+**Context.** The society takes sign-ups in a Google Form and a sheet. The owner wants a form on the site, so the partner field can search
+the members' names (a Google Form cannot do that). The sheet stays what the committee works in. Sign-up on the site is otherwise parked.
+
+**Decision (first step only).**
+- `app/sheets.py` talks to the Sheets REST API (v4) through google-auth's authorised session (new dependencies: `google-auth`, `requests`),
+  with a service-account key: list a sheet's tabs, read a range, append a row. Values are written RAW, so a name that starts with `=` or `+`
+  stays text. Errors become one short message (status and Google's reason) that never holds the key.
+- The key file is a secret and lives outside the repository (`GOOGLE_SHEETS_KEY_FILE`, mode 600, for example under
+  `~/.config/uctballroom/`; on the server beside the `.env`); the sheet is `GOOGLE_SHEET_ID`. `.gitignore` has a second guard. The service
+  account is shared on the sheet as an Editor and has no other access.
+- Two commands try it: `flask sheets-check` only reads (the sheet's name, its tabs, the first row); `flask sheets-test-row` says what it
+  would add and, with `--write`, appends one labelled test row. Neither prints anything from the key.
+- Planned, not built: the form (name and level), saved to our database first and then appended to the sheet, so a Google outage loses nothing;
+  a switch (`SIGNUP_FORM_ENABLED`) to turn it off; the honeypot, minimum fill time and rate limit the site already has, and no captcha at
+  launch (add Altcha or Turnstile if spam appears); partner names offered by a search box, not a full list, so the membership is not
+  published to anyone who opens the form.
+- The key that was first downloaded passed through a chat session, so it is to be rotated (new key, delete the old) after the smoke test.
+
 ## 2026-12-08 · Space CDN access logs, as a second, rough source (script only)
 
 **Context.** The anonymous counter in the app (#102) is the main way to see which photos are opened and how far down albums people scroll.
