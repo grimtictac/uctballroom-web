@@ -647,6 +647,30 @@ the members' names (a Google Form cannot do that). The sheet stays what the comm
   published to anyone who opens the form.
 - The key that was first downloaded passed through a chat session, so it is to be rotated (new key, delete the old) after the smoke test.
 
+## 2026-12-11 · The medal sign-up form (a test version), writing straight to the Google Sheet
+
+**Context.** The society's sign-ups are a Google Form and a sheet. The owner wants a form on the site (a later version will offer partners from
+a search of the members' names, which a Google Form cannot do). This first version takes a name and a level. See the entry above for the
+Sheets connection.
+
+**Decision.**
+- `app/signup.py`: `/test/medals/signup`, headed "Medal Test Signup Test". A name (tidied, 1 to 100 characters, no control characters) and a
+  level (one of the site's eight, saved as the wording shown, such as "Pre-bronze"). Each sign-up is appended as `[name, level]` to the
+  FIRST tab of the sheet as plain text (RAW), after writing the header `Name`, `Level` if the sheet is empty. The tab and the header check
+  are looked up once and remembered; a failed write forgets them, so a renamed tab recovers on the next try.
+- The sheet is the only record. The owner chose this over saving to our database first, to avoid keeping the same data twice, and will
+  revisit it. The consequence is accepted: a sign-up that cannot be written is lost unless the person tries again, so it is NOT thanked:
+  they see "Sorry, we couldn't save that. Please try again in a minute", with what they typed kept, and the failure is logged without their
+  name or level. Two sign-ups racing on an empty sheet could both write the header; it is not worth a lock at this size.
+- Switched off unless `SIGNUP_FORM_ENABLED=1`; while off, the address (and its thank-you page) answer "not found" like any unknown address.
+- Against bots, no outside service and no captcha at launch (add Altcha or Turnstile if spam appears): a hidden field only a bot fills, a signed
+  timestamp (too fast or too old is turned away; the join form's settings), and 60 sign-ups an hour per address (a society room shares one).
+- Outside the CSRF check, like the anonymous counter: a visitor has no session, so none is made and no cookie is set; the signed form token
+  ties a post to a form we served, and a forged post can only add a row from the visitor's own address.
+- After a good post the form redirects to a thank-you page (`?thanks=1`), so a refresh does not submit twice.
+- On the server (not done by deploys): the key file goes at `/srv/uctballroom/google-sheets-key.json`, owned by `uctballroom`, mode 600; the
+  server's `.env` gets `GOOGLE_SHEETS_KEY_FILE`, `GOOGLE_SHEET_ID` and `SIGNUP_FORM_ENABLED=1`; then `systemctl restart uctballroom`.
+
 ## 2026-12-08 · Space CDN access logs, as a second, rough source (script only)
 
 **Context.** The anonymous counter in the app (#102) is the main way to see which photos are opened and how far down albums people scroll.

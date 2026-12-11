@@ -19,6 +19,7 @@ from .importer import (
 )
 from .migrate import migrate
 from .sheets import sheets_check_cmd, sheets_test_row_cmd
+from .signup import bp as signup_bp
 from .stats import bp as stats_bp
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -62,6 +63,8 @@ def create_app(test_config=None):
         # Google Sheets (app/sheets.py): the service-account key file (kept OUTSIDE the repository) and the sheet's ID.
         GOOGLE_SHEETS_KEY_FILE=os.environ.get("GOOGLE_SHEETS_KEY_FILE"),
         GOOGLE_SHEET_ID=os.environ.get("GOOGLE_SHEET_ID"),
+        # The medal sign-up form at /test/medals/signup (app/signup.py), which writes to the Google Sheet. Off unless SIGNUP_FORM_ENABLED=1.
+        SIGNUP_FORM_ENABLED=os.environ.get("SIGNUP_FORM_ENABLED") == "1",
         # Who to ask about the data the site keeps (shown on the privacy page when set).
         PRIVACY_CONTACT=os.environ.get("PRIVACY_CONTACT"),
         JOIN_MIN_SECONDS=3,  # a join form posted sooner than this after it was shown is turned away
@@ -161,6 +164,7 @@ def create_app(test_config=None):
     app.register_blueprint(likes_bp)
     app.register_blueprint(members_bp)
     app.register_blueprint(pages_bp)
+    app.register_blueprint(signup_bp)
     app.register_blueprint(stats_bp)
     app.register_blueprint(gallery_bp)
     security.init_app(app)  # after the blueprints: the admin 404 guard must run first
