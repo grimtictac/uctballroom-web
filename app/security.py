@@ -6,9 +6,8 @@ from collections import defaultdict, deque
 from flask import abort, current_app, request, session
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
-# Routes that never use a session or change anything of a person's: the anonymous counter (app/stats.py) is called by visitors, who have no
-# session and so no token.
-CSRF_EXEMPT = ("stats.count",)
+# Routes visitors use, who have no session and so no token: the anonymous counter (app/stats.py) and the sign-up form (app/signup.py).
+CSRF_EXEMPT = ("stats.count", "signup.medals")  # the sign-up form has a signed form token instead (app/signup.py)
 
 
 def csrf_token():
