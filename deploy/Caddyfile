@@ -1,6 +1,7 @@
-# Rendered by provision.sh: __DOMAIN__ is replaced with the real domain.
-# Caddy obtains and renews the HTTPS certificate automatically.
-__DOMAIN__ {
+# The live site's Caddy config, read straight from the app checkout: /etc/caddy/Caddyfile (written once by
+# provision.sh) only imports this file with the domain as its argument, so every deploy picks up changes here
+# and deploy.sh reloads Caddy. Caddy obtains and renews the HTTPS certificate automatically.
+{args[0]} {
 	encode zstd gzip
 
 	header {
@@ -32,14 +33,20 @@ __DOMAIN__ {
 		}
 	}
 
-	# Static files straight from disk, cached hard (fonts and vendored libs never change in place).
-	handle /static/* {
-		root * /srv/uctballroom/app/app
-		header Cache-Control "public, max-age=86400"
-		file_server
-	}
+	# route keeps the order as written: unwanted clients are turned away before anything is served (Caddy would
+	# otherwise sort abort after handle, and it would never run).
+	route {
+		import bots.caddy
 
-	handle {
-		reverse_proxy 127.0.0.1:8000
+		# Static files straight from disk, cached hard (fonts and vendored libs never change in place).
+		handle /static/* {
+			root * /srv/uctballroom/app/app
+			header Cache-Control "public, max-age=86400"
+			file_server
+		}
+
+		handle {
+			reverse_proxy 127.0.0.1:8000
+		}
 	}
 }

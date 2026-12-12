@@ -1,0 +1,21 @@
+# Turn away crawlers, scripts and scanners (#27), imported at the top of the site's route in deploy/Caddyfile.
+# robots.txt and X-Robots-Tag only ask politely: Meta's crawler read robots.txt and fetched 2,100 photo pages
+# anyway. `abort` drops the connection without a response. Blocked requests still reach the access log.
+# Clients pretending to be a browser get through; this stops the ones that say what they are.
+
+# Link previews are let through, so a link shared in WhatsApp, Telegram, Instagram, Facebook or iMessage
+# (which sends facebookexternalhit) still shows its picture and title. They fetch only the page shared.
+@unwanted_agent {
+	not header_regexp User-Agent (?i)(whatsapp|telegrambot|facebookexternalhit)
+	header_regexp User-Agent (?i)(bot|crawl|spider|slurp|scrap|archiv|meta-webindexer|meta-externalagent|meta-externalfetcher|facebookcatalog|claude|anthropic|perplexity|openai|chatgpt|cohere|diffbot|petalsearch|censys|expanse|zgrab|masscan|nmap|nuclei|curl|wget|python|httpx|aiohttp|go-http-client|java/|okhttp|libwww|node-fetch|axios|undici|headless|phantomjs|^mozilla/5\.0$)
+}
+abort @unwanted_agent
+
+# No user-agent at all: no real browser does that.
+@no_agent not header User-Agent *
+abort @no_agent
+
+# Probes for files this site never has (a third of all requests in the GoAccess report): drop them instead of
+# answering each with a 404, which keeps the log readable.
+@probe path /.env* /.git* /.svn* /.aws* /.npmrc /.DS_Store /wp-* /wordpress* /xmlrpc.php *.php /cgi-bin/* /phpmyadmin* /vendor/* /storage/* /telescope/* /composer.* /Pipfile* /sse /livewire/*
+abort @probe

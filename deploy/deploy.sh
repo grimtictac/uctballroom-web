@@ -29,6 +29,15 @@ wait_for_app() {
   return 1
 }
 
+# Caddy reads deploy/Caddyfile from this checkout (see provision.sh), so reload it for any change there. An invalid config is rejected and
+# Caddy keeps serving the old one; the deploy fails so that it gets noticed. Done after the app is known to be healthy.
+reload_caddy() {
+  if ! sudo systemctl reload caddy; then
+    echo "Caddy reload failed: the site still runs on the previous Caddy config." >&2
+    return 1
+  fi
+}
+
 main() {
   cd /srv/uctballroom/app
   git fetch --prune origin
@@ -38,6 +47,7 @@ main() {
 
   if wait_for_app; then
     echo "Deployed $(git rev-parse --short HEAD): healthy."
+    reload_caddy || exit 1
   else
     echo "Health check failed. Recent logs:" >&2
     sudo journalctl -u uctballroom -n 30 --no-pager >&2

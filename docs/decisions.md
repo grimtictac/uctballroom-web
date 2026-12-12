@@ -374,6 +374,44 @@ what an admin did to them), by action or group of actions, and by date, in South
 
 **Why.** One store that can be filtered and paged, with a copy in the journal, and strict action codes so the data stays tidy.
 
+## 2026-12-02 · Crawlers, scripts and probes are turned away at Caddy
+
+**Context.** robots.txt and `X-Robots-Tag` (#26) only ask. The access log for 29 Nov to 2 Dec showed Meta's `meta-webindexer`
+reading robots.txt 13 times and still fetching 2,108 photo pages (37% of all photos), about 40% of all requests, and a third of
+requests were scanners probing for `.env`, `.git`, WordPress and PHP files (#27).
+
+**Decision.** `deploy/bots.caddy` drops the connection (`abort`, no response) for: user-agents of crawlers, AI scrapers, archivers,
+scanners and scripting tools (curl, wget, Python, Go and Java clients, headless browsers, a bare `Mozilla/5.0`); requests with no
+user-agent; and probe paths (`/.env*`, `/.git*`, `/wp-*`, `*.php` and similar). Link previews are let through (WhatsApp, Telegram,
+and `facebookexternalhit`, which Instagram, Facebook, Messenger and iMessage use), so a shared link still shows its picture and
+title. Blocked requests still reach the access log. Clients that pretend to be a browser get through; this stops the honest ones.
+The rules sit in a `route` ahead of the `handle` blocks, because Caddy otherwise orders `abort` after `handle` and it never runs.
+
+**Caddy config deploys with the app.** `/etc/caddy/Caddyfile` used to be rendered once by `provision.sh`, so repo changes never
+reached the server. It is now a stub that imports `deploy/Caddyfile` from the app checkout with the domain as the import argument
+(plus the bare-domain redirect), and `deploy.sh` reloads Caddy after the health check. That needed no new sudo rights. An invalid
+config is rejected by Caddy, which keeps serving the old one, and the deploy fails. Caddy's config now comes from `main`, as the
+app's code already does. The health check calls the app on 127.0.0.1 and never passes through Caddy, so it needs no exception.
+
+**Consequence.** Plain `curl` against the live site gets no answer; use a browser user-agent (`-A`). Google Read Aloud (a reader
+fetching a page for a person) is not blocked.
+
+**Update (2026-12-09): the evidence, and the rules go live.** The GoAccess report for 29 Nov to 9 Dec showed 48% of all requests were
+crawlers. One masked address block (57.141.20.x) made 10,193 requests, 47% of the total: `meta-webindexer` (about 9,900) and
+`meta-externalagent` (about 180), in browser-like disguises (Chrome, Edge and Firefox on Windows, macOS and Linux), loading every album,
+paging endpoint and photo page and the page assets like a rendering browser. It read `robots.txt` (about 250 fetches) and carried on. The
+cost was small (25 MB through Caddy); the reason to stop it is the owner's wish for a discreet site. The rules above already name both
+agents and keep WhatsApp, Telegram and `facebookexternalhit` (link previews) working. Probe traffic (`/wp-admin/index.php` alone 246 hits,
+`.env`, `.git`, `.svn`, PHP shells) was already all 404s, so nothing was exposed; it is now dropped without an answer. Caveat for the
+uptime monitor ticket (#111): a monitor whose agent contains "bot" (UptimeRobot's contains "Robot") would be turned away too and needs an
+exception before it is switched on.
+
+**Update (2026-12-12): merged with the new deploy script.** `deploy.sh` now waits for the app with `wait_for_app` (#116). The Caddy reload is a
+function (`reload_caddy`) that runs only once the app is found healthy, so a deploy whose app did not start never touches Caddy; a refused
+Caddy config fails the deploy with a clear message while the site keeps its previous config. A test checks that none of the app's own routes
+(the stats beacon, the sign-up form, the activity screens) matches a probe pattern, since the rules drop those without an answer.
+
+
 ## 2026-12-02 · What members look at (journeys), and the privacy notice
 
 **Context.** Before user testing the owner wants to know which albums people open, how far down an album they scroll and how long

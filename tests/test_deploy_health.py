@@ -74,3 +74,33 @@ def test_the_script_has_valid_syntax_and_only_runs_main_when_executed():
     assert subprocess.run(["bash", "-n", str(DEPLOY)], check=False).returncode == 0
     text = DEPLOY.read_text()
     assert 'if [[ "${BASH_SOURCE[0]}" == "$0" ]]' in text and text.rstrip().endswith("fi")
+
+
+# ---- reloading Caddy after a healthy deploy (the Caddy config deploys with the app: deploy/bots.caddy) -----------------------------------
+
+def run_reload(tmp_path, sudo_exit):
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "sudo").write_text(f'#!/bin/bash\necho "sudo $*" >> "$SUDO_LOG"\nexit {sudo_exit}\n')
+    (bin_ / "sudo").chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "SUDO_LOG": str(tmp_path / "sudo.log")}
+    r = subprocess.run(["bash", "-c", f"source {DEPLOY}; reload_caddy"], check=False, capture_output=True, text=True, env=env, timeout=20)
+    log = (tmp_path / "sudo.log").read_text().strip() if (tmp_path / "sudo.log").exists() else ""
+    return r.returncode, r.stderr, log
+
+
+def test_caddy_is_reloaded_with_the_one_command_the_deploy_user_may_run(tmp_path):
+    code, err, log = run_reload(tmp_path, 0)
+    assert code == 0 and err == "" and log == "sudo systemctl reload caddy"
+
+
+def test_a_caddy_config_that_is_refused_fails_the_deploy_with_a_clear_message(tmp_path):
+    code, err, _ = run_reload(tmp_path, 1)
+    assert code == 1 and "Caddy reload failed: the site still runs on the previous Caddy config." in err
+
+
+def test_caddy_is_reloaded_only_after_the_app_has_been_found_healthy():
+    main = DEPLOY.read_text().split("main() {", 1)[1]
+    healthy, failed = main.split("else", 1)
+    assert "wait_for_app" in healthy and "reload_caddy || exit 1" in healthy.split("healthy.")[1]  # after the 'Deployed ...: healthy.' line
+    assert "reload_caddy" not in failed  # a deploy whose app did not come up never touches Caddy

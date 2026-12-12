@@ -80,7 +80,10 @@ fi
 
 # Service + Caddy
 install -m 644 "$APP/app/deploy/uctballroom.service" /etc/systemd/system/uctballroom.service
-sed "s/__DOMAIN__/$DOMAIN/g" "$APP/app/deploy/Caddyfile" > /etc/caddy/Caddyfile
+# The site config lives in the app checkout (deploy/Caddyfile, with the domain as its import argument), so
+# deploys change it without root; this file only points there. Caddy's user must be able to read the checkout.
+printf '# Written by provision.sh. The site config is deploy/Caddyfile in the app checkout.\nimport %s %s\n' \
+  "$APP/app/deploy/Caddyfile" "$DOMAIN" > /etc/caddy/Caddyfile
 # www.example.com: also redirect the bare domain (needs its own DNS A record).
 if [[ "$DOMAIN" == www.* ]]; then
   printf '\n%s {\n\tredir https://%s{uri} permanent\n}\n' "${DOMAIN#www.}" "$DOMAIN" >> /etc/caddy/Caddyfile
