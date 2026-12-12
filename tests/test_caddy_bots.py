@@ -88,3 +88,14 @@ def test_probe_paths_leave_the_site_alone():
     for path in ("/.env*", "/.git*", "/wp-*", "*.php"):
         assert path in probes
     assert not any(p.startswith(("/static", "/.well-known", "/albums", "/photo", "/admin")) for p in probes)
+
+
+def test_no_real_page_of_the_app_looks_like_a_probe(app):
+    """The probe paths are dropped without an answer, so none of the app's own routes may match one (the app has grown since the rules were
+    written: the sign-up form, the stats beacon, the activity screens). Each route is turned into an example address and tried against the globs."""
+    from fnmatch import fnmatch
+    probes = BOTS.split("@probe path ", 1)[1].split("\n", 1)[0].split()
+    for rule in app.url_map.iter_rules():
+        example = re.sub(r"<(?:int:)?[a-z_]+>", "1", rule.rule)
+        hits = [p for p in probes if fnmatch(example, p)]
+        assert not hits, f"{rule.rule} would be dropped by the probe pattern {hits}"

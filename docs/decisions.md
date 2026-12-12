@@ -406,6 +406,11 @@ agents and keep WhatsApp, Telegram and `facebookexternalhit` (link previews) wor
 uptime monitor ticket (#111): a monitor whose agent contains "bot" (UptimeRobot's contains "Robot") would be turned away too and needs an
 exception before it is switched on.
 
+**Update (2026-12-12): merged with the new deploy script.** `deploy.sh` now waits for the app with `wait_for_app` (#116). The Caddy reload is a
+function (`reload_caddy`) that runs only once the app is found healthy, so a deploy whose app did not start never touches Caddy; a refused
+Caddy config fails the deploy with a clear message while the site keeps its previous config. A test checks that none of the app's own routes
+(the stats beacon, the sign-up form, the activity screens) matches a probe pattern, since the rules drop those without an answer.
+
 
 ## 2026-12-02 · What members look at (journeys), and the privacy notice
 
