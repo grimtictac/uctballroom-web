@@ -88,3 +88,11 @@ if (rail && grid) {
   rail.addEventListener("pointerup", stop);
   rail.addEventListener("pointercancel", stop);
 }
+
+// The "Albums" pill below the site header stays put as you scroll (css: .eyebrow--float); it needs to know how tall the sticky header is.
+const header = document.querySelector(".site-header");
+if (header) {
+  const measure = () => document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`);
+  measure();
+  addEventListener("resize", measure);
+}

@@ -1,0 +1,16 @@
+{# The dates a screen covers: presets, and a from/to picker. `p` is stats.period(); `endpoint` the page; `extra` other query values to keep
+   (a dict); `minutes` true to offer times of day too (the screen then reads the click log). A custom range clears the preset. #}
+<p class="admin-links">Show:
+  {% for key, label in presets %}
+  {% if p.preset == key %}<strong>{{ label }}</strong>{% else %}<a href="{{ url_for(endpoint, range=key, **extra) }}">{{ label }}</a>{% endif %}{% if not loop.last %} · {% endif %}
+  {% endfor %}</p>
+<form method="get" action="{{ url_for(endpoint) }}" class="period-form">
+  {% for k, v in extra.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <label>From <input type="date" name="from" value="{{ p.from_value }}"></label>
+  {% if minutes %}<label>time <input type="time" name="ftime" step="60" value="{{ p.from_time }}"></label>{% endif %}
+  <label>to <input type="date" name="to" value="{{ p.to_value }}"></label>
+  {% if minutes %}<label>time <input type="time" name="ttime" step="60" value="{{ p.to_time }}"></label>{% endif %}
+  <button class="btn" type="submit">Show</button>
+  {% if not p.preset %}<span class="muted">Showing {{ p.label }}</span>{% endif %}
+</form>
+{% if minutes and p.timed %}<p class="muted">Times are South African time, to the minute, read from the click log{% if log_starts %}, which begins {{ log_starts }}{% endif %}. Leave the times empty to use the daily totals, which go back further.</p>{% endif %}

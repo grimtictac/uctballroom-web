@@ -6,7 +6,7 @@ is not an admin. CSRF is checked app-wide (app/security.py).
 """
 import json
 import logging
-from datetime import date
+from datetime import date, timedelta
 from functools import wraps
 
 from flask import (
@@ -23,6 +23,7 @@ from flask import (
 from flask_login import current_user
 
 from . import accounts, journeys_stats, people
+from . import activity as act
 from . import stats as counts
 from .audit import ACTIONS, GROUPS, describe, record_event, sast, when
 from .db import get_db
@@ -268,11 +269,51 @@ def _journey_filters():
 @bp.get("/admin/counts")
 def counts_screen():
     """The anonymous counts (app/stats.py): visits and bottom-reached per album, and the most opened photos."""
-    days = request.args.get("days", 30, type=int)
-    days = days if days in (7, 30, 90, 0) else 30
+    p = counts.period(request.args, "30")
     conn = get_db()
-    return render_template("admin/counts.html", days=days, albums=counts.album_depths(conn, days), photos=counts.top_photos(conn, days), per_day=counts.visitors_per_day(conn, days),
+    return render_template("admin/counts.html", p=p, presets=counts.PRESETS, albums=counts.album_depths(conn, p["start"], p["end"]),
+                           photos=counts.top_photos(conn, p["start"], p["end"]), per_day=counts.visitors_per_day(conn, p["start"], p["end"]),
                            enabled=current_app.config["STATS_ENABLED"])
+
+
+@bp.get("/admin/activity")
+def activity():
+    """Charts of clicks per album and per photo, the most clicked photos, and a timeline of who clicked what and when (app/activity.py)."""
+    args = request.args
+    tab = args.get("tab") if args.get("tab") in ("albums", "photos", "top", "timeline") else "albums"
+    p = counts.period(args, "7")
+    conn = get_db()
+    ctx = {"tab": tab, "p": p, "pq": counts.period_query(p), "presets": counts.PRESETS, "enabled": current_app.config["STATS_ENABLED"]}
+    if tab != "timeline" and p["timed"]:
+        ctx["log_starts"] = act.first_click(conn)  # minute-level charts come from the click log, which only goes back so far
+    if tab == "albums":
+        ctx["albums"] = act.album_totals(conn, p)
+    elif tab == "photos":
+        choices = act.albums_with_clicks(conn, p)
+        chosen = next((c for c in choices if c["slug"] == args.get("album")), choices[0] if choices else None)
+        whole = args.get("whole") == "1"
+        ctx.update(choices=choices, chosen=chosen, whole=whole, photos=act.album_photos(conn, chosen["id"], p, whole) if chosen else [])
+    elif tab == "top":
+        ctx["photos"] = act.top_photos(conn, p)
+    else:
+        day = act.parse_day(args.get("day"))
+        album = next((a for a in act.day_albums(conn, day) if str(a["id"]) == args.get("album")), None)
+        device = args.get("device") if args.get("device") in ("phone", "desktop") else None
+        visitor = args.get("visitor", type=int)
+        tl = act.timeline(conn, day, act.parse_time(args.get("tstart")), act.parse_time(args.get("tend")), album["id"] if album else None,
+                          device, visitor, args.get("zoom", type=int))
+        def window_link(first, last):
+            """The same timeline, moved to another window."""
+            return url_for("admin.activity", tab="timeline", day=day, tstart=act.hhmm(first), tend=act.hhmm(last), zoom=tl["zoom"],
+                           album=album["id"] if album else None, device=device, visitor=visitor)
+
+        length = (tl["end"] - tl["start"]) if tl["start"] is not None else 0
+        earlier = window_link(tl["earlier"], tl["start"]) if tl["earlier"] is not None else None
+        later = window_link(tl["later"], tl["later"] + length) if tl["later"] is not None else None
+        ctx.update(day=day, albums_that_day=act.day_albums(conn, day), album_id=album["id"] if album else None, device=device, visitor=visitor,
+                   tl=tl, hhmm=act.hhmm, zoom_range=(act.ZOOM_MIN, act.ZOOM_MAX, act.ZOOM_STEP), earlier_url=earlier, later_url=later,
+                   yesterday=(date.fromisoformat(day) - timedelta(days=1)).isoformat(), today=counts.today().isoformat())
+    return render_template("admin/activity.html", **ctx)
 
 
 @bp.get("/admin/journeys")

@@ -587,6 +587,123 @@ said nothing anyway, and the CDN logs are a more reliable source for anything de
 - The per-address limit rises from 120 to 600 beacons per 10 minutes, since opens now arrive one at a time.
 - Counts are per page load, so a refresh counts as a new visit. Everything else (visitors only, the daily hash, no cookie) is as before.
 
+## 2026-12-10 · A click log, so a timeline can be drawn (#102)
+
+**Context.** The counter kept only daily totals, which cannot say who did what when. The owner wants a timeline: lanes per visitor, photos
+at the moment they were opened, with filters. Nothing recorded before such a log exists can be recovered, so recording starts first and the
+screens follow. The Caddy and CDN logs could give times too (Caddy sees album page loads, the CDN sees photo files), but the app's own
+beacons are exact, now arrive at the moment of each click, and do not expire after 14 or 30 days.
+
+**Decision.**
+- A `clicks` table (migration 019; 018 stays reserved for the parked zips branch, because the migration runner skips any number at or below
+  the database's version): one row per beacon event: time (UTC), album, photo (for opens), kind (`visit`, `open`, `end`), the day's visitor
+  code and `phone` or `desktop` (from the screen width: under 768 px is a phone).
+- The visitor code is the same one-way daily code the totals use (address + browser, keyed by a secret that changes daily), so rows from
+  different days cannot be linked and no address or browser string is stored. Lanes are therefore per day.
+- Kept 180 days, pruned by the beacon route. The daily totals are untouched and kept as before.
+- No notice on the site: the owner decided against one. The trade is accepted knowingly: with rows kept for six months, anyone holding the
+  site's secret key can recompute a code from a known address and browser and see what that visitor opened on a given day. The data is
+  pseudonymous, not anonymous, and the screens are admin-only.
+- Not stored: the flyer `?source=` (owner: not now), scroll position, thumbnails seen, time held open beyond the 0.7 s threshold.
+
+## 2026-12-10 · The Activity screen: charts, top photos, a timeline and a date picker (#102)
+
+**Context.** The Counts screen offered only 7, 30, 90 days or everything, and said "visitor-days", which nobody could be expected to
+understand. The owner wanted charts of clicks per album and per photo, the most clicked photos with thumbnails, and a timeline of who
+clicked what and when, built on the click log (see the entry above).
+
+**Decision.** A separate admin page, `/admin/activity`, beside Counts (which stays). Four tabs: Albums (two bars per album: times it was
+opened, photos opened in it), Photos (one album at a time, its 25 most opened photos or every photo in album order, numbered by place in
+the album, because a bar per photo of a 300-photo album is unreadable), Top photos (across albums, thumbnail at the end of each bar) and
+Timeline. The first three come from the daily totals and so cover any dates; the timeline comes from the click log and shows one South
+African day at a time, one lane per visitor code, a thumbnail where a photo was opened, with clicks that overlap stacked in sub-rows,
+filters for album, device and visitor, and a zoom of 1 to 30 px a minute. Visitor numbers ("Visitor 1" is whoever clicked first that day) are
+made from the whole day, so filtering does not renumber anyone; a new day starts again, because the code changes daily.
+- Both screens take their dates from one helper (`stats.period`): Today, Yesterday, 7, 30, 90 days, everything, or a from/to picker, in
+  South African time. Data is stored per day, so a day is the smallest unit; hourly totals were left for later (they would need a new table).
+- "Visitor-days" became "visitors", counted once per day, with a plain sentence saying the same person on two days counts twice.
+- Drawn on the server with plain HTML and CSS: no chart library and no JavaScript.
+
+**Update (same day, after first use): a window you can zoom, hover previews, and times to the minute.** At 30 px a minute a browsing session of
+a few minutes was a few pixels wide.
+- The timeline now shows a window, not a day: a start and an end time to the minute, ten minutes from the first matching click unless asked
+  otherwise (at most six hours, never past midnight), with earlier/later links that move it by its own length. Only visitors who clicked in the
+  window get a lane. The zoom is a slider from 50 to 1,000 px a minute in steps of 50 (the default, 150, makes ten minutes about a screen
+  wide) and a Fit to screen button.
+- The slider is live without any layout code in the browser: the form asks the server for the page again (htmx, already on every page) and
+  swaps in the new timeline, so the server keeps being the only place the layout is worked out and tested. Moving the day is an ordinary
+  page load, because the album and visitor choices depend on the day.
+- A photo's thumbnail (timeline and the Top photos bars) shows the 800 px version in a floating preview while the pointer is over it
+  (`static/js/activity.js`); touch screens are left alone. A colour key explains the photo, the blue dot (an album page loaded, so a refresh is a
+  second dot) and the gold dot (the end reached).
+- The charts take times too: a from/to date with optional times to the minute. With a time of day they read the click log (which only begins
+  when it was deployed, and the screen says when); with dates alone they use the daily totals, which go back further.
+- Not done: the timeline is still one day at a time, and the time boxes show 12 or 24 hour clock as the browser decides.
+
+**Not done.** Hourly totals; building the timeline from the Caddy and CDN logs (the app's own click log replaced the need).
+
+## 2026-12-10 · Link previews, and the way back to the albums stays in reach
+
+**Context.** Pasting the site into WhatsApp showed only the bare domain: no title, no picture. Members will post album links in WhatsApp groups
+and the owner will post the front page at O-Week. And on a long album the only way back to the albums list was to scroll to the top.
+
+**Decision.**
+- Every page's head now carries Open Graph and Twitter-card tags (`base.html`): the site name, a description ("Join us at O-Week!", the
+  owner's wording) and the picture. The default picture is the hero as `app/static/img/og-home.jpg` (1148 x 600, 157 KB): a JPEG, because
+  WhatsApp is unreliable with WebP, and under the size WhatsApp is said to skip. Addresses are absolute and follow Caddy's https (ProxyFix).
+- An album passes its title and its cover photo (the chosen one, else the first) as the viewer JPEG; a photo page passes its caption and its own
+  viewer JPEG, replacing the tags it carried itself. An album's description line ("Photos from the UCT Ballroom and Latin Dancing Society") is
+  placeholder copy for the owner to change. Viewer JPEGs are about 1600 px wide and may be larger than WhatsApp likes; if a preview picture
+  is missing in WhatsApp, the fix is a small purpose-made preview image, not a different tag.
+- WhatsApp keeps a link's preview for a long time: to test a change, paste the address with a made-up ending such as `/?x=2`.
+- The "Albums" pill on an album page now floats (a sticky position, just below the sticky site header, whose height `rail.js` measures), rather
+  than a back-to-top button: it goes where people want to go in one tap. It only takes the width of the pill, so no photo is covered, and the
+  viewer opens above it. Photo pages are short and keep their back link in place.
+
+## 2026-12-11 · Google Sheets from the site, for a sign-up form (first step: the connection)
+
+**Context.** The society takes sign-ups in a Google Form and a sheet. The owner wants a form on the site, so the partner field can search
+the members' names (a Google Form cannot do that). The sheet stays what the committee works in. Sign-up on the site is otherwise parked.
+
+**Decision (first step only).**
+- `app/sheets.py` talks to the Sheets REST API (v4) through google-auth's authorised session (new dependencies: `google-auth`, `requests`),
+  with a service-account key: list a sheet's tabs, read a range, append a row. Values are written RAW, so a name that starts with `=` or `+`
+  stays text. Errors become one short message (status and Google's reason) that never holds the key.
+- The key file is a secret and lives outside the repository (`GOOGLE_SHEETS_KEY_FILE`, mode 600, for example under
+  `~/.config/uctballroom/`; on the server beside the `.env`); the sheet is `GOOGLE_SHEET_ID`. `.gitignore` has a second guard. The service
+  account is shared on the sheet as an Editor and has no other access.
+- Two commands try it: `flask sheets-check` only reads (the sheet's name, its tabs, the first row); `flask sheets-test-row` says what it
+  would add and, with `--write`, appends one labelled test row. Neither prints anything from the key.
+- Planned, not built: the form (name and level), saved to our database first and then appended to the sheet, so a Google outage loses nothing;
+  a switch (`SIGNUP_FORM_ENABLED`) to turn it off; the honeypot, minimum fill time and rate limit the site already has, and no captcha at
+  launch (add Altcha or Turnstile if spam appears); partner names offered by a search box, not a full list, so the membership is not
+  published to anyone who opens the form.
+- The key that was first downloaded passed through a chat session, so it is to be rotated (new key, delete the old) after the smoke test.
+
+## 2026-12-11 · The medal sign-up form (a test version), writing straight to the Google Sheet
+
+**Context.** The society's sign-ups are a Google Form and a sheet. The owner wants a form on the site (a later version will offer partners from
+a search of the members' names, which a Google Form cannot do). This first version takes a name and a level. See the entry above for the
+Sheets connection.
+
+**Decision.**
+- `app/signup.py`: `/test/medals/signup`, headed "Medal Test Signup Test". A name (tidied, 1 to 100 characters, no control characters) and a
+  level (one of the site's eight, saved as the wording shown, such as "Pre-bronze"). Each sign-up is appended as `[name, level]` to the
+  FIRST tab of the sheet as plain text (RAW), after writing the header `Name`, `Level` if the sheet is empty. The tab and the header check
+  are looked up once and remembered; a failed write forgets them, so a renamed tab recovers on the next try.
+- The sheet is the only record. The owner chose this over saving to our database first, to avoid keeping the same data twice, and will
+  revisit it. The consequence is accepted: a sign-up that cannot be written is lost unless the person tries again, so it is NOT thanked:
+  they see "Sorry, we couldn't save that. Please try again in a minute", with what they typed kept, and the failure is logged without their
+  name or level. Two sign-ups racing on an empty sheet could both write the header; it is not worth a lock at this size.
+- Switched off unless `SIGNUP_FORM_ENABLED=1`; while off, the address (and its thank-you page) answer "not found" like any unknown address.
+- Against bots, no outside service and no captcha at launch (add Altcha or Turnstile if spam appears): a hidden field only a bot fills, a signed
+  timestamp (too fast or too old is turned away; the join form's settings), and 60 sign-ups an hour per address (a society room shares one).
+- Outside the CSRF check, like the anonymous counter: a visitor has no session, so none is made and no cookie is set; the signed form token
+  ties a post to a form we served, and a forged post can only add a row from the visitor's own address.
+- After a good post the form redirects to a thank-you page (`?thanks=1`), so a refresh does not submit twice.
+- On the server (not done by deploys): the key file goes at `/srv/uctballroom/google-sheets-key.json`, owned by `uctballroom`, mode 600; the
+  server's `.env` gets `GOOGLE_SHEETS_KEY_FILE`, `GOOGLE_SHEET_ID` and `SIGNUP_FORM_ENABLED=1`; then `systemctl restart uctballroom`.
+
 ## 2026-12-08 · Space CDN access logs, as a second, rough source (script only)
 
 **Context.** The anonymous counter in the app (#102) is the main way to see which photos are opened and how far down albums people scroll.

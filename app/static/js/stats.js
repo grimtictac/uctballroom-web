@@ -10,9 +10,10 @@ if (grid && page) {
   let timer = 0;
   let endSent = false;
 
+  const device = innerWidth < 768 ? "phone" : "desktop"; // from the screen width; sent with every beacon for the click log
   const send = (what) => {
     const body = new FormData();
-    body.append("data", JSON.stringify({ page, ...what }));
+    body.append("data", JSON.stringify({ page, device, ...what }));
     if (!(navigator.sendBeacon && navigator.sendBeacon("/stats", body))) {
       fetch("/stats", { method: "POST", body, keepalive: true }).catch(() => {});
     }

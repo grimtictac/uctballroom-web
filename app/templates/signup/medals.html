@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Medal Test Signup Test · UCT Ballroom{% endblock %}
+{% block content %}
+<h1>Medal Test Signup Test</h1>
+{% if thanks %}
+<p class="status" role="status">Thanks, you're signed up.</p>
+<p><a href="{{ url_for('signup.medals') }}">Sign up someone else</a></p>
+{% else %}
+<form class="form" method="post" action="{{ url_for('signup.medals') }}" novalidate>
+  <input type="hidden" name="form_token" value="{{ form_token }}">
+  <div class="hp" aria-hidden="true">
+    <label for="website">Leave this empty</label>
+    <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+  </div>
+  {% if errors.get('form') %}<p class="form-error" role="alert">{{ errors['form'] }}</p>{% endif %}
+  <div class="field">
+    <label for="name">Name</label>
+    <input id="name" name="name" value="{{ v.get('name', '') }}" autocomplete="name" maxlength="100" required>
+    {% if errors.get('name') %}<p class="form-error" id="name-error" role="alert">{{ errors['name'] }}</p>{% endif %}
+  </div>
+  <div class="field">
+    <label for="level">Level</label>
+    <select id="level" name="level" required>
+      <option value="">Choose your level</option>
+      {% for level in levels %}<option value="{{ level }}"{% if v.get('level') == level %} selected{% endif %}>{{ level }}</option>{% endfor %}
+    </select>
+    {% if errors.get('level') %}<p class="form-error" id="level-error" role="alert">{{ errors['level'] }}</p>{% endif %}
+  </div>
+  <button class="btn btn-primary" type="submit">Sign up</button>
+</form>
+{% endif %}
+{% endblock %}

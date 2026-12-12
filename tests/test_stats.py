@@ -126,17 +126,17 @@ def test_the_counts_screen_shows_visits_and_the_bottom_per_album_and_the_most_op
     assert "Reached the bottom" in html and "2 (67%)" in html  # two of the three visits got to the bottom
     assert "% of the album" not in html  # the old depth rows are ignored
     flat = " ".join(html.split())
-    assert "3 opens, 1 visitor-day" in flat and "1 open, 1 visitor-day" in flat
+    assert "3 opens, 1 visitor" in flat and "1 open, 1 visitor" in flat
     assert flat.index("3 opens") < flat.index("1 open,")  # the most opened first
-    assert "Counts</a>" in html  # the admin nav link
+    assert "Counts</a>" in html and "Activity</a>" in html  # the admin nav links
     assert "Visitors per day" in html and "<strong>1</strong>" in html
 
 
 def test_the_counts_screen_is_admin_only_and_remembers_the_period(site, client):
     assert client.get("/admin/counts").status_code in (302, 404)
     sign_in(client, level="admin")
-    assert "<strong>last 7 days</strong>" in client.get("/admin/counts?days=7").text
-    assert "<strong>last 30 days</strong>" in client.get("/admin/counts?days=999").text  # anything else falls back
+    assert "<strong>Last 7 days</strong>" in client.get("/admin/counts?days=7").text  # the first screen's link still works
+    assert "<strong>Last 30 days</strong>" in client.get("/admin/counts?days=999").text  # anything else falls back
     site.config["STATS_ENABLED"] = False
     assert "switched off" in client.get("/admin/counts").text
 
@@ -192,3 +192,68 @@ def test_yesterdays_hashes_are_deleted_by_the_first_beacon_of_the_next_day_but_t
 def test_no_cookie_is_ever_set_even_after_several_visits(site, client):
     for _ in range(3):
         assert "Set-Cookie" not in beacon(client, visit=True, opened=[1]).headers
+
+
+# ---- the click log: what happened, when, and which of the day's visitors did it ------------------------------------------------------------
+
+def clicks(app):
+    return [tuple(r) for r in query(app, "SELECT kind, photo_id, device FROM clicks ORDER BY id")]
+
+
+def test_each_beacon_is_also_written_to_the_click_log_with_its_time(site, client):
+    beacon(client, visit=True, device="phone")
+    beacon(client, opened=[2], device="phone")
+    beacon(client, opened=[3], end=True, device="phone")
+    assert clicks(site) == [("visit", None, "phone"), ("open", 2, "phone"), ("end", None, "phone"), ("open", 3, "phone")]
+    assert query(site, "SELECT COUNT(*) FROM clicks WHERE ts >= datetime('now', '-1 minute')")[0][0] == 4  # UTC, stamped by the server
+
+
+def test_a_click_holds_the_days_visitor_code_and_no_address_or_browser(site):
+    from app.stats import visitor_key
+    def send(browser, address):
+        site.test_client().post("/stats", data={"data": json.dumps({"page": "oweek", "visit": True})},
+                                headers={"User-Agent": browser}, environ_overrides={"REMOTE_ADDR": address})
+    send("Phone", "10.0.0.1")
+    send("Phone", "10.0.0.1")
+    send("Laptop", "10.0.0.2")
+    codes = [r[0] for r in query(site, "SELECT visitor FROM clicks ORDER BY id")]
+    assert codes[0] == codes[1] != codes[2] and all(len(c) == 32 for c in codes)  # the same visitor twice, then another
+    with site.app_context():
+        day = query(site, "SELECT date('now', '+2 hours')")[0][0]
+        assert codes[0] == visitor_key(day, "10.0.0.1", "Phone")
+    row = " ".join(str(v) for r in query(site, "SELECT * FROM clicks") for v in tuple(r))
+    assert "10.0.0." not in row and "Phone" not in row and "Laptop" not in row
+
+
+def test_the_device_is_phone_or_desktop_and_anything_else_is_left_blank(site, client):
+    for device in ("phone", "desktop", "tablet", None, 5, ["phone"]):
+        beacon(client, visit=True, device=device)
+    assert [r[2] for r in clicks(site)] == ["phone", "desktop", None, None, None, None]
+
+
+def test_nothing_is_logged_for_an_admin_a_nonsense_beacon_or_while_switched_off(site, client):
+    beacon(client, visit="yes", opened=["a", 99999])
+    site.config["STATS_ENABLED"] = False
+    beacon(client, visit=True, opened=[1])
+    site.config["STATS_ENABLED"] = True
+    sign_in(client, level="admin")
+    beacon(client, visit=True, opened=[1])
+    assert clicks(site) == []
+
+
+def test_the_click_log_is_kept_for_180_days_and_the_totals_are_not_touched(site, client):
+    execute(site, "INSERT INTO clicks (ts, album_id, kind, visitor) VALUES (datetime('now', '-181 days'), 1, 'visit', 'old')")
+    execute(site, "INSERT INTO clicks (ts, album_id, kind, visitor) VALUES (datetime('now', '-179 days'), 1, 'visit', 'recent')")
+    execute(site, "INSERT INTO daily_visitors (day, visitors) VALUES ('2000-01-01', 7)")
+    beacon(client, visit=True)
+    kept = [r[0] for r in query(site, "SELECT visitor FROM clicks WHERE visitor IN ('old', 'recent')")]
+    assert kept == ["recent"]
+    assert [tuple(r) for r in query(site, "SELECT visitors FROM daily_visitors WHERE day = '2000-01-01'")] == [(7,)]
+
+
+def test_deleting_a_photo_or_album_takes_its_clicks_with_it(site, client):
+    beacon(client, visit=True, opened=[1])
+    execute(site, "DELETE FROM photos WHERE id = 1")
+    assert clicks(site) == [("visit", None, None)]
+    execute(site, "DELETE FROM albums WHERE slug = 'oweek'")
+    assert clicks(site) == []

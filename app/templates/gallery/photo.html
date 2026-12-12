@@ -2,12 +2,6 @@
 {% set w = best_width(photo, 1600) %}
 {% set title = photo.caption or ('Photo from ' ~ photo.album_title) %}
 {% block title %}{{ title }} · UCT Ballroom{% endblock %}
-{% block head %}
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="{{ title }}">
-  <meta property="og:image" content="{{ photo_url(photo, best_width(photo, 1200)) }}">
-  <meta property="og:url" content="{{ url_for('gallery.photo', photo_id=photo.id, _external=True) }}">
-{% endblock %}
 {% block content %}
 <p class="eyebrow"><a class="back-pill" href="{{ url_for('gallery.album', slug=photo.album_slug) }}">&larr; {{ photo.album_title }}</a></p>
 <figure class="photo">
