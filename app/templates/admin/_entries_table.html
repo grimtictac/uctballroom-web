@@ -8,5 +8,5 @@
     <td>{{ r.level }}</td><td>{{ r.role }}</td><td>{{ r.status }}</td>
     <td>{% for p in r.partners %}<div>{{ p.label }} <small>· {{ p.status }}</small>{% for c in p.couples %} <small>· <strong>{{ c.event_name }}</strong></small>{% endfor %}</div>{% else %}<span class="muted">none</span>{% endfor %}
       {% for n in r.named_by %}<div class="muted"><small>named by {{ n.label }} · {{ n.status }}</small></div>{% endfor %}</td>
-    <td><a class="btn btn--small" href="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}"{% if drawer %} hx-get="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}" hx-target="#drawer-body" hx-swap="innerHTML" hx-push-url="false"{% endif %}>Edit</a></td></tr>
+    <td><a class="btn btn--small" href="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}"{% if drawer %} hx-get="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}" hx-target="#edit-drawer-body" hx-swap="innerHTML" hx-push-url="false"{% endif %}>Edit</a></td></tr>
   {% else %}<tr><td colspan="6" class="muted">{% if total %}No entries match.{% else %}Nobody is entered yet.{% endif %}</td></tr>{% endfor %}</tbody></table></div>

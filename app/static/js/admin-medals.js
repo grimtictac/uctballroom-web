@@ -14,9 +14,9 @@ document.addEventListener("toggle", e => {
 
 // The Edit drawer: open it when its editor arrives; after a change made inside it, refresh the table behind it; a click on the dimmed area closes it.
 document.addEventListener("htmx:afterSwap", e => {
-  if (e.target.id !== "drawer-body") return;
-  const drawer = document.getElementById("drawer");
+  if (e.target.id !== "edit-drawer-body") return;
+  const drawer = document.getElementById("edit-drawer");
   if (!drawer.open) drawer.showModal();
   if (e.detail.requestConfig && e.detail.requestConfig.verb === "post") htmx.trigger("#filters", "submit");
 });
-document.addEventListener("click", e => { if (e.target.id === "drawer") e.target.close(); });
+document.addEventListener("click", e => { if (e.target.id === "edit-drawer") e.target.close(); });

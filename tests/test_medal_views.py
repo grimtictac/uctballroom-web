@@ -207,7 +207,7 @@ def test_the_edit_button_opens_the_editor_in_the_drawer_and_a_plain_request_gets
     enter(admin, people["ann"])
     entry = entry_ids(app)["Ann Lee"]
     table = admin.get(URL + "/entries").text
-    assert f'hx-get="{URL}/entries/{entry}"' in table and 'id="drawer"' in table and ">Edit</a>" in table
+    assert f'hx-get="{URL}/entries/{entry}"' in table and 'id="edit-drawer"' in table and ">Edit</a>" in table
     fragment = admin.get(URL + f"/entries/{entry}", headers={"HX-Request": "true"}).text
     assert "<html" not in fragment and 'hx-boost="true"' in fragment and "Close" in fragment and "Withdraw" in fragment
     whole = admin.get(URL + f"/entries/{entry}").text

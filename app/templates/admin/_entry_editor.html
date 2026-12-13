@@ -1,6 +1,6 @@
 {% from "admin/_medal_macros.html" import csrf, level_select, partner_fields with context %}
-<div id="editor"{% if drawer %} hx-boost="true" hx-target="#drawer-body" hx-swap="innerHTML" hx-push-url="false"{% endif %}>
-{% if drawer %}<p class="drawer-close"><button type="button" class="btn btn--small" onclick="this.closest('dialog').close()">Close</button></p>{% else %}<p><a href="{{ url_for('admin.medals_entries') }}">&larr; All entries</a></p>{% endif %}
+<div id="editor"{% if drawer %} hx-boost="true" hx-target="#edit-drawer-body" hx-swap="innerHTML" hx-push-url="false"{% endif %}>
+{% if drawer %}<p class="edit-drawer-close"><button type="button" class="btn btn--small" onclick="this.closest('dialog').close()">Close</button></p>{% else %}<p><a href="{{ url_for('admin.medals_entries') }}">&larr; All entries</a></p>{% endif %}
 <h1>{{ r.name }}</h1>
 <p class="muted">{{ r.level }} · {{ r.role }} · {{ r.status }}{% if r.entry.available and not r.entry.withdrawn %} · open to more partners{% endif %}</p>
 {% if message %}<p class="{{ 'status' if ok else 'form-error' }}" role="status">{{ message }}</p>{% endif %}

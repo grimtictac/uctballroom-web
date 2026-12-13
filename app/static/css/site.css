@@ -700,10 +700,10 @@ p { margin: 0 0 1em; }
 .inline-details > .panel .inline-form input, .inline-details > .panel .inline-form select { max-width: none; width: 100%; box-sizing: border-box; }
 .entry-card { padding: .5rem 0; border-bottom: 1px solid var(--line); }
 .entry-card p { margin: 0 0 .3rem; }
-.drawer { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: 28rem; max-width: 100vw; padding: 0; border: 0; border-left: 1px solid var(--line); color: var(--text); background: var(--bg); }
-.drawer::backdrop { background: rgba(0, 0, 0, .4); }
-.drawer-body { padding: 1rem 1.2rem 2rem; }
-.drawer-close { text-align: right; margin: 0; }
-.drawer .inline-form { flex-direction: column; align-items: stretch; }
-.drawer .inline-form input, .drawer .inline-form select { max-width: none; width: 100%; box-sizing: border-box; }
-@media (max-width: 40rem) { .drawer { width: 100vw; } }
+.edit-drawer { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: 28rem; max-width: 100vw; padding: 0; border: 0; border-left: 1px solid var(--line); color: var(--text); background: var(--bg); }
+.edit-drawer::backdrop { background: rgba(0, 0, 0, .4); }
+.edit-drawer-body { padding: 1rem 1.2rem 2rem; }
+.edit-drawer-close { text-align: right; margin: 0; }
+.edit-drawer .inline-form { flex-direction: column; align-items: stretch; }
+.edit-drawer .inline-form input, .edit-drawer .inline-form select { max-width: none; width: 100%; box-sizing: border-box; }
+@media (max-width: 40rem) { .edit-drawer { width: 100vw; } }
