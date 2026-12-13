@@ -18,3 +18,5 @@ logs/
 # Google service-account keys must live outside the repository (see app/sheets.py); this is only a second guard
 *sheets-key*.json
 *service-account*.json
+# People lists for seeding the medal screens (real first names); kept out of the public repo
+data/seed-people*.txt

@@ -1,7 +1,13 @@
 """The command for trying it locally: seeding fake members, entries, partnerships and events."""
+import pytest
 from medal_helpers import connection
 
 from app.medal import queries as q
+
+
+@pytest.fixture(autouse=True)
+def no_local_people_list(app):
+    app.config["SEED_PEOPLE_FILE"] = "/nonexistent/seed-people.txt"  # a list on the developer's machine must not change these tests
 
 
 def invoke(app, *args):
@@ -43,3 +49,42 @@ def test_seeding_twice_is_refused_and_reset_starts_again_without_touching_real_m
         assert c.execute("SELECT COUNT(*) FROM users WHERE email LIKE '%@seed.invalid'").fetchone()[0] == 24
         assert c.execute("SELECT COUNT(*) FROM users WHERE id = ?", (real,)).fetchone()[0] == 1
         assert c.execute("SELECT COUNT(*) FROM entries").fetchone()[0] == 23
+
+
+PEOPLE = "Sarah D\tSilver\tFollow\tDaniel\nDaniel\tSilver\tLead\tSarah\nSarah K\tIntermediate\tFollow\tKieran\nKieran\tIntermediate\tLead\tSarah\n" \
+         "Marlo-Rène\tIntermediate\tLead\t\nPaul\tPre-Bronze\tLead\n\nShaun\tBronze\tLead\n"
+
+
+def test_a_people_list_is_entered_with_the_partner_as_typed_and_nothing_linked(app, tmp_path):
+    from medal_helpers import make_user
+    real = make_user(app, "Sarah D", email="sarah.d@elsewhere.example")
+    f = tmp_path / "people.txt"
+    f.write_text(PEOPLE, encoding="utf-8")
+    r = invoke(app, "seed-medal-test", "--people", str(f))
+    assert r.exit_code == 0, r.output
+    assert "Seeded 7 members" in r.output and "4 with a partner as typed" in r.output
+    with connection(app) as c:
+        comp = q.competition(c)["id"]
+        assert [u["email"] for u in c.execute("SELECT email FROM users WHERE email LIKE '%@example.com' ORDER BY id")] == [
+            "sarah.d@example.com", "daniel@example.com", "sarah.k@example.com", "kieran@example.com", "marlo-rene@example.com", "paul@example.com",
+            "shaun@example.com"]
+        assert c.execute("SELECT COUNT(*) FROM entries WHERE competition_id = ?", (comp,)).fetchone()[0] == 7
+        assert c.execute("SELECT e.level FROM entries e JOIN users u ON u.id = e.user_id WHERE u.full_name = 'Paul'").fetchone()[0] == "pre-bronze"
+        assert c.execute("SELECT COUNT(*) FROM namings WHERE target_entry_id IS NOT NULL").fetchone()[0] == 0  # nothing is linked by name alone
+        assert len(q.unresolved_namings(c, comp)) == 4
+        assert c.execute("SELECT COUNT(*) FROM event_entries").fetchone()[0] == 0 and c.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0
+        sarah = c.execute("SELECT text FROM namings n JOIN entries e ON e.id = n.entry_id JOIN users u ON u.id = e.user_id WHERE u.full_name = 'Daniel'").fetchone()
+        assert sarah["text"] == "Sarah"  # as typed, though two Sarahs are entered
+    r = invoke(app, "seed-medal-test", "--people", str(f), "--reset")
+    assert r.exit_code == 0 and "Seeded 7 members" in r.output
+    with connection(app) as c:
+        assert c.execute("SELECT COUNT(*) FROM users WHERE email = 'sarah.d@elsewhere.example'").fetchone()[0] == 1  # real members stay
+        assert c.execute("SELECT COUNT(*) FROM users WHERE email LIKE '%@example.com'").fetchone()[0] == 7  # replaced, not doubled
+    assert real
+
+
+def test_a_bad_line_in_the_people_list_says_which(app, tmp_path):
+    f = tmp_path / "people.txt"
+    f.write_text("Ann\tBeginner\tFollow\nBob\tWizard\tLead\n", encoding="utf-8")
+    r = invoke(app, "seed-medal-test", "--people", str(f))
+    assert r.exit_code != 0 and "line 2" in r.output
