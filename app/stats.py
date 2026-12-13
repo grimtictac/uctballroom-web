@@ -1,7 +1,7 @@
 """Anonymous counts (#102): how often each photo is opened in the viewer, and whether an album's visitors get to the bottom.
 
 Two things are kept: daily totals, and a click log (the `clicks` table) of each beacon with its time, the day's one-way visitor code and
-phone/desktop, deleted after 180 days. Either way: no account, no cookie, no address, and nothing that links one day to another. The page sends a tiny
+phone/desktop, never deleted. Either way: no account, no cookie, no address, and nothing that links one day to another. The page sends a tiny
 beacon at the moment something happens, not when the visitor leaves (static/js/stats.js): the album opened, a photo opened in the
 viewer, the end-of-album notice scrolled into view. Switched off unless STATS_ENABLED=1. Members and admins are not counted (the
 admin's own browsing would drown the real numbers), and the route sits outside the CSRF check because visitors have no session to
@@ -22,7 +22,6 @@ bp = Blueprint("stats", __name__)
 
 MAX_BODY = 8_000
 MAX_OPENED = 100  # photos named in one beacon
-CLICK_DAYS = 180  # how long the click log (the `clicks` table) is kept
 DEVICES = ("phone", "desktop")
 ip_beacons = RateLimit("stats", limit=600, window=600)  # per address, in memory only: a brake on abuse, never stored
 TODAY = "date('now', '+2 hours')"  # South African time
@@ -73,7 +72,6 @@ def count():
     key = visitor_key(day, request.remote_addr, request.headers.get("User-Agent", ""))
     with conn:
         conn.execute("DELETE FROM seen WHERE day < ?", (day,))  # yesterday's hashes are not kept
-        conn.execute("DELETE FROM clicks WHERE ts < strftime('%Y-%m-%d %H:%M:%S', 'now', ?)", (f"-{CLICK_DAYS} days",))
 
         def log_click(kind, photo_id=None):
             conn.execute("INSERT INTO clicks (album_id, photo_id, kind, visitor, device) VALUES (?, ?, ?, ?, ?)",

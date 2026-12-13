@@ -1,6 +1,6 @@
 """What members look at: which albums they open, and how far and how long they look through them (#89).
 
-Two kinds of record, both stored as events (app/audit.py) tied to the member and kept for 180 days:
+Two kinds of record, both stored as events (app/audit.py) tied to the member and never deleted:
   - `view.*`: the server noting that a member opened a page (the albums list, an album, a photo, Highlights);
   - `visit.page`: one summary per visit from the page itself (static/js/journey.js), sent when the member leaves: how far
     down they got, how long each photo was on screen, how long they stayed, the zoom level and the screen width.
