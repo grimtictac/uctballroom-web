@@ -155,7 +155,7 @@ def test_the_exports_are_csv_and_html_in_names_cannot_inject_a_formula_or_markup
 # ---- /admin/medals/entries: search, filter, sort (htmx) --------------------------------------------------------------
 
 def names_in(html):
-    return re.findall(r"<tr[^>]*>\s*<td>([A-Z][a-z]+ [A-Z][a-z]+)", html)
+    return re.findall(r"<tr[^>]*>\s*<td><a [^>]*>([A-Z][a-z]+ [A-Z][a-z]+)", html)
 
 
 def test_the_entries_page_filters_sorts_and_swaps_just_the_table(app, admin, people):
@@ -183,8 +183,21 @@ def test_a_form_on_the_entries_page_comes_back_to_it_with_the_filters(app, admin
     assert r.headers["Location"].startswith(URL + "?msg=")  # only the medal pages are allowed
     r = admin.post(URL + f"/entry/{entry}", data={"csrf": csrf(admin), "do": "available", "available": "1", "back": "/admin/medals//evil.example"})
     assert r.headers["Location"].startswith(URL + "?msg=")
-    assert f'name="back" value="{URL}/entries?q=ann"' in admin.get(URL + "/entries?q=ann").text
+    assert f'name="back" value="{URL}/entries/{entry}"' in admin.get(URL + f"/entries/{entry}").text
 
 
 def test_only_admins_see_the_entries_page(app, client, people):
     assert client.get(URL + "/entries").status_code == 404
+
+
+def test_the_entry_page_has_everything_for_one_entry_and_the_table_has_no_forms(app, admin, people):
+    enter(admin, people["ann"])
+    enter(admin, people["jon"])
+    ids = entry_ids(app)
+    post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
+    table = admin.get(URL + "/entries").text
+    assert f'href="{URL}/entries/{ids["Ann Lee"]}"' in table and "<form" not in table.split('id="entries-area"')[1]
+    page = admin.get(URL + f"/entries/{ids['Ann Lee']}").text
+    assert "Jon Smith" in page and "Add a partner" in page and "Set level" in page and "Withdraw" in page
+    assert "Confirm the pair" in page  # Jon has not named Ann back: Pending
+    assert admin.get(URL + "/entries/999").status_code == 404

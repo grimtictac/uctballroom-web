@@ -698,3 +698,5 @@ p { margin: 0 0 1em; }
 .filters input, .filters select { font: inherit; padding: .4rem .6rem; color: var(--text); background: var(--bg-elev); border: 1px solid var(--line); border-radius: 6px; }
 .inline-details > .panel .inline-form { flex-direction: column; align-items: stretch; }
 .inline-details > .panel .inline-form input, .inline-details > .panel .inline-form select { max-width: none; width: 100%; box-sizing: border-box; }
+.entry-card { padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.entry-card p { margin: 0 0 .3rem; }
