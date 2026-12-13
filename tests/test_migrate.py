@@ -6,8 +6,8 @@ from app.migrate import migrate
 
 def test_applies_and_is_idempotent(tmp_path):
     conn = db.connect(str(tmp_path / "m.db"))
-    assert migrate(conn, "migrations") == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20]
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 20
+    assert migrate(conn, "migrations") == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21]
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 21
     assert migrate(conn, "migrations") == []
 
 
@@ -110,7 +110,7 @@ def test_adding_the_no_feature_mark_changes_no_existing_photo(tmp_path):
     mdir = tmp_path / "mig"
     mdir.mkdir()
     for f in sorted(Path("migrations").glob("0[01][0-9]_*.sql")):
-        if not f.name.startswith(("011_", "012_", "013_", "014_", "015_", "016_", "017_", "019_", "020_")):
+        if not f.name.startswith(("011_", "012_", "013_", "014_", "015_", "016_", "017_", "019_", "020_", "021_")):
             shutil.copy(f, mdir / f.name)
     conn = db.connect(str(tmp_path / "m.db"))
     assert migrate(conn, str(mdir)) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
@@ -133,7 +133,7 @@ def test_renaming_events_to_actions_keeps_every_row(tmp_path):
     mdir = tmp_path / "mig"
     mdir.mkdir()
     for f in sorted(Path("migrations").glob("*.sql")):
-        if not f.name.startswith("020_"):
+        if not f.name.startswith(("020_", "021_")):
             shutil.copy(f, mdir / f.name)
     conn = db.connect(str(tmp_path / "m.db"))
     migrate(conn, str(mdir))

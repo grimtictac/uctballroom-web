@@ -64,6 +64,23 @@ ACTION_TYPES = {
     "admin.group_named": ("Named the dancers of a group", ("group_id", "names")),
     "admin.group_removed": ("Removed a group", ("group_id",)),
     "admin.photos_deleted": ("Deleted photos", ("ids",)),
+    # medal tests and competitions (app/medal); `member` and `partner` are names, `competition` a slug
+    "medal.entry_created": ("Entered a member in the competition", ("member", "level")),
+    "medal.entry_level_changed": ("Changed an entry's level", ("member", "level", "was")),
+    "medal.entry_available_set": ("Changed whether an entry is open to more partners", ("member", "available")),
+    "medal.entry_withdrawn": ("Withdrew an entry", ("member", "left_events")),
+    "medal.partner_named": ("Named a partner", ("member", "partner", "text", "identifier")),
+    "medal.partner_unnamed": ("Took back a named partner", ("member", "partner", "text")),
+    "medal.partner_linked": ("Linked a typed name to an entry", ("member", "partner", "by", "evidence")),
+    "medal.link_dismissed": ("Turned down a suggested match", ("member", "partner")),
+    "medal.partnership_confirmed": ("Confirmed a partnership", ("member", "partner")),
+    "medal.partnership_unconfirmed": ("Undid a partnership confirmation", ("member", "partner")),
+    "medal.event_created": ("Created an event", ("name", "level", "starts_at")),
+    "medal.event_changed": ("Changed an event", ("name", "level", "starts_at")),
+    "medal.couple_entered": ("Entered a couple in an event", ("event", "member", "partner", "evaluated")),
+    "medal.couple_moved": ("Moved a couple to another event", ("event", "was", "member", "partner")),
+    "medal.evaluated_changed": ("Changed who is being tested", ("event", "member", "partner", "evaluated")),
+    "medal.couple_removed": ("Took a couple out of an event", ("event", "member", "partner")),
 }
 
 # How the audit screen's action filter groups the actions: key -> (label, the action codes in it). Every action is in one group.
@@ -73,6 +90,7 @@ GROUPS = {
                                          "member.proof_viewed", "reminders.dismissed")),
     "likes": ("Likes", ("photo.liked", "photo.unliked")),
     "browsing": ("Browsing", tuple(a for a in ACTION_TYPES if a.startswith(USAGE_PREFIXES))),
+    "medals": ("Medal tests", tuple(a for a in ACTION_TYPES if a.startswith("medal."))),
     "admin": ("Admin actions", tuple(a for a in ACTION_TYPES if a.startswith("admin."))),
 }
 

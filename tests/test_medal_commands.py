@@ -1,0 +1,254 @@
+"""Entries, naming partners, partnerships and events (app/medal/commands.py, queries.py): the rules, the audit, and what the database refuses."""
+import json
+import sqlite3
+
+import pytest
+
+from app.medal import commands as cmd
+from app.medal import queries as q
+from tests.medal_helpers import connection, make_user
+
+
+@pytest.fixture
+def ctx(app):
+    """A competition with Ann (lead), Bea (follow), Cy (follow) and Dee (follow), all bronze and entered; yields (conn, comp id, entry ids)."""
+    users = {n: make_user(app, n, role=r, phone=p, student=s) for n, r, p, s in (
+        ("Ann Lee", "lead", "0821111111", "LEEANN001"), ("Bea Cox", "follow", "0822222222", "COXBEA001"),
+        ("Cy Dunn", "follow", "0823333333", "DUNCYX001"), ("Dee Fox", "follow", "0824444444", "FOXDEE001"))}
+    with connection(app) as conn, app.test_request_context():
+        comp = q.competition(conn)["id"]
+        ids = {n: cmd.create_entry(conn, None, comp, uid) for n, uid in users.items()}
+        yield conn, comp, ids
+
+
+def audit(conn, prefix="medal."):
+    return [(r["type"], json.loads(r["detail"]) if r["detail"] else None)
+            for r in conn.execute("SELECT type, detail FROM actions WHERE type LIKE ? ORDER BY id", (prefix + "%",))]
+
+
+def partnership(conn, comp, a, b):
+    return next(p for p in q.partnerships(conn, comp) if {p["a"], p["b"]} == {a, b})
+
+
+def test_the_competition_is_made_once_from_the_config(app):
+    with connection(app) as conn:
+        first = q.competition(conn)
+        assert q.competition(conn)["id"] == first["id"] and first["slug"] == "medal-test"
+        assert q.competition(conn, "intervarsity-2027")["id"] != first["id"]
+
+
+def test_entering_a_member_takes_their_level_and_is_audited_and_not_twice(ctx):
+    conn, comp, ids = ctx
+    assert conn.execute("SELECT level, available, withdrawn FROM entries WHERE id = ?", (ids["Ann Lee"],)).fetchone()[:] == ("bronze", 0, 0)
+    assert audit(conn)[0] == ("medal.entry_created", {"member": "Ann Lee", "level": "bronze"})
+    user = conn.execute("SELECT user_id FROM entries WHERE id = ?", (ids["Ann Lee"],)).fetchone()[0]
+    with pytest.raises(cmd.MedalError, match="already entered"):
+        cmd.create_entry(conn, None, comp, user)
+    with pytest.raises(cmd.MedalError, match="no such member"):
+        cmd.create_entry(conn, None, comp, 9999)
+
+
+def test_naming_an_entry_makes_a_pending_partnership_and_naming_back_confirms_it(ctx):
+    conn, comp, ids = ctx
+    ann, bea = ids["Ann Lee"], ids["Bea Cox"]
+    cmd.name_partner(conn, None, ann, target=bea)
+    assert partnership(conn, comp, ann, bea)["status"] == "Pending"
+    assert q.entry_status(conn.execute("SELECT * FROM entries WHERE id = ?", (ann,)).fetchone(), q.partnerships(conn, comp)) == "Pending"
+    cmd.name_partner(conn, None, bea, target=ann)
+    assert partnership(conn, comp, ann, bea)["status"] == "Confirmed"
+    with pytest.raises(cmd.MedalError, match="already named"):
+        cmd.name_partner(conn, None, ann, target=bea)
+    with pytest.raises(cmd.MedalError, match="own partner"):
+        cmd.name_partner(conn, None, ann, target=ann)
+
+
+def test_a_lead_can_name_several_partners_and_an_organiser_can_confirm_one(ctx):
+    conn, comp, ids = ctx
+    ann = ids["Ann Lee"]
+    for n in ("Bea Cox", "Cy Dunn", "Dee Fox"):
+        cmd.name_partner(conn, None, ann, target=ids[n])
+    assert [p["status"] for p in q.partnerships(conn, comp)] == ["Pending"] * 3
+    cmd.confirm_partnership(conn, None, ids["Cy Dunn"], ann)
+    assert partnership(conn, comp, ann, ids["Cy Dunn"])["status"] == "Confirmed"
+    cmd.unconfirm_partnership(conn, None, ann, ids["Cy Dunn"])
+    assert partnership(conn, comp, ann, ids["Cy Dunn"])["status"] == "Pending"
+    with pytest.raises(cmd.MedalError, match="not confirmed"):
+        cmd.unconfirm_partnership(conn, None, ann, ids["Cy Dunn"])
+
+
+def test_unnaming_ends_a_partnership_nobody_names_and_change_partner_swaps_it(ctx):
+    conn, comp, ids = ctx
+    ann, bea, cy = ids["Ann Lee"], ids["Bea Cox"], ids["Cy Dunn"]
+    naming = cmd.name_partner(conn, None, ann, target=bea)
+    cmd.unname_partner(conn, None, naming)
+    assert partnership(conn, comp, ann, bea)["status"] == "Ended"
+    new = cmd.name_partner(conn, None, ann, target=bea)
+    cmd.change_partner(conn, None, new, target=cy)
+    assert partnership(conn, comp, ann, bea)["status"] == "Ended" and partnership(conn, comp, ann, cy)["status"] == "Pending"
+
+
+def test_a_typed_name_waits_unlinked_and_an_identifier_links_it_straight_away(ctx):
+    conn, comp, ids = ctx
+    ann = ids["Ann Lee"]
+    cmd.name_partner(conn, None, ann, text="Bea")
+    assert len(q.unresolved_namings(conn, comp)) == 1 and q.partnerships(conn, comp) == []
+    n = cmd.name_partner(conn, None, ann, text="Cy", identifier="082 333 3333")  # exactly one person has that number
+    row = conn.execute("SELECT target_entry_id, linked_by, evidence FROM namings WHERE id = ?", (n,)).fetchone()
+    assert tuple(row) == (ids["Cy Dunn"], "matcher", "identifier")
+    assert partnership(conn, comp, ann, ids["Cy Dunn"])["status"] == "Pending"
+    assert ("medal.partner_linked", {"member": "Ann Lee", "partner": "Cy Dunn", "by": "matcher", "evidence": "identifier"}) in audit(conn)
+
+
+def test_a_typed_identifier_for_someone_who_joins_later_is_linked_when_they_are_entered(app, ctx):
+    conn, comp, ids = ctx
+    cmd.name_partner(conn, None, ids["Ann Lee"], text="Eve", identifier="EVEEVE001")
+    assert len(q.unresolved_namings(conn, comp)) == 1
+    conn.commit()
+    eve = make_user(app, "Eve Ng", role="follow", student="EVEEVE001")
+    entry = cmd.create_entry(conn, None, comp, eve)
+    assert q.unresolved_namings(conn, comp) == []
+    assert partnership(conn, comp, ids["Ann Lee"], entry)["status"] == "Pending"
+
+
+def test_an_organiser_links_a_weak_match_and_can_turn_one_down(ctx):
+    conn, comp, ids = ctx
+    n = cmd.name_partner(conn, None, ids["Ann Lee"], text="Bea Cox")
+    cmd.dismiss_link(conn, None, n, ids["Cy Dunn"])
+    assert (n, ids["Cy Dunn"]) in q.dismissed(conn, comp)
+    cmd.link_partner(conn, None, n, ids["Bea Cox"])
+    assert partnership(conn, comp, ids["Ann Lee"], ids["Bea Cox"])["status"] == "Pending"
+    with pytest.raises(cmd.MedalError, match="already linked"):
+        cmd.link_partner(conn, None, n, ids["Cy Dunn"])
+
+
+def test_bad_names_and_identifiers_are_refused(ctx):
+    conn, _, ids = ctx
+    for kw, msg in (({}, "Give a name"), ({"text": "x" * 101}, "under 100"), ({"text": "a\x00b"}, "cannot be used"),
+                    ({"text": "Bea", "identifier": "nonsense"}, "not a student number")):
+        with pytest.raises(cmd.MedalError, match=msg):
+            cmd.name_partner(conn, None, ids["Ann Lee"], **kw)
+
+
+def test_level_availability_and_withdrawing(ctx):
+    conn, comp, ids = ctx
+    ann, bea = ids["Ann Lee"], ids["Bea Cox"]
+    cmd.set_level(conn, None, ann, "gold")
+    cmd.set_available(conn, None, ann, True)
+    assert tuple(conn.execute("SELECT level, available FROM entries WHERE id = ?", (ann,)).fetchone()) == ("gold", 1)
+    with pytest.raises(cmd.MedalError, match="levels"):
+        cmd.set_level(conn, None, ann, "made-up")
+    cmd.name_partner(conn, None, ann, target=bea)
+    cmd.withdraw(conn, None, bea)
+    assert partnership(conn, comp, ann, bea)["status"] == "Ended"
+    with pytest.raises(cmd.MedalError, match="withdrawn"):
+        cmd.set_level(conn, None, bea, "gold")
+    assert ("medal.entry_withdrawn", {"member": "Bea Cox", "left_events": 0}) in audit(conn)
+
+
+# ---- events ---------------------------------------------------------------------------------------------------------------------------
+
+def couple(conn, ids, x, y, confirm=True):
+    a, b = ids[x], ids[y]
+    if confirm:
+        cmd.confirm_partnership(conn, None, a, b)
+    return next(p["id"] for p in q.partnerships(conn, conn.execute("SELECT competition_id FROM entries WHERE id = ?", (a,)).fetchone()[0])
+                if {p["a"], p["b"]} == {a, b})
+
+
+def test_events_are_made_with_optional_level_and_time_and_names_are_unique(ctx):
+    conn, comp, _ = ctx
+    e = cmd.create_event(conn, None, comp, "Beginner Medal Test 5", level="beginner", starts_at="10:30")
+    assert tuple(conn.execute("SELECT name, level, starts_at FROM events WHERE id = ?", (e,)).fetchone()) == ("Beginner Medal Test 5", "beginner", "10:30")
+    assert conn.execute("SELECT starts_at FROM events WHERE id = ?", (cmd.create_event(conn, None, comp, "Beginner Ballroom"),)).fetchone()[0] is None
+    with pytest.raises(cmd.MedalError, match="already an event"):
+        cmd.create_event(conn, None, comp, "Beginner Medal Test 5")
+    with pytest.raises(cmd.MedalError, match="name"):
+        cmd.create_event(conn, None, comp, "  ")
+    cmd.change_event(conn, None, e, "Beginner Medal Test 5", level=None, starts_at="11:00")
+    assert conn.execute("SELECT starts_at FROM events WHERE id = ?", (e,)).fetchone()[0] == "11:00"
+    assert [t for t, _ in audit(conn)].count("medal.event_created") == 2
+
+
+def test_a_dancer_is_in_an_event_with_one_partner_only_but_may_dance_another_event_with_another(ctx):
+    conn, comp, ids = ctx
+    ev1, ev2 = cmd.create_event(conn, None, comp, "Bronze Medal Test 1"), cmd.create_event(conn, None, comp, "Bronze Medal Test 2")
+    ab, ac, cd = couple(conn, ids, "Ann Lee", "Bea Cox"), couple(conn, ids, "Ann Lee", "Cy Dunn"), couple(conn, ids, "Cy Dunn", "Dee Fox")
+    cmd.enter_event(conn, None, ev1, ab)
+    with pytest.raises(cmd.MedalError, match="Ann Lee is already in Bronze Medal Test 1"):
+        cmd.enter_event(conn, None, ev1, ac)
+    cmd.enter_event(conn, None, ev2, ac)  # a different partner in another event
+    cmd.enter_event(conn, None, ev1, cd)  # Cy is free in event 1
+    with pytest.raises(cmd.MedalError, match="Cy Dunn is already in Bronze Medal Test 2"):
+        cmd.enter_event(conn, None, ev2, cd)
+    assert conn.execute("SELECT COUNT(*) FROM event_dancers").fetchone()[0] == 6
+    assert ("medal.couple_entered", {"event": "Bronze Medal Test 1", "member": "Ann Lee", "partner": "Bea Cox", "evaluated": "both"}) in audit(conn)
+
+
+def test_the_database_itself_refuses_a_dancer_twice_in_one_event(ctx):
+    conn, comp, ids = ctx
+    ev = cmd.create_event(conn, None, comp, "Bronze Medal Test 1")
+    ab, ac = couple(conn, ids, "Ann Lee", "Bea Cox"), couple(conn, ids, "Ann Lee", "Cy Dunn")
+    cmd.enter_event(conn, None, ev, ab)
+    ee = conn.execute("INSERT INTO event_entries (event_id, partnership_id) VALUES (?, ?)", (ev, ac)).lastrowid
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO event_dancers (event_id, entry_id, event_entry_id) VALUES (?, ?, ?)", (ev, ids["Ann Lee"], ee))
+
+
+def test_who_is_tested_defaults_from_the_levels_and_both_needs_one_level(ctx):
+    conn, comp, ids = ctx
+    cmd.set_level(conn, None, ids["Cy Dunn"], "beginner")
+    ev = cmd.create_event(conn, None, comp, "Mixed")
+    ac, ab = couple(conn, ids, "Ann Lee", "Cy Dunn"), couple(conn, ids, "Ann Lee", "Bea Cox")
+    c = cmd.enter_event(conn, None, ev, ac)
+    assert conn.execute("SELECT evaluated FROM event_entries WHERE id = ?", (c,)).fetchone()[0] == "b"  # Cy (b, the higher id) is the beginner: tested, Ann supports
+    with pytest.raises(cmd.MedalError, match="same level"):
+        cmd.set_evaluated(conn, None, c, "both")
+    cmd.set_evaluated(conn, None, c, "a")
+    assert conn.execute("SELECT evaluated FROM event_entries WHERE id = ?", (c,)).fetchone()[0] == "a"
+    ev2 = cmd.create_event(conn, None, comp, "Other")
+    with pytest.raises(cmd.MedalError, match="same level"):
+        cmd.enter_event(conn, None, ev2, ac, "both")
+    assert cmd.enter_event(conn, None, ev2, ab, "both")
+
+
+def test_a_couple_can_be_moved_and_removed_and_a_move_cannot_double_book(ctx):
+    conn, comp, ids = ctx
+    e1, e2 = cmd.create_event(conn, None, comp, "One"), cmd.create_event(conn, None, comp, "Two")
+    ab, ac = couple(conn, ids, "Ann Lee", "Bea Cox"), couple(conn, ids, "Ann Lee", "Cy Dunn")
+    c_ab = cmd.enter_event(conn, None, e1, ab)
+    c_ac = cmd.enter_event(conn, None, e2, ac)
+    with pytest.raises(cmd.MedalError, match="Ann Lee is already in Two"):
+        cmd.move_to_event(conn, None, c_ab, e2)
+    cmd.remove_from_event(conn, None, c_ac)
+    cmd.move_to_event(conn, None, c_ab, e2)
+    assert {r[0] for r in conn.execute("SELECT event_id FROM event_dancers WHERE event_entry_id = ?", (c_ab,))} == {e2}
+    assert conn.execute("SELECT event_id FROM event_entries WHERE id = ?", (c_ab,)).fetchone()[0] == e2
+    cmd.remove_from_event(conn, None, c_ab)
+    assert conn.execute("SELECT COUNT(*) FROM event_entries").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM event_dancers").fetchone()[0] == 0
+    with pytest.raises(cmd.MedalError, match="not in an event"):
+        cmd.remove_from_event(conn, None, c_ab)
+
+
+def test_an_ended_partnership_cannot_be_entered_and_withdrawing_takes_a_couple_out_of_its_events(ctx):
+    conn, comp, ids = ctx
+    ev = cmd.create_event(conn, None, comp, "One")
+    n = cmd.name_partner(conn, None, ids["Ann Lee"], target=ids["Bea Cox"])
+    p = partnership(conn, comp, ids["Ann Lee"], ids["Bea Cox"])["id"]
+    cmd.enter_event(conn, None, ev, p)  # Pending is fine
+    cmd.unname_partner(conn, None, n)
+    with pytest.raises(cmd.MedalError, match="confirm the partnership"):
+        cmd.enter_event(conn, None, cmd.create_event(conn, None, comp, "Two"), p)
+    cmd.confirm_partnership(conn, None, ids["Ann Lee"], ids["Bea Cox"])
+    cmd.withdraw(conn, None, ids["Bea Cox"])
+    assert conn.execute("SELECT COUNT(*) FROM event_entries").fetchone()[0] == 0 and conn.execute("SELECT COUNT(*) FROM event_dancers").fetchone()[0] == 0
+    assert ("medal.entry_withdrawn", {"member": "Bea Cox", "left_events": 1}) in audit(conn)
+
+
+def test_every_command_in_a_failed_request_leaves_nothing_behind(ctx):
+    conn, _comp, ids = ctx
+    conn.commit()
+    before = conn.execute("SELECT COUNT(*) FROM actions").fetchone()[0]
+    cmd.name_partner(conn, None, ids["Ann Lee"], target=ids["Bea Cox"])
+    conn.rollback()  # the caller does this when a command fails
+    assert conn.execute("SELECT COUNT(*) FROM namings").fetchone()[0] == 0 and conn.execute("SELECT COUNT(*) FROM actions").fetchone()[0] == before
