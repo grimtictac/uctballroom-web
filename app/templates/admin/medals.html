@@ -1,16 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Medal tests · UCT Ballroom<script>
-// Change/Edit panels float over the page; close them on a click elsewhere or Esc.
-document.addEventListener("click", e => document.querySelectorAll("details.inline-details[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }));
-document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("details.inline-details[open]").forEach(d => d.open = false); });
-</script>
-{% endblock %}
-{% block page_class %} page--wide<script>
-// Change/Edit panels float over the page; close them on a click elsewhere or Esc.
-document.addEventListener("click", e => document.querySelectorAll("details.inline-details[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }));
-document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("details.inline-details[open]").forEach(d => d.open = false); });
-</script>
-{% endblock %}
+{% block title %}Medal tests · UCT Ballroom{% endblock %}
+{% block page_class %} page--wide{% endblock %}
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
 {% macro level_select(current, name='level', blank=False) %}<select name="{{ name }}">{% if blank %}<option value="">Any level</option>{% endif %}{% for slug, label in levels %}<option value="{{ slug }}"{% if slug == current %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endmacro %}
 {% macro partner_fields() %}
