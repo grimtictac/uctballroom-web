@@ -1,5 +1,6 @@
 """A command for trying the medal tests locally: seed fake members and entries through the same commands the screen uses, so the audit looks
 real. Pairs who name each other at the same level get their events from the app, as they would for real."""
+import os
 import re
 import unicodedata
 from pathlib import Path
@@ -35,6 +36,22 @@ def seed_users(conn, count):
     return ids
 
 
+
+
+DEV_ADMIN_EMAIL = "admin@example.com"
+
+
+def make_dev_admin(conn):
+    """The local super admin: the member admin@example.com, made if they are not there. Refused on a production server."""
+    if os.environ.get("APP_ENV") == "production":
+        raise click.ClickException("--admin makes a known login for local testing, so it is refused when APP_ENV=production.")
+    row = conn.execute("SELECT id FROM users WHERE email = ?", (DEV_ADMIN_EMAIL,)).fetchone()
+    uid = row["id"] if row else conn.execute(
+        "INSERT INTO users (email, full_name, level, role, email_verified_at) VALUES (?, 'Admin', 'bronze', 'lead', datetime('now'))",
+        (DEV_ADMIN_EMAIL,)).lastrowid
+    conn.execute("UPDATE users SET admin = CASE WHEN id = ? THEN 'super' WHEN admin = 'super' THEN NULL ELSE admin END WHERE id = ? OR admin = 'super'",
+                 (uid, uid))
+    return uid
 
 
 def default_people_file():
@@ -94,9 +111,10 @@ def seed_people(conn, cid, people):
 
 @click.command("seed-medal-test")
 @click.option("--people", "people_file", type=click.Path(dir_okay=False), help="A list of people to seed instead of the fake ones (default: data/seed-people.txt, if it exists).")
+@click.option("--admin", "dev_admin", is_flag=True, help="Also make admin@example.com the super admin (made if missing). Local testing only: refused when APP_ENV=production.")
 @click.option("--reset", is_flag=True, help="First remove the competition's events and entries and the fake members (emails ending @seed.invalid); real members stay.")
 @with_appcontext
-def seed_medal_test_cmd(reset, people_file):
+def seed_medal_test_cmd(reset, people_file, dev_admin):
     """Make 24 fake members and enter 23 of them with partners; the pairs who name each other at one level get events by themselves. Leads dance with several followers: a beginner
     lead with three (three beginner events), an intermediate lead with three (two intermediate events and a beginner follower he supports in a
     beginner event), a bronze lead with two; a follower named by two leads; names typed before the person was entered (two are linked by
@@ -106,6 +124,10 @@ def seed_medal_test_cmd(reset, people_file):
     With a people list (data/seed-people.txt, or --people FILE) it instead enters those people at their levels with the partner each one typed
     (linked when the name fits one person), and makes no events or couples."""
     conn = get_db()
+    if dev_admin:
+        make_dev_admin(conn)
+        conn.commit()
+        click.echo(f"{DEV_ADMIN_EMAIL} is the super admin.")
     comp = queries.competition(conn)
     path = Path(people_file) if people_file else default_people_file()
     people = read_people(path) if people_file or path.exists() else None

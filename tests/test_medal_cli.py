@@ -111,3 +111,20 @@ def test_seeded_names_that_fit_one_person_are_linked_and_the_ambiguous_one_waits
     with connection(app) as c:
         assert build(c)["queue"] == []
         assert c.execute("SELECT COUNT(*) FROM actions WHERE type = 'medal.partner_linked'").fetchone()[0] == 2  # Oliver's, then the decision
+
+
+def test_admin_makes_a_local_super_admin_once_and_is_refused_in_production(app, monkeypatch):
+    from medal_helpers import make_user
+    make_user(app, "Old Boss")
+    with connection(app) as c:
+        c.execute("UPDATE users SET admin = 'super' WHERE full_name = 'Old Boss'")
+    r = invoke(app, "seed-medal-test", "--admin")
+    assert r.exit_code == 0 and "admin@example.com is the super admin" in r.output
+    r = invoke(app, "seed-medal-test", "--admin", "--reset")
+    assert r.exit_code == 0
+    with connection(app) as c:
+        rows = c.execute("SELECT email, admin FROM users WHERE admin IS NOT NULL").fetchall()
+        assert [tuple(x) for x in rows] == [("admin@example.com", "super")]  # one super admin, made once
+    monkeypatch.setenv("APP_ENV", "production")
+    r = invoke(app, "seed-medal-test", "--admin")
+    assert r.exit_code != 0 and "refused when APP_ENV=production" in r.output
