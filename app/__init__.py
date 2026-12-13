@@ -65,6 +65,8 @@ def create_app(test_config=None):
         GOOGLE_SHEET_ID=os.environ.get("GOOGLE_SHEET_ID"),
         # The medal sign-up form at /test/medals/signup (app/signup.py), which writes to the Google Sheet. Off unless SIGNUP_FORM_ENABLED=1.
         SIGNUP_FORM_ENABLED=os.environ.get("SIGNUP_FORM_ENABLED") == "1",
+        # A login shortcut for local testing at /dev-login (app/devlogin.py). Never on a production server: the app refuses to start.
+        DEV_LOGIN=os.environ.get("DEV_LOGIN") == "1",
         # Who to ask about the data the site keeps (shown on the privacy page when set).
         PRIVACY_CONTACT=os.environ.get("PRIVACY_CONTACT"),
         JOIN_MIN_SECONDS=3,  # a join form posted sooner than this after it was shown is turned away
@@ -81,6 +83,8 @@ def create_app(test_config=None):
         app.config.update(test_config)
     if os.environ.get("APP_ENV") == "production" and app.config["SECRET_KEY"] in (None, "", "dev"):
         raise RuntimeError("SECRET_KEY must be set to a real secret when APP_ENV=production")
+    if app.config["DEV_LOGIN"] and os.environ.get("APP_ENV") == "production":
+        raise RuntimeError("DEV_LOGIN must not be on when APP_ENV=production")
     Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
 
     # App logs (the `app` logger and every `app.*` module logger) go to stderr in Flask's default format:
@@ -168,6 +172,9 @@ def create_app(test_config=None):
     app.register_blueprint(signup_bp)
     app.register_blueprint(stats_bp)
     app.register_blueprint(gallery_bp)
+    if app.config["DEV_LOGIN"]:
+        from .devlogin import bp as devlogin_bp
+        app.register_blueprint(devlogin_bp)
     security.init_app(app)  # after the blueprints: the admin 404 guard must run first
 
     @app.get("/healthz")
