@@ -152,7 +152,7 @@ def medals_entries():
     links = {k: url_for("admin.medals_entries", **keep, sort=k, dir="desc" if key == k and direction == "asc" else "asc") for k in SORT_KEYS}
     back = request.full_path.rstrip("?")
     data.update(rows=rows, total=len(data["rows"]), f=f, statuses=STATUSES, roles=ROLES, sort_links=links, sort_key=key, sort_dir=direction,
-                back=back, message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1")
+                back=back, drawer=True, message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1")
     if request.headers.get("HX-Request"):
         return render_template("admin/_entries_results.html", oob=True, **data)
     return render_template("admin/medal_entries.html", oob=False, **data)
@@ -165,8 +165,9 @@ def medals_entry_page(entry_id):
     r = next((r for r in data["rows"] if r["entry"]["id"] == entry_id), None)
     if r is None:
         abort(404)
-    return render_template("admin/medal_entry.html", r=r, back=request.full_path.rstrip("?"), message=request.args.get("msg", ""),
-                           ok=request.args.get("ok", "1") == "1", **data)
+    drawer = bool(request.headers.get("HX-Request"))  # htmx asks for just the editor, to show in the drawer
+    return render_template("admin/_entry_editor.html" if drawer else "admin/medal_entry.html", r=r, drawer=drawer, back=request.full_path.rstrip("?"),
+                           message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1", **data)
 
 
 @bp.post("/admin/medals/entry")

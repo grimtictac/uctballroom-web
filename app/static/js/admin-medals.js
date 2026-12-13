@@ -11,3 +11,12 @@ document.addEventListener("toggle", e => {
   if (over > 0) panel.style.transform = `translateX(${-over}px)`;
   panel.scrollIntoView({ block: "nearest" });
 }, true);
+
+// The Edit drawer: open it when its editor arrives; after a change made inside it, refresh the table behind it; a click on the dimmed area closes it.
+document.addEventListener("htmx:afterSwap", e => {
+  if (e.target.id !== "drawer-body") return;
+  const drawer = document.getElementById("drawer");
+  if (!drawer.open) drawer.showModal();
+  if (e.detail.requestConfig && e.detail.requestConfig.verb === "post") htmx.trigger("#filters", "submit");
+});
+document.addEventListener("click", e => { if (e.target.id === "drawer") e.target.close(); });

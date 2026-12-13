@@ -155,7 +155,7 @@ def test_the_exports_are_csv_and_html_in_names_cannot_inject_a_formula_or_markup
 # ---- /admin/medals/entries: search, filter, sort (htmx) --------------------------------------------------------------
 
 def names_in(html):
-    return re.findall(r"<tr[^>]*>\s*<td><a [^>]*>([A-Z][a-z]+ [A-Z][a-z]+)", html)
+    return re.findall(r"<tr[^>]*>\s*<td>([A-Z][a-z]+ [A-Z][a-z]+)", html)
 
 
 def test_the_entries_page_filters_sorts_and_swaps_just_the_table(app, admin, people):
@@ -201,3 +201,14 @@ def test_the_entry_page_has_everything_for_one_entry_and_the_table_has_no_forms(
     assert "Jon Smith" in page and "Add a partner" in page and "Set level" in page and "Withdraw" in page
     assert "Confirm the pair" in page  # Jon has not named Ann back: Pending
     assert admin.get(URL + "/entries/999").status_code == 404
+
+
+def test_the_edit_button_opens_the_editor_in_the_drawer_and_a_plain_request_gets_the_whole_page(app, admin, people):
+    enter(admin, people["ann"])
+    entry = entry_ids(app)["Ann Lee"]
+    table = admin.get(URL + "/entries").text
+    assert f'hx-get="{URL}/entries/{entry}"' in table and 'id="drawer"' in table and ">Edit</a>" in table
+    fragment = admin.get(URL + f"/entries/{entry}", headers={"HX-Request": "true"}).text
+    assert "<html" not in fragment and 'hx-boost="true"' in fragment and "Close" in fragment and "Withdraw" in fragment
+    whole = admin.get(URL + f"/entries/{entry}").text
+    assert "<html" in whole and 'hx-boost' not in whole and "All entries" in whole

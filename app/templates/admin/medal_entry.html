@@ -1,34 +1,4 @@
 {% extends "base.html" %}
 {% block title %}{{ r.name }} · Medal entries · UCT Ballroom{% endblock %}
 {% block page_class %} page--wide{% endblock %}
-{% from "admin/_medal_macros.html" import csrf, level_select, partner_fields with context %}
-{% block content %}
-<p><a href="{{ url_for('admin.medals_entries') }}">&larr; All entries</a></p>
-<h1>{{ r.name }}</h1>
-<p class="muted">{{ r.level }} · {{ r.role }} · {{ r.status }}{% if r.entry.available and not r.entry.withdrawn %} · open to more partners{% endif %}</p>
-{% if message %}<p class="{{ 'status' if ok else 'form-error' }}" role="status">{{ message }}</p>{% endif %}
-
-<h2>Partners they named</h2>
-{% for p in r.partners %}
-<div class="entry-card">
-  <p><strong>{{ p.label }}</strong>{% if not p.linked and p.identifier %} <small>({{ p.identifier }})</small>{% endif %} <small class="muted">· {{ p.status }}{% for c in p.couples %} · {{ c.event_name }}{% endfor %}</small></p>
-  {% if not r.entry.withdrawn %}
-  {% if p.linked and p.status == 'Pending' %}<form method="post" action="{{ url_for('admin.medals_confirm') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="a" value="{{ r.entry.id }}"><input type="hidden" name="b" value="{{ p.other }}"><button class="btn btn--small" type="submit">Confirm the pair</button></form>{% endif %}
-  <details class="inline-details"><summary>Replace or remove</summary><div class="panel">
-    <form method="post" action="{{ url_for('admin.medals_partner') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="naming_id" value="{{ p.naming }}">{{ partner_fields() }}<button class="btn btn--small" type="submit">Replace</button></form>
-    <form method="post" action="{{ url_for('admin.medals_unname') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="naming_id" value="{{ p.naming }}"><button class="btn btn--small" type="submit">Remove</button></form></div></details>
-  {% endif %}
-</div>
-{% else %}<p class="muted">None named yet.</p>{% endfor %}
-{% for n in r.named_by %}<p class="muted"><small>Named by {{ n.label }} · {{ n.status }}</small></p>{% endfor %}
-
-{% if not r.entry.withdrawn %}
-<h2>Add a partner</h2>
-<form method="post" action="{{ url_for('admin.medals_partner') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="entry_id" value="{{ r.entry.id }}">{{ partner_fields() }}<button class="btn btn--small" type="submit">Add a partner</button></form>
-
-<h2>This entry</h2>
-<form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="level">{{ level_select(r.entry.level) }}<button class="btn btn--small" type="submit">Set level</button></form>
-<form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="available"><input type="hidden" name="available" value="{{ 0 if r.entry.available else 1 }}"><button class="btn btn--small" type="submit">{{ 'Not open to more partners' if r.entry.available else 'Open to more partners' }}</button></form>
-<form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form" onsubmit="return confirm('Withdraw {{ r.name }}?')">{{ csrf() }}<input type="hidden" name="do" value="withdraw"><button class="btn btn--small" type="submit">Withdraw</button></form>
-{% endif %}
-{% endblock %}
+{% block content %}{% include "admin/_entry_editor.html" %}{% endblock %}
