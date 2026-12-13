@@ -1,12 +1,11 @@
 {% macro th(key, label) %}{% if sort_links %}<th aria-sort="{{ ('descending' if sort_dir == 'desc' else 'ascending') if sort_key == key else 'none' }}"><a class="sort-link" href="{{ sort_links[key] }}" hx-get="{{ sort_links[key] }}" hx-target="#entries-area" hx-push-url="true">{{ label }}{% if sort_key == key %} {{ '▼' if sort_dir == 'desc' else '▲' }}{% endif %}</a></th>{% else %}<th>{{ label }}</th>{% endif %}{% endmacro %}
 <div class="audit-scroll"><table class="audit-table entries-table">
-  <colgroup><col style="width:18%"><col style="width:10%"><col style="width:7%"><col style="width:10%"><col><col style="width:7%"></colgroup>
-  <thead><tr>{{ th("name", "Name") }}{{ th("level", "Level") }}{{ th("role", "Role") }}{{ th("status", "Status") }}<th>Partners they named</th><th>Actions</th></tr></thead><tbody>
+  <colgroup><col style="width:18%"><col style="width:10%"><col style="width:7%"><col><col style="width:7%"></colgroup>
+  <thead><tr>{{ th("name", "Name") }}{{ th("level", "Level") }}{{ th("role", "Role") }}<th>Partner</th><th>Actions</th></tr></thead><tbody>
   {% for r in rows %}
   <tr{% if r.entry.withdrawn %} class="muted"{% endif %}>
     <td>{{ r.name }}{% if r.entry.available and not r.entry.withdrawn %} <small>(open to more partners)</small>{% endif %}</td>
-    <td>{{ r.level }}</td><td>{{ r.role }}</td><td>{{ r.status }}</td>
-    <td>{% for p in r.partners %}<div>{{ p.label }} <small>· {{ p.status }}</small>{% for c in p.couples %} <small>· <strong>{{ c.event_name }}</strong></small>{% endfor %}</div>{% else %}<span class="muted">none</span>{% endfor %}
-      {% for n in r.named_by %}<div class="muted"><small>named by {{ n.label }} · {{ n.status }}</small></div>{% endfor %}</td>
+    <td>{{ r.level }}</td><td>{{ r.role }}</td>
+    <td>{% for p in r.partners %}<div>{{ p.label }}{% for ev in p.events %} <small>· <strong>{{ ev }}</strong></small>{% endfor %}{% if p.note %} <small class="flag">{{ p.note }}</small>{% endif %}</div>{% else %}{% if not r.entry.withdrawn %}<span class="muted">looking</span>{% endif %}{% endfor %}</td>
     <td><a class="btn btn--small" href="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}"{% if drawer %} hx-get="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}" hx-target="#edit-drawer-body" hx-swap="innerHTML" hx-push-url="false"{% endif %}>Edit</a></td></tr>
-  {% else %}<tr><td colspan="6" class="muted">{% if total %}No entries match.{% else %}Nobody is entered yet.{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<tr><td colspan="5" class="muted">{% if total %}No entries match.{% else %}Nobody is entered yet.{% endif %}</td></tr>{% endfor %}</tbody></table></div>

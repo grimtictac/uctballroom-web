@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Medal events · UCT Ballroom{% endblock %}
+{% block page_class %} page--wide{% endblock %}
+{% from "admin/_medal_macros.html" import csrf, level_select with context %}
+{% block scripts %}<script src="{{ asset('js/admin-medals.js') }}" defer></script>{% endblock %}
+{% block content %}
+<h1>Medal events</h1>
+<p class="muted">When two people name each other at the same level, their medal test is made here by itself. <a href="{{ url_for('admin.medals') }}">Back to the medal tests page</a> ·
+  <a href="{{ url_for('admin.medals_entries') }}">Entries</a> · <a href="{{ url_for('admin.medals_export', what='events') }}">Export (CSV)</a></p>
+{% if message %}<p class="{{ 'status' if ok else 'form-error' }}" role="status">{{ message }}</p>{% endif %}
+<dialog id="edit-drawer" class="edit-drawer" aria-label="Edit an event"><div id="edit-drawer-body" class="edit-drawer-body"></div></dialog>
+<div id="events-area">
+{% if waiting %}
+<h2>Waiting for a decision ({{ waiting | length }})</h2>
+<p class="muted">They named each other, but they are at different levels, so nothing was made for them. Choose who is tested to make their event.</p>
+<div class="audit-scroll"><table class="audit-table"><thead><tr><th>Dancer</th><th>Level</th><th>Dancer</th><th>Level</th><th>Who is tested</th></tr></thead><tbody>
+  {% for w in waiting %}<tr><td>{{ w.a }}</td><td>{{ w.a_level }}</td><td>{{ w.b }}</td><td>{{ w.b_level }}</td>
+    <td><form method="post" action="{{ url_for('admin.medals_decide') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ w.id }}">
+      <select name="who"><option value="a"{% if w.default == 'a' %} selected{% endif %}>{{ w.a }} only</option><option value="b"{% if w.default == 'b' %} selected{% endif %}>{{ w.b }} only</option></select>
+      <button class="btn btn--small" type="submit">Make the event</button></form></td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+<h2>Events ({{ events | length }})</h2>
+{% include "admin/_events_table.html" %}
+</div>
+{% endblock %}

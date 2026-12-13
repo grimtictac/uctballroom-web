@@ -16,11 +16,10 @@ from ..audit import ACTION_TYPES, describe, sast
 from ..db import get_db
 from ..members import LEVELS, ROLES
 from . import commands as cmd
-from . import matching, queries
+from . import matching, queries, rules
 
 LEVEL_LABEL, ROLE_LABEL = dict(LEVELS), dict(ROLES)
 SHOWN_ACTIONS = 150
-TESTED = {"both": "both tested", "a": "tested", "b": "tested"}
 
 
 def _back(message="", ok=True):
@@ -70,19 +69,23 @@ def build(conn):
         mine = []
         for n in (n for n in namings if n["entry_id"] == e["id"]):
             if n["target_entry_id"]:
+                other = by_id.get(n["target_entry_id"])
                 p = next((p for p in parts if {p["a"], p["b"]} == {e["id"], n["target_entry_id"]}), None)
-                mine.append({"naming": n["id"], "label": name(n["target_entry_id"]), "other": n["target_entry_id"], "linked": True,
-                             "status": p["status"] if p else "", "identifier": n["identifier"], "couples": p["couples"] if p else []})
+                note = "" if p and p["mutual"] else ("withdrawn" if other and other["withdrawn"] else "not named back")
+                mine.append({"naming": n["id"], "label": name(n["target_entry_id"]), "other": n["target_entry_id"], "linked": True, "note": note,
+                             "identifier": n["identifier"], "events": [c["event_name"] for c in p["couples"]] if p else []})
             else:
-                mine.append({"naming": n["id"], "label": n["text"] or "(identifier only)", "other": None, "linked": False,
-                             "status": "Not matched", "identifier": n["identifier"], "couples": []})
-        named_me = [p for p in parts if e["id"] in (p["a"], p["b"]) and e["id"] not in p["named_by"] and p["named_by"]]
+                mine.append({"naming": n["id"], "label": n["text"] or "(identifier only)", "other": None, "linked": False, "note": "not matched",
+                             "identifier": n["identifier"], "events": []})
+        for p in parts:  # someone who named this entry when this entry did not name them back
+            if e["id"] in (p["a"], p["b"]) and p["named_by"] and e["id"] not in p["named_by"]:
+                other = p["a"] if p["b"] == e["id"] else p["b"]
+                mine.append({"naming": None, "label": name(other), "other": other, "linked": True, "note": "named them", "identifier": "",
+                             "events": [c["event_name"] for c in p["couples"]]})
+        status = ("Withdrawn" if e["withdrawn"] else "Entered" if any(m["events"] for m in mine) else "Waiting" if mine else "Looking")
         rows.append({"entry": e, "name": name(e["id"]), "level": LEVEL_LABEL.get(e["level"], e["level"]),
                      "role": ROLE_LABEL.get(users[e["user_id"]]["role"], "") if e["user_id"] in users else "",
-                     "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "",
-                     "status": queries.entry_status(e, parts), "partners": mine,
-                     "named_by": [{"label": name(p["a"] if p["b"] == e["id"] else p["b"]), "other": p["a"] if p["b"] == e["id"] else p["b"],
-                                   "status": p["status"], "confirmed": p["confirmed"]} for p in named_me]})
+                     "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine})
 
     queue = []
     dismissed = queries.dismissed(conn, cid)
@@ -92,19 +95,6 @@ def build(conn):
                       "candidates": [{"entry_id": c.entry_id, "name": name(c.entry_id), "level": LEVEL_LABEL.get(by_id[c.entry_id]["level"], ""),
                                       "evidence": c.evidence, "score": round(c.score * 100), "warnings": c.warnings} for c in cands]})
 
-    event_list = []
-    for ev in queries.events(conn, cid):
-        couples = []
-        for p in parts:
-            for c in p["couples"]:
-                if c["event_id"] == ev["id"]:
-                    a, b = by_id[p["a"]], by_id[p["b"]]
-                    tested = "both" if c["evaluated"] == "both" else name(p["a"] if c["evaluated"] == "a" else p["b"]) + " only"
-                    couples.append({"id": c["id"], "a": name(p["a"]), "b": name(p["b"]), "status": p["status"], "tested": tested,
-                                    "evaluated": c["evaluated"], "mismatch": c["evaluated"] == "both" and a["level"] != b["level"]})
-        event_list.append({"event": ev, "couples": couples})
-    pickable = [{"id": p["id"], "label": f"{name(p['a'])} & {name(p['b'])} ({p['status']})"} for p in parts if p["status"] != "Ended"]
-
     audit = []
     for r in conn.execute(
             "SELECT a.ts, a.type, a.detail, u.full_name FROM actions a LEFT JOIN users u ON u.id = a.user_id "
@@ -112,9 +102,8 @@ def build(conn):
         audit.append({"ts": r["ts"], "who": r["full_name"] or "the system", "label": ACTION_TYPES.get(r["type"], (r["type"],))[0],
                       "text": describe(json.loads(r["detail"]) if r["detail"] else None)})
     entered = {e["user_id"] for e in live}
-    return {"competition": comp, "rows": rows, "queue": queue, "events": event_list, "pickable": pickable, "audit": audit, "live": live,
+    return {"competition": comp, "rows": rows, "queue": queue, "audit": audit, "live": live,
             "names": {e["id"]: name(e["id"]) for e in entry_rows}, "levels": LEVELS,
-            "partnerships": [{"p": p, "a": name(p["a"]), "b": name(p["b"])} for p in parts],
             "not_entered": sorted(((u["id"], u["full_name"]) for u in users.values() if u["id"] not in entered and u["full_name"]), key=lambda x: x[1].casefold())}
 
 
@@ -123,10 +112,10 @@ def medals():
     return render_template("admin/medals.html", message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1", sast=sast, **build(get_db()))
 
 
-STATUSES = ("Seeking", "Pending", "Confirmed", "Withdrawn")
+STATUSES = ("Looking", "Waiting", "Entered", "Withdrawn")
 LEVEL_ORDER = {slug: i for i, (slug, _) in enumerate(LEVELS)}
 SORT_KEYS = {"name": lambda r: r["name"].casefold(), "level": lambda r: (LEVEL_ORDER.get(r["entry"]["level"], 99), r["name"].casefold()),
-             "role": lambda r: (r["role"], r["name"].casefold()), "status": lambda r: (STATUSES.index(r["status"]), r["name"].casefold())}
+             "role": lambda r: (r["role"], r["name"].casefold())}
 
 
 @bp.get("/admin/medals/entries")
@@ -220,13 +209,6 @@ def medals_link():
     return _do(act)
 
 
-@bp.post("/admin/medals/confirm")
-def medals_confirm():
-    def act(c):
-        (cmd.unconfirm_partnership if request.form.get("undo") else cmd.confirm_partnership)(c, current_user.id, _int("a"), _int("b"))
-    return _do(act)
-
-
 @bp.post("/admin/medals/event")
 def medals_event():
     """Make an event, or with `event_id` change one."""
@@ -237,12 +219,6 @@ def medals_event():
         else:
             cmd.create_event(c, current_user.id, queries.competition(c)["id"], *args)
     return _do(act)
-
-
-@bp.post("/admin/medals/enter")
-def medals_enter():
-    """Enter a couple (a partnership) in an event."""
-    return _do(lambda c: cmd.enter_event(c, current_user.id, _int("event_id"), _int("partnership_id"), request.form.get("who") or None))
 
 
 @bp.post("/admin/medals/couple/<int:couple_id>")
@@ -261,9 +237,60 @@ def medals_couple(couple_id):
     return _do(act)
 
 
+def build_events(conn):
+    """The events with their couples (a medal-test event has one), in time order, and the pairs waiting for an organiser's decision."""
+    comp = queries.competition(conn)
+    users = queries.users_by_id(conn)
+    by_id = {e["id"]: e for e in queries.entries(conn, comp["id"])}
+    name = lambda eid: users[by_id[eid]["user_id"]]["full_name"] if eid in by_id and by_id[eid]["user_id"] in users else "(deleted member)"
+    level = lambda eid: LEVEL_LABEL.get(by_id[eid]["level"], "") if eid in by_id else ""
+    parts = queries.partnerships(conn, comp["id"])
+    role = lambda eid: users[by_id[eid]["user_id"]]["role"] if eid in by_id and by_id[eid]["user_id"] in users else ""
+    events = []
+    for ev in sorted(queries.events(conn, comp["id"]), key=lambda ev: (ev["starts_at"] is None, ev["starts_at"] or "", ev["position"], ev["id"])):
+        couples = []
+        for p in parts:
+            for c in p["couples"]:
+                if c["event_id"] == ev["id"]:
+                    tested = "both" if c["evaluated"] == "both" else name(p["a"] if c["evaluated"] == "a" else p["b"]) + " only"
+                    warnings = rules.check_pair(by_id[p["a"]]["level"], role(p["a"]), by_id[p["b"]]["level"], role(p["b"])).warnings
+                    couples.append({"id": c["id"], "a": name(p["a"]), "b": name(p["b"]), "a_level": level(p["a"]), "b_level": level(p["b"]),
+                                    "tested": tested, "evaluated": c["evaluated"], "made_by": c["made_by"], "warnings": warnings})
+        events.append({"id": ev["id"], "name": ev["name"], "level_slug": ev["level"], "level": LEVEL_LABEL.get(ev["level"], ""),
+                       "starts_at": ev["starts_at"], "auto": bool(ev["auto"]), "couples": couples})
+    waiting = [{"id": p["id"], "a": name(p["a"]), "b": name(p["b"]), "a_level": level(p["a"]), "b_level": level(p["b"]),
+                "default": rules.default_evaluated(by_id[p["a"]]["level"], by_id[p["b"]]["level"])}
+               for p in parts if p["mutual"] and not p["couples"]]
+    return {"competition": comp, "events": events, "waiting": waiting, "levels": LEVELS}
+
+
+@bp.get("/admin/medals/events")
+def medals_events():
+    return render_template("admin/medal_events.html", back=request.full_path.rstrip("?"), drawer=True, message=request.args.get("msg", ""),
+                           ok=request.args.get("ok", "1") == "1", **build_events(get_db()))
+
+
+@bp.get("/admin/medals/events/<int:event_id>")
+def medals_event_page(event_id):
+    """One event: who is tested, its name, level and time. htmx asks for just the editor, to show in the drawer."""
+    data = build_events(get_db())
+    ev = next((e for e in data["events"] if e["id"] == event_id), None)
+    if ev is None:
+        abort(404)
+    drawer = bool(request.headers.get("HX-Request"))
+    return render_template("admin/_event_editor.html" if drawer else "admin/medal_event.html", ev=ev, drawer=drawer,
+                           back=request.full_path.rstrip("?"), message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1", **data)
+
+
+@bp.post("/admin/medals/decide")
+def medals_decide():
+    """An organiser enters a pair the app did not enter by itself (they named each other at different levels)."""
+    return _do(lambda c: cmd.enter_couple(c, current_user.id, _int("partnership_id"), request.form.get("who") or None))
+
+
 @bp.get("/admin/medals/export.csv")
 def medals_export():
-    """The current state as a spreadsheet file for the organisers: ?what=entries, partnerships or events."""
+    """The current state as a spreadsheet file for the organisers: ?what=entries or events."""
     conn = get_db()
     data = build(conn)
     what = request.args.get("what", "entries")
@@ -273,19 +300,13 @@ def medals_export():
     def w_row(cells):  # a name that starts with = + - or @ would be a formula to a spreadsheet: make it plain text
         writer.writerow([("'" + c if isinstance(c, str) and c[:1] in ("=", "+", "-", "@") else c) for c in cells])
     if what == "events":
-        w_row(["Event", "Level", "Starts", "Dancer 1", "Dancer 2", "Tested", "Status"])
-        for e in data["events"]:
-            ev = e["event"]
+        w_row(["Event", "Level", "Time", "Dancer 1", "Dancer 2", "Tested"])
+        for e in build_events(conn)["events"]:
             for c in e["couples"] or [None]:
-                w_row([ev["name"], LEVEL_LABEL.get(ev["level"], ""), ev["starts_at"] or ""] + ([c["a"], c["b"], c["tested"], c["status"]] if c else []))
-    elif what == "partnerships":
-        w_row(["Partner 1", "Partner 2", "Status", "Events"])
-        parts = {p["p"]["id"]: p for p in data["partnerships"]}
-        for x in parts.values():
-            w_row([x["a"], x["b"], x["p"]["status"], "; ".join(c["event_name"] for c in x["p"]["couples"])])
+                w_row([e["name"], e["level"], e["starts_at"] or ""] + ([c["a"], c["b"], c["tested"]] if c else []))
     else:
         w_row(["Name", "Level", "Role", "Status", "Available", "Partners"])
         for r in data["rows"]:
             w_row([r["name"], r["level"], r["role"], r["status"], "yes" if r["entry"]["available"] else "", "; ".join(
-                f"{p['label']} ({p['status']})" for p in r["partners"])])
+                p["label"] + (f" ({p['note']})" if p["note"] else "") for p in r["partners"])])
     return Response("﻿" + out.getvalue(), mimetype="text/csv", headers={"Content-Disposition": f"attachment; filename=medals-{what}.csv"})

@@ -707,3 +707,5 @@ p { margin: 0 0 1em; }
 .edit-drawer .inline-form { flex-direction: column; align-items: stretch; }
 .edit-drawer .inline-form input, .edit-drawer .inline-form select { max-width: none; width: 100%; box-sizing: border-box; }
 @media (max-width: 40rem) { .edit-drawer { width: 100vw; } }
+.flag { color: #f5b942; font-weight: 600; }
+.flag::before { content: "⚠ "; }

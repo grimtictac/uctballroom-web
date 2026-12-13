@@ -17,6 +17,10 @@ document.addEventListener("htmx:afterSwap", e => {
   if (e.target.id !== "edit-drawer-body") return;
   const drawer = document.getElementById("edit-drawer");
   if (!drawer.open) drawer.showModal();
-  if (e.detail.requestConfig && e.detail.requestConfig.verb === "post") htmx.trigger("#filters", "submit");
+  if (e.detail.requestConfig && e.detail.requestConfig.verb === "post") {  // a change made inside the drawer: refresh the list behind it
+    const filters = document.getElementById("filters");
+    if (filters) htmx.trigger(filters, "submit");
+    else if (document.getElementById("events-area")) htmx.ajax("GET", location.href, { target: "#events-area", select: "#events-area", swap: "outerHTML" });
+  }
 });
 document.addEventListener("click", e => { if (e.target.id === "edit-drawer") e.target.close(); });

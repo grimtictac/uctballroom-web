@@ -1,0 +1,22 @@
+{% from "admin/_medal_macros.html" import csrf, level_select with context %}
+<div id="editor"{% if drawer %} hx-boost="true" hx-target="#edit-drawer-body" hx-swap="innerHTML" hx-push-url="false"{% endif %}>
+{% if drawer %}<p class="edit-drawer-close"><button type="button" class="btn btn--small" onclick="this.closest('dialog').close()">Close</button></p>{% else %}<p><a href="{{ url_for('admin.medals_events') }}">&larr; All events</a></p>{% endif %}
+<h1>{{ ev.name }}</h1>
+<p class="muted">{{ ev.level }}{% if ev.starts_at %} · {{ ev.starts_at }}{% endif %}</p>
+{% if message %}<p class="{{ 'status' if ok else 'form-error' }}" role="status">{{ message }}</p>{% endif %}
+
+<h2>Couple</h2>
+{% for c in ev.couples %}
+<div class="entry-card">
+  <p><strong>{{ c.a }} &amp; {{ c.b }}</strong> <small class="muted">({{ c.a_level }} / {{ c.b_level }})</small>{% for w in c.warnings %} <small class="flag">{{ w }}</small>{% endfor %}</p>
+  <form method="post" action="{{ url_for('admin.medals_couple', couple_id=c.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="evaluated">
+    <select name="who"><option value="both"{% if c.evaluated == 'both' %} selected{% endif %}>Both are tested</option><option value="a"{% if c.evaluated == 'a' %} selected{% endif %}>{{ c.a }} only is tested</option><option value="b"{% if c.evaluated == 'b' %} selected{% endif %}>{{ c.b }} only is tested</option></select><button class="btn btn--small" type="submit">Set</button></form>
+  {% if c.made_by == 'organiser' %}<form method="post" action="{{ url_for('admin.medals_couple', couple_id=c.id) }}" class="inline-form" {% if drawer %}hx-confirm="Take this couple out?"{% endif %}>{{ csrf() }}<input type="hidden" name="do" value="remove"><button class="btn btn--small" type="submit">Take them out</button></form>{% endif %}
+</div>
+{% else %}<p class="muted">No couple.</p>{% endfor %}
+
+<h2>This event</h2>
+<form method="post" action="{{ url_for('admin.medals_event') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="event_id" value="{{ ev.id }}">
+  <input name="name" value="{{ ev.name }}" maxlength="100" aria-label="Name"><select name="level" aria-label="Level"><option value="">No level</option>{% for slug, label in levels %}<option value="{{ slug }}"{% if ev.level_slug == slug %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <input name="starts_at" value="{{ ev.starts_at or '' }}" maxlength="100" placeholder="Time, e.g. 09:30" aria-label="Time"><button class="btn btn--small" type="submit">Save</button></form>
+</div>

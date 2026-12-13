@@ -38,9 +38,10 @@ def dismissed(conn, comp_id):
 
 
 def partnerships(conn, comp_id):
-    """Every partnership with its status: Confirmed (both named each other, or an organiser confirmed it), Pending (one of them named the
-    other), or Ended (nobody names the other now, or one has withdrawn). Rows are dicts with a, b (entry ids, a < b) and `couples` (the
-    events it is entered in: event_entry id, event id, event name, evaluated)."""
+    """Every pair of entries where at least one has named the other, with its status: Mutual (both named each other), One-way (only one did)
+    or Ended (nobody names the other now, or one has withdrawn). A pair is not a couple: a couple is a pair entered in an event. Rows are dicts
+    with a, b (entry ids, a < b), mutual, status, named_by (the entries that named the other) and `couples` (the events it is entered in:
+    event_entry id, event id, event name, evaluated, made_by, auto)."""
     rows = conn.execute("SELECT * FROM partnerships WHERE competition_id = ? ORDER BY id", (comp_id,)).fetchall()
     named = {(r["entry_id"], r["target_entry_id"]) for r in conn.execute(
         "SELECT n.entry_id, n.target_entry_id FROM namings n JOIN entries e ON e.id = n.entry_id "
@@ -48,34 +49,24 @@ def partnerships(conn, comp_id):
     withdrawn = {r["id"] for r in conn.execute("SELECT id FROM entries WHERE competition_id = ? AND withdrawn = 1", (comp_id,))}
     couples = {}
     for r in conn.execute(
-            "SELECT ee.id, ee.partnership_id, ee.event_id, ee.evaluated, ev.name AS event_name FROM event_entries ee "
+            "SELECT ee.id, ee.partnership_id, ee.event_id, ee.evaluated, ee.made_by, ev.name AS event_name, ev.auto FROM event_entries ee "
             "JOIN events ev ON ev.id = ee.event_id WHERE ev.competition_id = ? ORDER BY ev.position, ev.id", (comp_id,)):
         couples.setdefault(r["partnership_id"], []).append(dict(r))
     out = []
     for p in rows:
         a, b = p["entry_a"], p["entry_b"]
-        mutual = (a, b) in named and (b, a) in named
+        mutual = (a, b) in named and (b, a) in named and a not in withdrawn and b not in withdrawn
         if a in withdrawn or b in withdrawn:
             status = "Ended"
-        elif p["confirmed"] or mutual:
-            status = "Confirmed"
+        elif mutual:
+            status = "Mutual"
         elif (a, b) in named or (b, a) in named:
-            status = "Pending"
+            status = "One-way"
         else:
             status = "Ended"
-        out.append({"id": p["id"], "a": a, "b": b, "confirmed": bool(p["confirmed"]), "status": status,
+        out.append({"id": p["id"], "a": a, "b": b, "mutual": mutual, "status": status,
                     "named_by": [x for x, y in ((a, b), (b, a)) if (x, y) in named], "couples": couples.get(p["id"], [])})
     return out
-
-
-def entry_status(entry, parts):
-    """Withdrawn, Seeking (no partner yet), Pending (partners named, none mutual) or Confirmed (at least one partner both ways)."""
-    if entry["withdrawn"]:
-        return "Withdrawn"
-    mine = [p["status"] for p in parts if entry["id"] in (p["a"], p["b"]) and p["status"] != "Ended"]
-    if "Confirmed" in mine:
-        return "Confirmed"
-    return "Pending" if mine else "Seeking"
 
 
 def events(conn, comp_id):

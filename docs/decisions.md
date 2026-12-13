@@ -718,13 +718,19 @@ an optional time), `entries`, `namings`, `link_dismissals`, `partnerships` (a pa
 event, with who is tested: both, or one while the other supports) and `event_dancers` (one row per dancer per event, so the database refuses a
 dancer in one event with two partners; a dancer can dance other events with other partners). A medal test event happens to have one couple on
 the floor; nothing enforces that.
-- Partnership status is derived, not stored: Confirmed (both named each other, or an organiser confirmed), Pending (one did), Ended (nobody
-  names the other, or one withdrew). An Ended partnership keeps its row, and a Pending one may be entered in an event.
+- Partnership status is derived, not stored: Mutual (both named each other), One-way (one did), Ended (nobody names the other, or one
+  withdrew). A partnership is not a couple: a couple is only ever a pair entered in an event.
 - Every command (app/medal/commands.py) changes the rows and records an audit action (`medal.*`, in `actions`, never deleted) in the same
   transaction, so the two cannot disagree; a refused command rolls back. Hand edits to the tables in a database browser are not audited.
 - Matching is unchanged from the parked version: an identifier (student number, email, phone) that matches exactly one entry links alone;
   names and near names are only suggestions a person decides.
-- The Google Sheet is not used for entries. The coordinator works at /admin/medals and can download CSV of entries, partnerships and events.
+- Nobody confirms anything. When two entries name each other at the same level the app makes a medal-test event ("Beginner Medal Test 3", the
+  next free number for the level) and enters them in it; it takes the event away again if they stop naming each other, change level or one
+  withdraws. A pair at different levels waits on the events page for a person to choose who is tested (`enter_couple`); such a decision is
+  never undone by the app. This is the medal-test flow: competitions will have events made first and people signing up, and may need approval.
+  The word "confirmed" is not used for the time being.
+- The Google Sheet is not used for entries. The coordinator works at /admin/medals (the queue), /admin/medals/entries and /admin/medals/events
+  (an Edit drawer for each) and can download CSV of entries and events.
   The earlier public test form (/test/medals/signup) still writes to its sheet and is unrelated.
 - Not built (later): entrants entering themselves, role logins for the chair and the coordinator, level filtering and the intervarsity rules
   (the rules hook is `app/medal/rules.py`), and any scheduling logic on top of the optional time.

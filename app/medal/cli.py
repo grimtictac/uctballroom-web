@@ -1,5 +1,5 @@
-"""A command for trying the medal tests locally: seed fake members, entries, partnerships and events through the same commands the screen
-uses, so the audit looks real."""
+"""A command for trying the medal tests locally: seed fake members and entries through the same commands the screen uses, so the audit looks
+real. Pairs who name each other at the same level get their events from the app, as they would for real."""
 import re
 import unicodedata
 from pathlib import Path
@@ -35,11 +35,6 @@ def seed_users(conn, count):
     return ids
 
 
-
-
-EVENTS = [("Beginner Medal Test 1", "beginner"), ("Beginner Medal Test 2", "beginner"), ("Beginner Medal Test 3", "beginner"),
-          ("Intermediate Medal Test 1", "intermediate"), ("Intermediate Medal Test 2", "intermediate"), ("Bronze Medal Test 1", "bronze"),
-          ("Bronze Medal Test 2", "bronze"), ("Silver Medal Test 1", "silver"), ("Gold Medal Test 1", "gold")]
 
 
 def default_people_file():
@@ -102,7 +97,7 @@ def seed_people(conn, cid, people):
 @click.option("--reset", is_flag=True, help="First remove the competition's events and entries and the fake members (emails ending @seed.invalid); real members stay.")
 @with_appcontext
 def seed_medal_test_cmd(reset, people_file):
-    """Make 24 fake members, enter 23 of them with partners, and put the couples in events. Leads dance with several followers: a beginner
+    """Make 24 fake members and enter 23 of them with partners; the pairs who name each other at one level get events by themselves. Leads dance with several followers: a beginner
     lead with three (three beginner events), an intermediate lead with three (two intermediate events and a beginner follower he supports in a
     beginner event), a bronze lead with two; a follower named by two leads; names typed before the person was entered (two are linked by
     identifier when they are, one is only a near name for someone to decide); and people still looking. Refuses if the competition already has
@@ -136,29 +131,23 @@ def seed_medal_test_cmd(reset, people_file):
         return
     users = seed_users(conn, 24)
     ident = {i: conn.execute("SELECT student_number, phone FROM users WHERE id = ?", (uid,)).fetchone() for i, uid in enumerate(users)}
-    event = {name: cmd.create_event(conn, None, cid, name, level) for name, level in EVENTS}
     entry = {i: cmd.create_entry(conn, None, cid, users[i]) for i in range(20)}  # positions 20 to 23 are entered later (or never)
 
-    def partnership(a, b):
-        return next(p["id"] for p in queries.partnerships(conn, cid) if {p["a"], p["b"]} == {entry[a], entry[b]})
-
-    def names(lead, follow, back=False, event_name=None):
+    def names(lead, follow, back=False):
         cmd.name_partner(conn, None, entry[lead], target=entry[follow])
-        if back:  # the follower names the lead too: confirmed
+        if back:  # the follower names the lead too: at the same level that makes their event
             cmd.name_partner(conn, None, entry[follow], target=entry[lead])
-        if event_name:
-            cmd.enter_event(conn, None, event[event_name], partnership(lead, follow))
 
-    names(0, 1, True, "Beginner Medal Test 1")    # a beginner lead with three beginner followers, one event each
-    names(0, 11, True, "Beginner Medal Test 2")
-    names(0, 13, event_name="Beginner Medal Test 3")  # 13 is also named by lead 12, who has not entered a couple anywhere
-    names(2, 3, True, "Intermediate Medal Test 1")  # an intermediate lead: two intermediate events ...
-    names(2, 17, True, "Intermediate Medal Test 2")
-    names(2, 15, event_name="Beginner Medal Test 1")  # ... and a beginner follower, whom he supports (so she is the one tested)
-    names(4, 5, True, "Bronze Medal Test 1")  # a bronze lead with a bronze follower and a silver follower (he is the one tested)
-    names(4, 19, event_name="Bronze Medal Test 2")
-    names(6, 7, True, "Silver Medal Test 1")
-    names(8, 9, True, "Gold Medal Test 1")
+    names(0, 1, True)    # a beginner lead with three beginner followers: two name him back, so two events
+    names(0, 11, True)
+    names(0, 13)         # 13 is also named by lead 12
+    names(2, 3, True)    # an intermediate lead: two intermediate pairs ...
+    names(2, 17, True)
+    names(2, 15)         # ... and a beginner follower who has not named him back
+    names(4, 5, True)    # a bronze lead with a bronze follower, and a silver follower who has not named him back
+    names(4, 19)
+    names(6, 7, True)
+    names(8, 9, True)
     names(12, 13)
     cmd.set_available(conn, None, entry[0], True)
     cmd.set_available(conn, None, entry[2], True)
@@ -170,4 +159,5 @@ def seed_medal_test_cmd(reset, people_file):
     for i in (21, 23, 22):  # now they are entered: the identifiers match, so the first two typed names are linked
         entry[i] = cmd.create_entry(conn, None, cid, users[i])
     conn.commit()
-    click.echo(f"Seeded 24 members, {len(entry)} entries and {len(event)} events. Open /admin/medals.")
+    events = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+    click.echo(f"Seeded 24 members, {len(entry)} entries and {events} events (made by the app from the pairs). Open /admin/medals.")

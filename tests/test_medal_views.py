@@ -61,24 +61,26 @@ def test_a_post_without_the_csrf_token_is_refused(admin, people):
 
 def test_an_empty_competition_says_so_and_offers_the_members_who_can_be_entered(admin):
     html = admin.get(URL).text
-    assert "Nobody is entered yet" in html and "Ann Lee" in html and "Jon Smith" in html and "No events yet" in html
+    assert "Nobody is entered yet" in html and "Ann Lee" in html and "Jon Smith" in html
 
 
 def test_entering_a_member_shows_them_audited_with_who_did_it(app, admin, people):
     html = enter(admin, people["ann"]).text
-    assert "Ann Lee" in html and "Bronze" in html and "Seeking" in html
+    assert "Ann Lee" in html and "Bronze" in html and "looking" in html
     [row] = query(app, "SELECT u.full_name AS who, a.type FROM actions a JOIN users u ON u.id = a.user_id WHERE a.type = 'medal.entry_created'")
     assert row["who"] != "Ann Lee" and "Entered a member in the competition" in admin.get(URL).text  # the admin did it, and the page says so
     assert "already entered" in enter(admin, people["ann"]).text
 
 
-def test_naming_a_partner_and_the_partner_naming_back_confirms_the_pair(app, admin, people):
+def test_a_name_nobody_returns_is_flagged_and_naming_back_makes_the_event_by_itself(app, admin, people):
     enter(admin, people["ann"]), enter(admin, people["jon"])
     ids = entry_ids(app)
     html = post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Ann Lee"]).text
-    assert "Pending" in html
+    assert "not named back" in html and "named them" in html and "Bronze Medal Test" not in html
     html = post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"]).text
-    assert "Confirmed" in html and "Pending" not in html.split("Partnerships (")[1].split("What happened")[0]
+    assert "not named back" not in html and "named them" not in html  # both named each other: nothing is flagged
+    assert [r["name"] for r in query(app, "SELECT name FROM events")] == ["Bronze Medal Test 1"]  # and nobody confirmed anything
+    assert "Bronze Medal Test 1" in admin.get(URL + "/entries").text and "Bronze Medal Test 1" in admin.get(URL + "/events").text
 
 
 def test_a_typed_name_waits_in_the_queue_with_suggestions_and_can_be_linked_or_turned_down(app, admin, people):
@@ -92,26 +94,33 @@ def test_a_typed_name_waits_in_the_queue_with_suggestions_and_can_be_linked_or_t
     assert "waiting to be matched (0)" in html and "medal.partner_linked" in audit(app)
 
 
-def test_an_event_is_made_and_a_couple_entered_moved_and_taken_out(app, admin, people):
-    enter(admin, people["ann"]), enter(admin, people["jon"])
+def test_the_events_page_edits_an_event_and_a_pair_at_two_levels_waits_for_a_decision(app, admin, people):
+    for who in ("ann", "jon", "kim"):
+        enter(admin, people[who])
     ids = entry_ids(app)
     post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
-    assert "Beginner Medal Test 5" in post(admin, "/event", name="Beginner Medal Test 5", level="beginner", starts_at="10:30").text
-    post(admin, "/event", name="Bronze Ballroom")
-    with connection(app) as c:
-        e1, e2 = (r["id"] for r in q.events(c, 1))
-        pid = q.partnerships(c, 1)[0]["id"]
-    html = post(admin, "/enter", event_id=e1, partnership_id=pid).text
-    assert "Ann Lee &amp; Jon Smith" in html or "Ann Lee" in html.split("Beginner Medal Test 5")[1]
-    assert "Done." not in post(admin, "/enter", event_id=e1, partnership_id=pid).text  # already there: refused with the database untouched
+    post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Ann Lee"])
+    post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Jon Smith"])
+    post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Kim Park"])  # bronze and silver: nothing is made for them
+    page = admin.get(URL + "/events").text
+    assert "Bronze Medal Test 1" in page and "Waiting for a decision (1)" in page and "Kim Park" in page
+    [event] = query(app, "SELECT id FROM events")
     [couple] = query(app, "SELECT id FROM event_entries")
-    post(admin, f"/couple/{couple['id']}", do="move", event_id=e2)
-    assert query(app, "SELECT event_id FROM event_entries")[0]["event_id"] == e2
+    assert "Both are tested" in admin.get(URL + f"/events/{event['id']}", headers={"HX-Request": "true"}).text
+    assert "<html" in admin.get(URL + f"/events/{event['id']}").text and admin.get(URL + "/events/999").status_code == 404
     post(admin, f"/couple/{couple['id']}", do="evaluated", who="a")
     assert query(app, "SELECT evaluated FROM event_entries")[0]["evaluated"] == "a"
-    post(admin, f"/couple/{couple['id']}", do="remove")
-    assert query(app, "SELECT COUNT(*) AS n FROM event_entries")[0]["n"] == 0
-    assert {"medal.event_created", "medal.couple_entered", "medal.couple_moved", "medal.evaluated_changed", "medal.couple_removed"} <= set(audit(app))
+    assert "09:30" in post(admin, "/event", event_id=event["id"], name="Bronze Medal Test 1", level="bronze", starts_at="09:30").text
+    assert "Take them out" not in admin.get(URL + f"/events/{event['id']}").text  # the app's own couple stays while they qualify
+    with connection(app) as c:
+        pid = next(p["id"] for p in q.partnerships(c, 1) if not p["couples"] and p["mutual"])
+    post(admin, "/decide", partnership_id=pid, who="a")
+    assert len(query(app, "SELECT id FROM events")) == 2 and "Waiting for a decision" not in admin.get(URL + "/events").text
+    [mine] = query(app, "SELECT id FROM event_entries WHERE made_by = 'organiser'")
+    post(admin, f"/couple/{mine['id']}", do="remove")
+    assert len(query(app, "SELECT id FROM events")) == 1  # the event the person made goes with its only couple
+    assert {"medal.event_created", "medal.couple_entered", "medal.evaluated_changed", "medal.event_changed", "medal.couple_removed",
+            "medal.event_removed"} <= set(audit(app))
 
 
 def test_a_refused_action_says_why_and_changes_nothing(app, admin, people):
@@ -130,7 +139,8 @@ def test_level_open_to_more_and_withdraw(app, admin, people):
     post(admin, f"/entry/{ann}", do="level", level="gold")
     post(admin, f"/entry/{ann}", do="available", available="1")
     assert tuple(query(app, "SELECT level, available FROM entries")[0]) == ("gold", 1)
-    assert "Withdrawn" in post(admin, f"/entry/{ann}", do="withdraw").text
+    post(admin, f"/entry/{ann}", do="withdraw")
+    assert query(app, "SELECT withdrawn FROM entries")[0]["withdrawn"] == 1
 
 
 def test_the_exports_are_csv_and_html_in_names_cannot_inject_a_formula_or_markup(app, admin, people):
@@ -139,9 +149,8 @@ def test_the_exports_are_csv_and_html_in_names_cannot_inject_a_formula_or_markup
     post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
     r = admin.get(URL + "/export.csv?what=entries")
     assert r.status_code == 200 and r.mimetype == "text/csv" and "attachment" in r.headers["Content-Disposition"]
-    assert "Ann Lee,Bronze" in r.text and "Jon Smith (Pending)" in r.text
-    assert "Partner 1,Partner 2,Status,Events" in admin.get(URL + "/export.csv?what=partnerships").text
-    assert "Event,Level,Starts" in admin.get(URL + "/export.csv?what=events").text
+    assert "Ann Lee,Bronze" in r.text and "Jon Smith (not named back)" in r.text
+    assert "Event,Level,Time" in admin.get(URL + "/export.csv?what=events").text
     with connection(app) as c:
         c.execute("UPDATE users SET full_name = '=HYPERLINK(1)' WHERE id = ?", (people["jon"],))
     assert "'=HYPERLINK(1)" in admin.get(URL + "/export.csv?what=entries").text
@@ -166,7 +175,8 @@ def test_the_entries_page_filters_sorts_and_swaps_just_the_table(app, admin, peo
     assert names_in(admin.get(URL + "/entries?q=smi").text) == ["Jon Smith"]
     assert names_in(admin.get(URL + "/entries?role=follow").text) == ["Ann Lee", "Kim Park"]
     assert names_in(admin.get(URL + "/entries?level=silver").text) == ["Kim Park"]
-    assert names_in(admin.get(URL + "/entries?status=Confirmed").text) == []
+    assert names_in(admin.get(URL + "/entries?status=Entered").text) == []
+    assert names_in(admin.get(URL + "/entries?status=Looking").text) == ["Ann Lee", "Jon Smith", "Kim Park"]
     assert names_in(admin.get(URL + "/entries?sort=name&dir=desc").text) == ["Kim Park", "Jon Smith", "Ann Lee"]
     assert names_in(admin.get(URL + "/entries?sort=nonsense&q=%25").text) == []  # no wildcard surprises, a bad sort is ignored
     swapped = admin.get(URL + "/entries?q=ann", headers={"HX-Request": "true"}).text
@@ -199,7 +209,7 @@ def test_the_entry_page_has_everything_for_one_entry_and_the_table_has_no_forms(
     assert f'href="{URL}/entries/{ids["Ann Lee"]}"' in table and "<form" not in table.split('id="entries-area"')[1]
     page = admin.get(URL + f"/entries/{ids['Ann Lee']}").text
     assert "Jon Smith" in page and "Add a partner" in page and "Set level" in page and "Withdraw" in page
-    assert "Confirm the pair" in page  # Jon has not named Ann back: Pending
+    assert "not named back" in page  # Ann named Jon and Jon has not named her back
     assert admin.get(URL + "/entries/999").status_code == 404
 
 

@@ -1,4 +1,5 @@
-"""Entries, naming partners, partnerships and events (app/medal/commands.py, queries.py): the rules, the audit, and what the database refuses."""
+"""Entries, naming partners and events (app/medal/commands.py, queries.py): the rules, the audit, and what the database refuses. Events are made
+by the app when two entries name each other at the same level; the other event tests use pairs who named one way only, which it leaves alone."""
 import json
 import sqlite3
 
@@ -48,43 +49,54 @@ def test_entering_a_member_takes_their_level_and_is_audited_and_not_twice(ctx):
         cmd.create_entry(conn, None, comp, 9999)
 
 
-def test_naming_an_entry_makes_a_pending_partnership_and_naming_back_confirms_it(ctx):
+def events(conn):
+    return [(r["name"], r["level"], r["auto"]) for r in conn.execute("SELECT name, level, auto FROM events ORDER BY id")]
+
+
+def test_naming_an_entry_is_one_way_and_naming_back_at_the_same_level_makes_the_event(ctx):
     conn, comp, ids = ctx
     ann, bea = ids["Ann Lee"], ids["Bea Cox"]
     cmd.name_partner(conn, None, ann, target=bea)
-    assert partnership(conn, comp, ann, bea)["status"] == "Pending"
-    assert q.entry_status(conn.execute("SELECT * FROM entries WHERE id = ?", (ann,)).fetchone(), q.partnerships(conn, comp)) == "Pending"
+    assert partnership(conn, comp, ann, bea)["status"] == "One-way" and events(conn) == []
     cmd.name_partner(conn, None, bea, target=ann)
-    assert partnership(conn, comp, ann, bea)["status"] == "Confirmed"
+    p = partnership(conn, comp, ann, bea)
+    assert p["status"] == "Mutual" and events(conn) == [("Bronze Medal Test 1", "bronze", 1)]
+    assert [(c["event_name"], c["evaluated"], c["made_by"]) for c in p["couples"]] == [("Bronze Medal Test 1", "both", "system")]
+    made = [(t, d) for t, d in audit(conn) if t in ("medal.event_created", "medal.couple_entered")]
+    assert made[0] == ("medal.event_created", {"name": "Bronze Medal Test 1", "level": "bronze", "starts_at": None})
+    assert conn.execute("SELECT user_id FROM actions WHERE type = 'medal.event_created'").fetchone()[0] is None  # the app made it, nobody confirmed
     with pytest.raises(cmd.MedalError, match="already named"):
         cmd.name_partner(conn, None, ann, target=bea)
     with pytest.raises(cmd.MedalError, match="own partner"):
         cmd.name_partner(conn, None, ann, target=ann)
 
 
-def test_a_lead_can_name_several_partners_and_an_organiser_can_confirm_one(ctx):
+def test_a_lead_can_name_several_partners_and_each_who_names_him_back_gets_an_event_of_their_own(ctx):
     conn, comp, ids = ctx
     ann = ids["Ann Lee"]
     for n in ("Bea Cox", "Cy Dunn", "Dee Fox"):
         cmd.name_partner(conn, None, ann, target=ids[n])
-    assert [p["status"] for p in q.partnerships(conn, comp)] == ["Pending"] * 3
-    cmd.confirm_partnership(conn, None, ids["Cy Dunn"], ann)
-    assert partnership(conn, comp, ann, ids["Cy Dunn"])["status"] == "Confirmed"
-    cmd.unconfirm_partnership(conn, None, ann, ids["Cy Dunn"])
-    assert partnership(conn, comp, ann, ids["Cy Dunn"])["status"] == "Pending"
-    with pytest.raises(cmd.MedalError, match="not confirmed"):
-        cmd.unconfirm_partnership(conn, None, ann, ids["Cy Dunn"])
+    assert [p["status"] for p in q.partnerships(conn, comp)] == ["One-way"] * 3 and events(conn) == []
+    cmd.name_partner(conn, None, ids["Cy Dunn"], target=ann)
+    cmd.name_partner(conn, None, ids["Dee Fox"], target=ann)
+    assert [e[0] for e in events(conn)] == ["Bronze Medal Test 1", "Bronze Medal Test 2"]  # Ann is in both, with a different partner each
+    assert partnership(conn, comp, ann, ids["Bea Cox"])["couples"] == []
 
 
-def test_unnaming_ends_a_partnership_nobody_names_and_change_partner_swaps_it(ctx):
+def test_taking_a_name_back_takes_the_event_away_and_change_partner_swaps_it(ctx):
     conn, comp, ids = ctx
     ann, bea, cy = ids["Ann Lee"], ids["Bea Cox"], ids["Cy Dunn"]
     naming = cmd.name_partner(conn, None, ann, target=bea)
+    back = cmd.name_partner(conn, None, bea, target=ann)
+    assert len(events(conn)) == 1
+    cmd.unname_partner(conn, None, back)  # Bea takes Ann back: no longer mutual
+    assert events(conn) == [] and partnership(conn, comp, ann, bea)["status"] == "One-way"
+    assert [t for t, _ in audit(conn)].count("medal.event_removed") == 1 and ("medal.event_removed", {"name": "Bronze Medal Test 1"}) in audit(conn)
     cmd.unname_partner(conn, None, naming)
     assert partnership(conn, comp, ann, bea)["status"] == "Ended"
     new = cmd.name_partner(conn, None, ann, target=bea)
     cmd.change_partner(conn, None, new, target=cy)
-    assert partnership(conn, comp, ann, bea)["status"] == "Ended" and partnership(conn, comp, ann, cy)["status"] == "Pending"
+    assert partnership(conn, comp, ann, bea)["status"] == "Ended" and partnership(conn, comp, ann, cy)["status"] == "One-way"
 
 
 def test_a_typed_name_waits_unlinked_and_an_identifier_links_it_straight_away(ctx):
@@ -95,7 +107,7 @@ def test_a_typed_name_waits_unlinked_and_an_identifier_links_it_straight_away(ct
     n = cmd.name_partner(conn, None, ann, text="Cy", identifier="082 333 3333")  # exactly one person has that number
     row = conn.execute("SELECT target_entry_id, linked_by, evidence FROM namings WHERE id = ?", (n,)).fetchone()
     assert tuple(row) == (ids["Cy Dunn"], "matcher", "identifier")
-    assert partnership(conn, comp, ann, ids["Cy Dunn"])["status"] == "Pending"
+    assert partnership(conn, comp, ann, ids["Cy Dunn"])["status"] == "One-way"
     assert ("medal.partner_linked", {"member": "Ann Lee", "partner": "Cy Dunn", "by": "matcher", "evidence": "identifier"}) in audit(conn)
 
 
@@ -107,7 +119,7 @@ def test_a_typed_identifier_for_someone_who_joins_later_is_linked_when_they_are_
     eve = make_user(app, "Eve Ng", role="follow", student="EVEEVE001")
     entry = cmd.create_entry(conn, None, comp, eve)
     assert q.unresolved_namings(conn, comp) == []
-    assert partnership(conn, comp, ids["Ann Lee"], entry)["status"] == "Pending"
+    assert partnership(conn, comp, ids["Ann Lee"], entry)["status"] == "One-way"
 
 
 def test_an_organiser_links_a_weak_match_and_can_turn_one_down(ctx):
@@ -116,7 +128,7 @@ def test_an_organiser_links_a_weak_match_and_can_turn_one_down(ctx):
     cmd.dismiss_link(conn, None, n, ids["Cy Dunn"])
     assert (n, ids["Cy Dunn"]) in q.dismissed(conn, comp)
     cmd.link_partner(conn, None, n, ids["Bea Cox"])
-    assert partnership(conn, comp, ids["Ann Lee"], ids["Bea Cox"])["status"] == "Pending"
+    assert partnership(conn, comp, ids["Ann Lee"], ids["Bea Cox"])["status"] == "One-way"
     with pytest.raises(cmd.MedalError, match="already linked"):
         cmd.link_partner(conn, None, n, ids["Cy Dunn"])
 
@@ -147,10 +159,10 @@ def test_level_availability_and_withdrawing(ctx):
 
 # ---- events ---------------------------------------------------------------------------------------------------------------------------
 
-def couple(conn, ids, x, y, confirm=True):
+def couple(conn, ids, x, y):
+    """The pair x and y, named one way only (x names y), so the app has not made an event for it; returns the partnership's id."""
     a, b = ids[x], ids[y]
-    if confirm:
-        cmd.confirm_partnership(conn, None, a, b)
+    cmd.name_partner(conn, None, a, target=b)
     return next(p["id"] for p in q.partnerships(conn, conn.execute("SELECT competition_id FROM entries WHERE id = ?", (a,)).fetchone()[0])
                 if {p["a"], p["b"]} == {a, b})
 
@@ -230,19 +242,46 @@ def test_a_couple_can_be_moved_and_removed_and_a_move_cannot_double_book(ctx):
         cmd.remove_from_event(conn, None, c_ab)
 
 
-def test_an_ended_partnership_cannot_be_entered_and_withdrawing_takes_a_couple_out_of_its_events(ctx):
+def test_an_ended_pair_cannot_be_entered_by_hand(ctx):
     conn, comp, ids = ctx
-    ev = cmd.create_event(conn, None, comp, "One")
     n = cmd.name_partner(conn, None, ids["Ann Lee"], target=ids["Bea Cox"])
     p = partnership(conn, comp, ids["Ann Lee"], ids["Bea Cox"])["id"]
-    cmd.enter_event(conn, None, ev, p)  # Pending is fine
+    cmd.enter_event(conn, None, cmd.create_event(conn, None, comp, "One"), p)  # one-way is fine
     cmd.unname_partner(conn, None, n)
-    with pytest.raises(cmd.MedalError, match="confirm the partnership"):
+    with pytest.raises(cmd.MedalError, match="cannot be entered together"):
         cmd.enter_event(conn, None, cmd.create_event(conn, None, comp, "Two"), p)
-    cmd.confirm_partnership(conn, None, ids["Ann Lee"], ids["Bea Cox"])
+
+
+def test_withdrawing_takes_a_couple_out_and_its_event_goes_with_it(ctx):
+    conn, comp, ids = ctx
+    cmd.name_partner(conn, None, ids["Ann Lee"], target=ids["Bea Cox"])
+    cmd.name_partner(conn, None, ids["Bea Cox"], target=ids["Ann Lee"])
+    custom = cmd.create_event(conn, None, comp, "A hand-made event")
+    cmd.enter_event(conn, None, custom, couple(conn, ids, "Bea Cox", "Cy Dunn"))
+    assert len(events(conn)) == 2
     cmd.withdraw(conn, None, ids["Bea Cox"])
+    assert events(conn) == [("A hand-made event", None, 0)]  # the app's own event went with its last couple; one made by hand stays
     assert conn.execute("SELECT COUNT(*) FROM event_entries").fetchone()[0] == 0 and conn.execute("SELECT COUNT(*) FROM event_dancers").fetchone()[0] == 0
-    assert ("medal.entry_withdrawn", {"member": "Bea Cox", "left_events": 1}) in audit(conn)
+    assert ("medal.entry_withdrawn", {"member": "Bea Cox", "left_events": 2}) in audit(conn)
+
+
+def test_changing_a_level_makes_or_takes_away_the_event_and_a_pair_at_two_levels_waits_for_a_person(ctx):
+    conn, comp, ids = ctx
+    ann, bea = ids["Ann Lee"], ids["Bea Cox"]
+    cmd.name_partner(conn, None, ann, target=bea)
+    cmd.name_partner(conn, None, bea, target=ann)
+    cmd.set_level(conn, None, ann, "gold")  # different levels now: the app's event goes and nothing replaces it
+    assert events(conn) == []
+    p = partnership(conn, comp, ann, bea)
+    assert p["mutual"] and p["couples"] == []
+    c = cmd.enter_couple(conn, None, p["id"])  # a person decides: Bea (bronze) is tested, Ann supports
+    row = conn.execute("SELECT evaluated, made_by FROM event_entries WHERE id = ?", (c,)).fetchone()
+    assert tuple(row) == ("b", "organiser") and events(conn) == [("Bronze Medal Test 1", "bronze", 1)]
+    cmd.set_level(conn, None, ann, "bronze")  # a decision is never undone by the app, even though they now qualify by themselves
+    cmd.set_available(conn, None, ann, True)
+    assert len(events(conn)) == 1
+    with pytest.raises(cmd.MedalError, match="already entered"):
+        cmd.enter_couple(conn, None, p["id"])
 
 
 def test_every_command_in_a_failed_request_leaves_nothing_behind(ctx):

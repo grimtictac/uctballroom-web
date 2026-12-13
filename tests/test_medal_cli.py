@@ -17,16 +17,18 @@ def invoke(app, *args):
 def test_seeding_makes_the_members_and_a_realistic_set_of_entries_through_the_commands(app):
     r = invoke(app, "seed-medal-test")
     assert r.exit_code == 0, r.output
-    assert "Seeded 24 members, 23 entries and 9 events" in r.output
+    assert "Seeded 24 members, 23 entries and" in r.output
     with connection(app) as c:
         comp = q.competition(c)["id"]
         assert c.execute("SELECT COUNT(*) FROM users WHERE email LIKE '%@seed.invalid'").fetchone()[0] == 24
         parts = q.partnerships(c, comp)
         statuses = [p["status"] for p in parts]
-        assert statuses.count("Confirmed") == 7 and statuses.count("Pending") >= 6
+        assert statuses.count("Mutual") == 7 and statuses.count("One-way") >= 4
+        mutual_same_level = [p for p in parts if p["mutual"] and p["couples"]]
+        assert mutual_same_level and all(p["couples"][0]["made_by"] == "system" for p in mutual_same_level)  # the app made their events
+        assert c.execute("SELECT COUNT(*) FROM events").fetchone()[0] == len(mutual_same_level)
         assert len(q.unresolved_namings(c, comp)) == 1  # the near-miss name is only a suggestion
         assert c.execute("SELECT COUNT(*) FROM namings WHERE linked_by = 'matcher'").fetchone()[0] == 2  # the two identifiers
-        assert c.execute("SELECT COUNT(*) FROM event_entries").fetchone()[0] == 10
         roles = {r["id"]: r["role"] for r in c.execute("SELECT e.id, u.role FROM entries e JOIN users u ON u.id = e.user_id")}
         leads = {}
         for p in parts:
