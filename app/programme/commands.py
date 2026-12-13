@@ -1,6 +1,6 @@
 """What can be done to entries, partnerships and events. Each command checks its inputs, changes ordinary rows and records an audit action
 (app/audit.py) on the caller's connection, so the two commit or roll back together. None of them commits: the caller does. A refused
-command raises MedalError with a message that is fine to show.
+command raises ProgrammeError with a message that is fine to show.
 
 `actor` is the user who did it (an admin for now), or None for the system (the matcher, the seed command, and the events the app makes).
 
@@ -19,29 +19,29 @@ LEVEL_SLUGS = [slug for slug, _ in LEVELS]
 MAX_TEXT = 100
 
 
-class MedalError(Exception):
+class ProgrammeError(Exception):
     pass
 
 
 def _text(value, what):
     text = " ".join((value or "").split())
     if len(text) > MAX_TEXT:
-        raise MedalError(f"Please keep the {what} under {MAX_TEXT} characters.")
+        raise ProgrammeError(f"Please keep the {what} under {MAX_TEXT} characters.")
     if any(unicodedata.category(c).startswith("C") for c in text):
-        raise MedalError(f"The {what} has characters that cannot be used.")
+        raise ProgrammeError(f"The {what} has characters that cannot be used.")
     return text
 
 
 def _level(value):
     if value not in LEVEL_SLUGS:
-        raise MedalError("Choose one of the levels.")
+        raise ProgrammeError("Choose one of the levels.")
     return value
 
 
 def _entry(conn, entry_id, live=True):
     row = conn.execute("SELECT * FROM programme_entries WHERE id = ?", (entry_id,)).fetchone()
     if not row or (live and row["withdrawn"]):
-        raise MedalError("That entry does not exist or has been withdrawn.")
+        raise ProgrammeError("That entry does not exist or has been withdrawn.")
     return row
 
 
@@ -53,14 +53,14 @@ def _name(conn, entry_id):
 def _naming(conn, naming_id):
     row = conn.execute("SELECT * FROM programme_namings WHERE id = ?", (naming_id,)).fetchone()
     if not row:
-        raise MedalError("That naming does not exist any more.")
+        raise ProgrammeError("That naming does not exist any more.")
     return row
 
 
 def _event(conn, event_id):
     row = conn.execute("SELECT * FROM programme_events WHERE id = ?", (event_id,)).fetchone()
     if not row:
-        raise MedalError("That event does not exist.")
+        raise ProgrammeError("That event does not exist.")
     return row
 
 
@@ -69,7 +69,7 @@ def _couple(conn, event_entry_id):
         "SELECT ee.*, p.entry_a, p.entry_b, ev.name AS event_name FROM programme_event_entries ee JOIN programme_partnerships p ON p.id = ee.partnership_id "
         "JOIN programme_events ev ON ev.id = ee.event_id WHERE ee.id = ?", (event_entry_id,)).fetchone()
     if not row:
-        raise MedalError("That couple is not in an event.")
+        raise ProgrammeError("That couple is not in an event.")
     return row
 
 
@@ -87,12 +87,12 @@ def ensure_partnership(conn, comp_id, a, b):
 def create_event(conn, actor, comp_id, name, level=None, starts_at=None):
     name = _text(name, "name")
     if not name:
-        raise MedalError("Give the event a name.")
+        raise ProgrammeError("Give the event a name.")
     if level:
         _level(level)
     starts_at = _text(starts_at, "time") or None
     if conn.execute("SELECT 1 FROM programme_events WHERE programme_id = ? AND name = ?", (comp_id, name)).fetchone():
-        raise MedalError("There is already an event with that name.")
+        raise ProgrammeError("There is already an event with that name.")
     position = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM programme_events WHERE programme_id = ?", (comp_id,)).fetchone()[0]
     event_id = conn.execute("INSERT INTO programme_events (programme_id, name, level, starts_at, position) VALUES (?, ?, ?, ?, ?)",
                             (comp_id, name, level or None, starts_at, position)).lastrowid
@@ -104,12 +104,12 @@ def change_event(conn, actor, event_id, name, level=None, starts_at=None):
     event = _event(conn, event_id)
     name = _text(name, "name")
     if not name:
-        raise MedalError("Give the event a name.")
+        raise ProgrammeError("Give the event a name.")
     if level:
         _level(level)
     starts_at = _text(starts_at, "time") or None
     if conn.execute("SELECT 1 FROM programme_events WHERE programme_id = ? AND name = ? AND id != ?", (event["programme_id"], name, event_id)).fetchone():
-        raise MedalError("There is already an event with that name.")
+        raise ProgrammeError("There is already an event with that name.")
     conn.execute("UPDATE programme_events SET name = ?, level = ?, starts_at = ? WHERE id = ?", (name, level or None, starts_at, event_id))
     record_action(conn, "medal.event_changed", user_id=actor, target=("event", event_id), name=name, level=level or None, starts_at=starts_at)
 
@@ -118,9 +118,9 @@ def create_entry(conn, actor, comp_id, user_id, level=None):
     """Enter a member. The level defaults to the one on their account. A strong identifier match then links anything already typed for them."""
     user = queries.users_by_id(conn).get(user_id)
     if not user:
-        raise MedalError("There is no such member.")
+        raise ProgrammeError("There is no such member.")
     if conn.execute("SELECT 1 FROM programme_entries WHERE programme_id = ? AND user_id = ? AND withdrawn = 0", (comp_id, user_id)).fetchone():
-        raise MedalError("That member is already entered.")
+        raise ProgrammeError("That member is already entered.")
     level = _level(level or user["level"])
     conn.execute("DELETE FROM programme_entries WHERE programme_id = ? AND user_id = ? AND withdrawn = 1", (comp_id, user_id))  # coming back after withdrawing
     entry_id = conn.execute("INSERT INTO programme_entries (programme_id, user_id, level) VALUES (?, ?, ?)", (comp_id, user_id, level)).lastrowid
@@ -168,13 +168,13 @@ def name_partner(conn, actor, entry_id, text="", identifier="", target=None):
     if target is not None:
         other = _entry(conn, target)
         if other["id"] == entry_id or other["programme_id"] != entry["programme_id"]:
-            raise MedalError("Nobody can be their own partner." if other["id"] == entry_id else "That entry is in another competition.")
+            raise ProgrammeError("Nobody can be their own partner." if other["id"] == entry_id else "That entry is in another programme.")
         if conn.execute("SELECT 1 FROM programme_namings WHERE entry_id = ? AND target_entry_id = ?", (entry_id, target)).fetchone():
-            raise MedalError("They have already named that partner.")
+            raise ProgrammeError("They have already named that partner.")
     elif not text and not identifier:
-        raise MedalError("Give a name, or choose an entry.")
+        raise ProgrammeError("Give a name, or choose an entry.")
     elif identifier and not matching.normalise_identifier(identifier):
-        raise MedalError("That is not a student number, email address or phone number.")
+        raise ProgrammeError("That is not a student number, email address or phone number.")
     naming_id = conn.execute(
         "INSERT INTO programme_namings (entry_id, text, identifier, target_entry_id, linked_by) VALUES (?, ?, ?, ?, ?)",
         (entry_id, text, identifier, target, "chosen" if target is not None else "")).lastrowid
@@ -205,10 +205,10 @@ def change_partner(conn, actor, naming_id, text="", identifier="", target=None):
 def link_partner(conn, actor, naming_id, entry_id, by="organiser", evidence=""):
     n = _naming(conn, naming_id)
     if n["target_entry_id"] is not None:
-        raise MedalError("That name is already linked to an entry.")
+        raise ProgrammeError("That name is already linked to an entry.")
     namer, other = _entry(conn, n["entry_id"]), _entry(conn, entry_id)
     if other["id"] == namer["id"]:
-        raise MedalError("Nobody can be their own partner.")
+        raise ProgrammeError("Nobody can be their own partner.")
     conn.execute("UPDATE programme_namings SET target_entry_id = ?, linked_by = ?, evidence = ? WHERE id = ?", (entry_id, by, evidence, naming_id))
     ensure_partnership(conn, namer["programme_id"], namer["id"], entry_id)
     record_action(conn, "medal.partner_linked", user_id=actor, target=("entry", namer["id"]), member=_name(conn, namer["id"]),
@@ -250,10 +250,10 @@ def _evaluated_default(conn, partnership):
 
 def _check_evaluated(conn, partnership, who):
     if who not in ("both", "a", "b"):
-        raise MedalError("Choose both, or one of the two.")
+        raise ProgrammeError("Choose both, or one of the two.")
     ea, eb = _entry(conn, partnership["entry_a"]), _entry(conn, partnership["entry_b"])
     if who == "both" and ea["level"] != eb["level"]:
-        raise MedalError("Two people can only be tested together at the same level.")
+        raise ProgrammeError("Two people can only be tested together at the same level.")
 
 
 def _busy(conn, event_id, entries, ignore=None):
@@ -271,24 +271,24 @@ def enter_event(conn, actor, event_id, partnership_id, who=None, made_by="organi
     event = _event(conn, event_id)
     p = conn.execute("SELECT * FROM programme_partnerships WHERE id = ?", (partnership_id,)).fetchone()
     if not p:
-        raise MedalError("That partnership does not exist.")
+        raise ProgrammeError("That partnership does not exist.")
     a, b = _entry(conn, p["entry_a"]), _entry(conn, p["entry_b"])
     if event["programme_id"] != p["programme_id"]:
-        raise MedalError("That event is in another competition.")
+        raise ProgrammeError("That event is in another programme.")
     if next(x for x in queries.partnerships(conn, p["programme_id"]) if x["id"] == partnership_id)["status"] == "Ended":
-        raise MedalError("Nobody is naming each other any more, so they cannot be entered together.")
+        raise ProgrammeError("Nobody is naming each other any more, so they cannot be entered together.")
     who = who or _evaluated_default(conn, p)
     _check_evaluated(conn, p, who)
     busy = _busy(conn, event_id, (a["id"], b["id"]))
     if busy:
-        raise MedalError(f"{busy} is already in {event['name']} with someone.")
+        raise ProgrammeError(f"{busy} is already in {event['name']} with someone.")
     couple_id = conn.execute("INSERT INTO programme_event_entries (event_id, partnership_id, evaluated, made_by) VALUES (?, ?, ?, ?)",
         (event_id, partnership_id, who, made_by)).lastrowid
     for e in (a["id"], b["id"]):
         try:
             conn.execute("INSERT INTO programme_event_dancers (event_id, entry_id, event_entry_id) VALUES (?, ?, ?)", (event_id, e, couple_id))
         except sqlite3.IntegrityError:  # the database's own rule, behind the check above
-            raise MedalError(f"{_name(conn, e)} is already in {event['name']} with someone.") from None
+            raise ProgrammeError(f"{_name(conn, e)} is already in {event['name']} with someone.") from None
     record_action(conn, "medal.couple_entered", user_id=actor, target=("event", event_id), event=event["name"], member=_name(conn, a["id"]),
                   partner=_name(conn, b["id"]), evaluated=who)
     return couple_id
@@ -308,10 +308,10 @@ def move_to_event(conn, actor, couple_id, event_id):
     if event_id == c["event_id"]:
         return
     if event["programme_id"] != conn.execute("SELECT programme_id FROM programme_events WHERE id = ?", (c["event_id"],)).fetchone()[0]:
-        raise MedalError("That event is in another competition.")
+        raise ProgrammeError("That event is in another programme.")
     busy = _busy(conn, event_id, (c["entry_a"], c["entry_b"]))
     if busy:
-        raise MedalError(f"{busy} is already in {event['name']} with someone.")
+        raise ProgrammeError(f"{busy} is already in {event['name']} with someone.")
     conn.execute("UPDATE programme_event_entries SET event_id = ? WHERE id = ?", (event_id, couple_id))
     conn.execute("UPDATE programme_event_dancers SET event_id = ? WHERE event_entry_id = ?", (event_id, couple_id))
     record_action(conn, "medal.couple_moved", user_id=actor, target=("event", event_id), event=event["name"], was=c["event_name"],
@@ -371,10 +371,10 @@ def enter_couple(conn, actor, partnership_id, who=None):
     event for them, at the level of whoever is tested. `who` is 'a', 'b' or 'both'; by default the lower-level one."""
     p = conn.execute("SELECT * FROM programme_partnerships WHERE id = ?", (partnership_id,)).fetchone()
     if not p:
-        raise MedalError("That pair does not exist.")
+        raise ProgrammeError("That pair does not exist.")
     a, b = _entry(conn, p["entry_a"]), _entry(conn, p["entry_b"])
     if conn.execute("SELECT 1 FROM programme_event_entries WHERE partnership_id = ?", (partnership_id,)).fetchone():
-        raise MedalError("They are already entered.")
+        raise ProgrammeError("They are already entered.")
     who = who or rules.default_evaluated(a["level"], b["level"])
     _check_evaluated(conn, p, who)
     level = (b if who == "b" else a)["level"]

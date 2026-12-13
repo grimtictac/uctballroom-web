@@ -37,7 +37,7 @@ def _back(message="", ok=True):
 def _int(name):
     value = request.form.get(name, type=int)
     if value is None:
-        raise cmd.MedalError("Something was missing from that form.")
+        raise cmd.ProgrammeError("Something was missing from that form.")
     return value
 
 
@@ -47,14 +47,14 @@ def _do(action, done="Done."):
     try:
         action(conn)
         conn.commit()
-    except cmd.MedalError as e:
+    except cmd.ProgrammeError as e:
         conn.rollback()
         return _back(str(e), ok=False)
     return _back(done)
 
 
 def build(conn):
-    comp = queries.competition(conn)
+    comp = queries.programme(conn)
     cid = comp["id"]
     users = queries.users_by_id(conn)
     entry_rows = queries.entries(conn, cid)
@@ -102,7 +102,7 @@ def build(conn):
         audit.append({"ts": r["ts"], "who": r["full_name"] or "the system", "label": ACTION_TYPES.get(r["type"], (r["type"],))[0],
                       "text": describe(json.loads(r["detail"]) if r["detail"] else None)})
     entered = {e["user_id"] for e in live}
-    return {"competition": comp, "rows": rows, "queue": queue, "audit": audit, "live": live,
+    return {"programme": comp, "rows": rows, "queue": queue, "audit": audit, "live": live,
             "names": {e["id"]: name(e["id"]) for e in entry_rows}, "levels": LEVELS,
             "not_entered": sorted(((u["id"], u["full_name"]) for u in users.values() if u["id"] not in entered and u["full_name"]), key=lambda x: x[1].casefold())}
 
@@ -161,7 +161,7 @@ def medals_entry_page(entry_id):
 
 @bp.post("/admin/medals/entry")
 def medals_add_entry():
-    return _do(lambda c: cmd.create_entry(c, current_user.id, queries.competition(c)["id"], _int("user_id"), request.form.get("level") or None))
+    return _do(lambda c: cmd.create_entry(c, current_user.id, queries.programme(c)["id"], _int("user_id"), request.form.get("level") or None))
 
 
 @bp.post("/admin/medals/entry/<int:entry_id>")
@@ -176,7 +176,7 @@ def medals_entry(entry_id):
         elif what == "withdraw":
             cmd.withdraw(c, current_user.id, entry_id)
         else:
-            raise cmd.MedalError("Unknown action.")
+            raise cmd.ProgrammeError("Unknown action.")
     return _do(act)
 
 
@@ -217,7 +217,7 @@ def medals_event():
         if request.form.get("event_id", type=int):
             cmd.change_event(c, current_user.id, request.form.get("event_id", type=int), *args)
         else:
-            cmd.create_event(c, current_user.id, queries.competition(c)["id"], *args)
+            cmd.create_event(c, current_user.id, queries.programme(c)["id"], *args)
     return _do(act)
 
 
@@ -233,13 +233,13 @@ def medals_couple(couple_id):
         elif what == "remove":
             cmd.remove_from_event(c, current_user.id, couple_id)
         else:
-            raise cmd.MedalError("Unknown action.")
+            raise cmd.ProgrammeError("Unknown action.")
     return _do(act)
 
 
 def build_events(conn):
     """The events with their couples (a medal-test event has one), in time order, and the pairs waiting for an organiser's decision."""
-    comp = queries.competition(conn)
+    comp = queries.programme(conn)
     users = queries.users_by_id(conn)
     by_id = {e["id"]: e for e in queries.entries(conn, comp["id"])}
     name = lambda eid: users[by_id[eid]["user_id"]]["full_name"] if eid in by_id and by_id[eid]["user_id"] in users else "(deleted member)"
@@ -261,7 +261,7 @@ def build_events(conn):
     waiting = [{"id": p["id"], "a": name(p["a"]), "b": name(p["b"]), "a_level": level(p["a"]), "b_level": level(p["b"]),
                 "default": rules.default_evaluated(by_id[p["a"]]["level"], by_id[p["b"]]["level"])}
                for p in parts if p["mutual"] and not p["couples"]]
-    return {"competition": comp, "events": events, "waiting": waiting, "levels": LEVELS}
+    return {"programme": comp, "events": events, "waiting": waiting, "levels": LEVELS}
 
 
 @bp.get("/admin/medals/events")

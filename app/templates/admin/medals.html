@@ -5,7 +5,7 @@
 {% block scripts %}<script src="{{ asset('js/admin-medals.js') }}" defer></script>{% endblock %}
 {% block content %}
 <h1>Medal tests</h1>
-<p class="muted">Competition <strong>{{ competition.name }}</strong>. Every change here is recorded in the <a href="{{ url_for('admin.audit', type='group:medals') }}">audit</a>.
+<p class="muted">Programme <strong>{{ programme.name }}</strong>. Every change here is recorded in the <a href="{{ url_for('admin.audit', type='group:medals') }}">audit</a>.
   Export for the organisers: <a href="{{ url_for('admin.medals_export', what='entries') }}">entries</a> · <a href="{{ url_for('admin.medals_export', what='events') }}">events</a> (CSV).</p>
 {% if message %}<p class="{{ 'status' if ok else 'form-error' }}" role="status">{{ message }}</p>{% endif %}
 

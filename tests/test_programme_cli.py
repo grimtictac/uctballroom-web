@@ -19,7 +19,7 @@ def test_seeding_makes_the_members_and_a_realistic_set_of_entries_through_the_co
     assert r.exit_code == 0, r.output
     assert "Seeded 24 members, 23 entries and" in r.output
     with connection(app) as c:
-        comp = q.competition(c)["id"]
+        comp = q.programme(c)["id"]
         assert c.execute("SELECT COUNT(*) FROM users WHERE email LIKE '%@seed.invalid'").fetchone()[0] == 24
         parts = q.partnerships(c, comp)
         statuses = [p["status"] for p in parts]
@@ -66,7 +66,7 @@ def test_a_people_list_is_entered_and_a_name_that_fits_one_person_is_linked(app,
     assert r.exit_code == 0, r.output
     assert "Seeded 7 members" in r.output and "4 with a partner, 2 linked" in r.output
     with connection(app) as c:
-        comp = q.competition(c)["id"]
+        comp = q.programme(c)["id"]
         assert [u["email"] for u in c.execute("SELECT email FROM users WHERE email LIKE '%@example.com' ORDER BY id")] == [
             "sarah.d@example.com", "daniel@example.com", "sarah.k@example.com", "kieran@example.com", "marlo-rene@example.com", "paul@example.com",
             "shaun@example.com"]

@@ -1,13 +1,13 @@
-"""Reading: what the coordinator's screen and the commands need to know. Nothing here writes, except `competition` (which makes the one the
+"""Reading: what the coordinator's screen and the commands need to know. Nothing here writes, except `programme` (which makes the one the
 site is configured for the first time it is asked for)."""
 from flask import current_app
 
 KINDS = {"medal-test": "Medal test", "competition": "Competition", "intervarsity": "Intervarsity"}
 
 
-def competition(conn, slug=None):
-    """The competition this site works with (config MEDAL_COMPETITION, 'medal-test' by default), made on first use."""
-    slug = slug or current_app.config.get("MEDAL_COMPETITION", "medal-test")
+def programme(conn, slug=None):
+    """The programme this site works with (config PROGRAMME, 'medal-test' by default), made on first use."""
+    slug = slug or current_app.config.get("PROGRAMME", "medal-test")
     row = conn.execute("SELECT * FROM programmes WHERE slug = ?", (slug,)).fetchone()
     if not row:
         conn.execute("INSERT INTO programmes (slug, name) VALUES (?, ?)", (slug, slug.replace("-", " ").capitalize()))

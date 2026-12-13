@@ -68,7 +68,7 @@ def test_entering_a_member_shows_them_audited_with_who_did_it(app, admin, people
     html = enter(admin, people["ann"]).text
     assert "Ann Lee" in html and "Bronze" in html and "looking" in html
     [row] = query(app, "SELECT u.full_name AS who, a.type FROM actions a JOIN users u ON u.id = a.user_id WHERE a.type = 'medal.entry_created'")
-    assert row["who"] != "Ann Lee" and "Entered a member in the competition" in admin.get(URL).text  # the admin did it, and the page says so
+    assert row["who"] != "Ann Lee" and "Entered a member in the programme" in admin.get(URL).text  # the admin did it, and the page says so
     assert "already entered" in enter(admin, people["ann"]).text
 
 
@@ -156,7 +156,7 @@ def test_the_exports_are_csv_and_html_in_names_cannot_inject_a_formula_or_markup
     assert "'=HYPERLINK(1)" in admin.get(URL + "/export.csv?what=entries").text
     with connection(app) as c:
         c.execute("UPDATE users SET full_name = '<script>alert(1)</script>' WHERE id = ?", (people["kim"],))
-        cmd.create_entry(c, None, q.competition(c)["id"], people["kim"])
+        cmd.create_entry(c, None, q.programme(c)["id"], people["kim"])
     html = admin.get(URL).text
     assert "<script>alert(1)</script>" not in html and "&lt;script&gt;" in html
 

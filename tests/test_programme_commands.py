@@ -12,12 +12,12 @@ from tests.programme_helpers import connection, make_user
 
 @pytest.fixture
 def ctx(app):
-    """A competition with Ann (lead), Bea (follow), Cy (follow) and Dee (follow), all bronze and entered; yields (conn, comp id, entry ids)."""
+    """A programme with Ann (lead), Bea (follow), Cy (follow) and Dee (follow), all bronze and entered; yields (conn, comp id, entry ids)."""
     users = {n: make_user(app, n, role=r, phone=p, student=s) for n, r, p, s in (
         ("Ann Lee", "lead", "0821111111", "LEEANN001"), ("Bea Cox", "follow", "0822222222", "COXBEA001"),
         ("Cy Dunn", "follow", "0823333333", "DUNCYX001"), ("Dee Fox", "follow", "0824444444", "FOXDEE001"))}
     with connection(app) as conn, app.test_request_context():
-        comp = q.competition(conn)["id"]
+        comp = q.programme(conn)["id"]
         ids = {n: cmd.create_entry(conn, None, comp, uid) for n, uid in users.items()}
         yield conn, comp, ids
 
@@ -33,9 +33,9 @@ def partnership(conn, comp, a, b):
 
 def test_the_competition_is_made_once_from_the_config(app):
     with connection(app) as conn:
-        first = q.competition(conn)
-        assert q.competition(conn)["id"] == first["id"] and first["slug"] == "medal-test"
-        assert q.competition(conn, "intervarsity-2027")["id"] != first["id"]
+        first = q.programme(conn)
+        assert q.programme(conn)["id"] == first["id"] and first["slug"] == "medal-test"
+        assert q.programme(conn, "intervarsity-2027")["id"] != first["id"]
 
 
 def test_entering_a_member_takes_their_level_and_is_audited_and_not_twice(ctx):
@@ -43,9 +43,9 @@ def test_entering_a_member_takes_their_level_and_is_audited_and_not_twice(ctx):
     assert conn.execute("SELECT level, available, withdrawn FROM programme_entries WHERE id = ?", (ids["Ann Lee"],)).fetchone()[:] == ("bronze", 0, 0)
     assert audit(conn)[0] == ("medal.entry_created", {"member": "Ann Lee", "level": "bronze"})
     user = conn.execute("SELECT user_id FROM programme_entries WHERE id = ?", (ids["Ann Lee"],)).fetchone()[0]
-    with pytest.raises(cmd.MedalError, match="already entered"):
+    with pytest.raises(cmd.ProgrammeError, match="already entered"):
         cmd.create_entry(conn, None, comp, user)
-    with pytest.raises(cmd.MedalError, match="no such member"):
+    with pytest.raises(cmd.ProgrammeError, match="no such member"):
         cmd.create_entry(conn, None, comp, 9999)
 
 
@@ -65,9 +65,9 @@ def test_naming_an_entry_is_one_way_and_naming_back_at_the_same_level_makes_the_
     made = [(t, d) for t, d in audit(conn) if t in ("medal.event_created", "medal.couple_entered")]
     assert made[0] == ("medal.event_created", {"name": "Bronze Medal Test 1", "level": "bronze", "starts_at": None})
     assert conn.execute("SELECT user_id FROM actions WHERE type = 'medal.event_created'").fetchone()[0] is None  # the app made it, nobody confirmed
-    with pytest.raises(cmd.MedalError, match="already named"):
+    with pytest.raises(cmd.ProgrammeError, match="already named"):
         cmd.name_partner(conn, None, ann, target=bea)
-    with pytest.raises(cmd.MedalError, match="own partner"):
+    with pytest.raises(cmd.ProgrammeError, match="own partner"):
         cmd.name_partner(conn, None, ann, target=ann)
 
 
@@ -129,7 +129,7 @@ def test_an_organiser_links_a_weak_match_and_can_turn_one_down(ctx):
     assert (n, ids["Cy Dunn"]) in q.dismissed(conn, comp)
     cmd.link_partner(conn, None, n, ids["Bea Cox"])
     assert partnership(conn, comp, ids["Ann Lee"], ids["Bea Cox"])["status"] == "One-way"
-    with pytest.raises(cmd.MedalError, match="already linked"):
+    with pytest.raises(cmd.ProgrammeError, match="already linked"):
         cmd.link_partner(conn, None, n, ids["Cy Dunn"])
 
 
@@ -137,7 +137,7 @@ def test_bad_names_and_identifiers_are_refused(ctx):
     conn, _, ids = ctx
     for kw, msg in (({}, "Give a name"), ({"text": "x" * 101}, "under 100"), ({"text": "a\x00b"}, "cannot be used"),
                     ({"text": "Bea", "identifier": "nonsense"}, "not a student number")):
-        with pytest.raises(cmd.MedalError, match=msg):
+        with pytest.raises(cmd.ProgrammeError, match=msg):
             cmd.name_partner(conn, None, ids["Ann Lee"], **kw)
 
 
@@ -147,12 +147,12 @@ def test_level_availability_and_withdrawing(ctx):
     cmd.set_level(conn, None, ann, "gold")
     cmd.set_available(conn, None, ann, True)
     assert tuple(conn.execute("SELECT level, available FROM programme_entries WHERE id = ?", (ann,)).fetchone()) == ("gold", 1)
-    with pytest.raises(cmd.MedalError, match="levels"):
+    with pytest.raises(cmd.ProgrammeError, match="levels"):
         cmd.set_level(conn, None, ann, "made-up")
     cmd.name_partner(conn, None, ann, target=bea)
     cmd.withdraw(conn, None, bea)
     assert partnership(conn, comp, ann, bea)["status"] == "Ended"
-    with pytest.raises(cmd.MedalError, match="withdrawn"):
+    with pytest.raises(cmd.ProgrammeError, match="withdrawn"):
         cmd.set_level(conn, None, bea, "gold")
     assert ("medal.entry_withdrawn", {"member": "Bea Cox", "left_events": 0}) in audit(conn)
 
@@ -172,9 +172,9 @@ def test_events_are_made_with_optional_level_and_time_and_names_are_unique(ctx):
     e = cmd.create_event(conn, None, comp, "Beginner Medal Test 5", level="beginner", starts_at="10:30")
     assert tuple(conn.execute("SELECT name, level, starts_at FROM programme_events WHERE id = ?", (e,)).fetchone()) == ("Beginner Medal Test 5", "beginner", "10:30")
     assert conn.execute("SELECT starts_at FROM programme_events WHERE id = ?", (cmd.create_event(conn, None, comp, "Beginner Ballroom"),)).fetchone()[0] is None
-    with pytest.raises(cmd.MedalError, match="already an event"):
+    with pytest.raises(cmd.ProgrammeError, match="already an event"):
         cmd.create_event(conn, None, comp, "Beginner Medal Test 5")
-    with pytest.raises(cmd.MedalError, match="name"):
+    with pytest.raises(cmd.ProgrammeError, match="name"):
         cmd.create_event(conn, None, comp, "  ")
     cmd.change_event(conn, None, e, "Beginner Medal Test 5", level=None, starts_at="11:00")
     assert conn.execute("SELECT starts_at FROM programme_events WHERE id = ?", (e,)).fetchone()[0] == "11:00"
@@ -186,11 +186,11 @@ def test_a_dancer_is_in_an_event_with_one_partner_only_but_may_dance_another_eve
     ev1, ev2 = cmd.create_event(conn, None, comp, "Bronze Medal Test 1"), cmd.create_event(conn, None, comp, "Bronze Medal Test 2")
     ab, ac, cd = couple(conn, ids, "Ann Lee", "Bea Cox"), couple(conn, ids, "Ann Lee", "Cy Dunn"), couple(conn, ids, "Cy Dunn", "Dee Fox")
     cmd.enter_event(conn, None, ev1, ab)
-    with pytest.raises(cmd.MedalError, match="Ann Lee is already in Bronze Medal Test 1"):
+    with pytest.raises(cmd.ProgrammeError, match="Ann Lee is already in Bronze Medal Test 1"):
         cmd.enter_event(conn, None, ev1, ac)
     cmd.enter_event(conn, None, ev2, ac)  # a different partner in another event
     cmd.enter_event(conn, None, ev1, cd)  # Cy is free in event 1
-    with pytest.raises(cmd.MedalError, match="Cy Dunn is already in Bronze Medal Test 2"):
+    with pytest.raises(cmd.ProgrammeError, match="Cy Dunn is already in Bronze Medal Test 2"):
         cmd.enter_event(conn, None, ev2, cd)
     assert conn.execute("SELECT COUNT(*) FROM programme_event_dancers").fetchone()[0] == 6
     assert ("medal.couple_entered", {"event": "Bronze Medal Test 1", "member": "Ann Lee", "partner": "Bea Cox", "evaluated": "both"}) in audit(conn)
@@ -213,12 +213,12 @@ def test_who_is_tested_defaults_from_the_levels_and_both_needs_one_level(ctx):
     ac, ab = couple(conn, ids, "Ann Lee", "Cy Dunn"), couple(conn, ids, "Ann Lee", "Bea Cox")
     c = cmd.enter_event(conn, None, ev, ac)
     assert conn.execute("SELECT evaluated FROM programme_event_entries WHERE id = ?", (c,)).fetchone()[0] == "b"  # Cy (b, the higher id) is the beginner: tested, Ann supports
-    with pytest.raises(cmd.MedalError, match="same level"):
+    with pytest.raises(cmd.ProgrammeError, match="same level"):
         cmd.set_evaluated(conn, None, c, "both")
     cmd.set_evaluated(conn, None, c, "a")
     assert conn.execute("SELECT evaluated FROM programme_event_entries WHERE id = ?", (c,)).fetchone()[0] == "a"
     ev2 = cmd.create_event(conn, None, comp, "Other")
-    with pytest.raises(cmd.MedalError, match="same level"):
+    with pytest.raises(cmd.ProgrammeError, match="same level"):
         cmd.enter_event(conn, None, ev2, ac, "both")
     assert cmd.enter_event(conn, None, ev2, ab, "both")
 
@@ -229,7 +229,7 @@ def test_a_couple_can_be_moved_and_removed_and_a_move_cannot_double_book(ctx):
     ab, ac = couple(conn, ids, "Ann Lee", "Bea Cox"), couple(conn, ids, "Ann Lee", "Cy Dunn")
     c_ab = cmd.enter_event(conn, None, e1, ab)
     c_ac = cmd.enter_event(conn, None, e2, ac)
-    with pytest.raises(cmd.MedalError, match="Ann Lee is already in Two"):
+    with pytest.raises(cmd.ProgrammeError, match="Ann Lee is already in Two"):
         cmd.move_to_event(conn, None, c_ab, e2)
     cmd.remove_from_event(conn, None, c_ac)
     cmd.move_to_event(conn, None, c_ab, e2)
@@ -238,7 +238,7 @@ def test_a_couple_can_be_moved_and_removed_and_a_move_cannot_double_book(ctx):
     cmd.remove_from_event(conn, None, c_ab)
     assert conn.execute("SELECT COUNT(*) FROM programme_event_entries").fetchone()[0] == 0
     assert conn.execute("SELECT COUNT(*) FROM programme_event_dancers").fetchone()[0] == 0
-    with pytest.raises(cmd.MedalError, match="not in an event"):
+    with pytest.raises(cmd.ProgrammeError, match="not in an event"):
         cmd.remove_from_event(conn, None, c_ab)
 
 
@@ -248,7 +248,7 @@ def test_an_ended_pair_cannot_be_entered_by_hand(ctx):
     p = partnership(conn, comp, ids["Ann Lee"], ids["Bea Cox"])["id"]
     cmd.enter_event(conn, None, cmd.create_event(conn, None, comp, "One"), p)  # one-way is fine
     cmd.unname_partner(conn, None, n)
-    with pytest.raises(cmd.MedalError, match="cannot be entered together"):
+    with pytest.raises(cmd.ProgrammeError, match="cannot be entered together"):
         cmd.enter_event(conn, None, cmd.create_event(conn, None, comp, "Two"), p)
 
 
@@ -280,7 +280,7 @@ def test_changing_a_level_makes_or_takes_away_the_event_and_a_pair_at_two_levels
     cmd.set_level(conn, None, ann, "bronze")  # a decision is never undone by the app, even though they now qualify by themselves
     cmd.set_available(conn, None, ann, True)
     assert len(events(conn)) == 1
-    with pytest.raises(cmd.MedalError, match="already entered"):
+    with pytest.raises(cmd.ProgrammeError, match="already entered"):
         cmd.enter_couple(conn, None, p["id"])
 
 

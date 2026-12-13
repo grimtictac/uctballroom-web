@@ -64,8 +64,8 @@ ACTION_TYPES = {
     "admin.group_named": ("Named the dancers of a group", ("group_id", "names")),
     "admin.group_removed": ("Removed a group", ("group_id",)),
     "admin.photos_deleted": ("Deleted photos", ("ids",)),
-    # medal tests and competitions (app/medal); `member` and `partner` are names, `competition` a slug
-    "medal.entry_created": ("Entered a member in the competition", ("member", "level")),
+    # medal tests and competitions (app/programme); `member` and `partner` are names, `programme` a slug
+    "medal.entry_created": ("Entered a member in the programme", ("member", "level")),
     "medal.entry_level_changed": ("Changed an entry's level", ("member", "level", "was")),
     "medal.entry_available_set": ("Changed whether an entry is open to more partners", ("member", "available")),
     "medal.entry_withdrawn": ("Withdrew an entry", ("member", "left_events")),

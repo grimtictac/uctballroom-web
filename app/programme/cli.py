@@ -112,13 +112,13 @@ def seed_people(conn, cid, people):
 @click.command("seed-medal-test")
 @click.option("--people", "people_file", type=click.Path(dir_okay=False), help="A list of people to seed instead of the fake ones (default: data/seed-people.txt, if it exists).")
 @click.option("--admin", "dev_admin", is_flag=True, help="Also make admin@example.com the super admin (made if missing). Local testing only: refused when APP_ENV=production.")
-@click.option("--reset", is_flag=True, help="First remove the competition's events and entries and the fake members (emails ending @seed.invalid); real members stay.")
+@click.option("--reset", is_flag=True, help="First remove the programme's events and entries and the fake members (emails ending @seed.invalid); real members stay.")
 @with_appcontext
 def seed_medal_test_cmd(reset, people_file, dev_admin):
     """Make 24 fake members and enter 23 of them with partners; the pairs who name each other at one level get events by themselves. Leads dance with several followers: a beginner
     lead with three (three beginner events), an intermediate lead with three (two intermediate events and a beginner follower he supports in a
     beginner event), a bronze lead with two; a follower named by two leads; names typed before the person was entered (two are linked by
-    identifier when they are, one is only a near name for someone to decide); and people still looking. Refuses if the competition already has
+    identifier when they are, one is only a near name for someone to decide); and people still looking. Refuses if the programme already has
     entries (use --reset).
 
     With a people list (data/seed-people.txt, or --people FILE) it instead enters those people at their levels with the partner each one typed
@@ -128,7 +128,7 @@ def seed_medal_test_cmd(reset, people_file, dev_admin):
         make_dev_admin(conn)
         conn.commit()
         click.echo(f"{DEV_ADMIN_EMAIL} is the super admin.")
-    comp = queries.competition(conn)
+    comp = queries.programme(conn)
     path = Path(people_file) if people_file else default_people_file()
     people = read_people(path) if people_file or path.exists() else None
     if reset:
@@ -139,10 +139,10 @@ def seed_medal_test_cmd(reset, people_file, dev_admin):
             for name, *_ in people:
                 conn.execute("DELETE FROM users WHERE email = ?", (example_email(name, taken),))
         conn.commit()
-        comp = queries.competition(conn)
-        click.echo("Removed the competition's events and entries and the fake members. (The audit keeps its record.)")
+        comp = queries.programme(conn)
+        click.echo("Removed the programme's events and entries and the fake members. (The audit keeps its record.)")
     if conn.execute("SELECT 1 FROM programme_entries WHERE programme_id = ?", (comp["id"],)).fetchone():
-        raise click.ClickException(f"The competition '{comp['slug']}' already has entries: refusing to seed it twice (--reset starts again).")
+        raise click.ClickException(f"The programme '{comp['slug']}' already has entries: refusing to seed it twice (--reset starts again).")
     cid = comp["id"]
     if people:
         seed_people(conn, cid, people)
