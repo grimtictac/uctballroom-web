@@ -11,7 +11,7 @@ from flask.cli import with_appcontext
 from ..db import get_db
 from ..members import LEVELS, ROLES
 from . import commands as cmd
-from . import queries
+from . import matching, queries
 
 NAMES = ["Ayesha Khan", "Liam O'Connor", "Thandiwe Nkosi", "Pieter van der Merwe", "Zoë Fourie", "Sipho Mokoena", "Naledi Dlamini", "Jason Pillay",
          "Megan Botha", "Kagiso Molefe", "Anele Zulu", "Ruben Adams", "Chloe Naidoo", "Tshepo Mahlangu", "Hannah Cohen", "Mpho Sithole",
@@ -74,8 +74,9 @@ def example_email(name, taken):
 
 
 def seed_people(conn, cid, people):
-    """Make a member for each person, enter them at their level, and record each partner exactly as typed (no link: the matcher and the
-    queue deal with it). Returns the member emails."""
+    """Make a member for each person, enter them at their level, and record each partner as typed. This is test data, so a typed name that
+    fits exactly one entered person is linked straight away (linked_by 'seed'); one that fits several (two Sarahs) waits in the queue for
+    someone to decide. Returns the member emails."""
     taken, emails = set(), []
     for i, (name, level, role, partner) in enumerate(people):
         email = example_email(name, taken)
@@ -87,6 +88,12 @@ def seed_people(conn, cid, people):
         if partner:
             entry = conn.execute("SELECT e.id FROM entries e JOIN users u ON u.id = e.user_id WHERE u.email = ?", (email,)).fetchone()["id"]
             cmd.name_partner(conn, None, entry, text=partner)
+    users, live = queries.users_by_id(conn), queries.entries(conn, cid, live_only=True)
+    by_id, dismissed = {e["id"]: e for e in live}, queries.dismissed(conn, cid)
+    for naming in queries.unresolved_namings(conn, cid):
+        fits = matching.candidates(naming, by_id.get(naming["entry_id"]), live, users, dismissed)
+        if len(fits) == 1:
+            cmd.link_partner(conn, None, naming["id"], fits[0].entry_id, by="seed", evidence="test data")
     return emails
 
 
@@ -101,8 +108,8 @@ def seed_medal_test_cmd(reset, people_file):
     identifier when they are, one is only a near name for someone to decide); and people still looking. Refuses if the competition already has
     entries (use --reset).
 
-    With a people list (data/seed-people.txt, or --people FILE) it instead enters those people at their levels with the partner each one typed,
-    and makes no events or couples."""
+    With a people list (data/seed-people.txt, or --people FILE) it instead enters those people at their levels with the partner each one typed
+    (linked when the name fits one person), and makes no events or couples."""
     conn = get_db()
     comp = queries.competition(conn)
     path = Path(people_file) if people_file else default_people_file()
@@ -124,7 +131,8 @@ def seed_medal_test_cmd(reset, people_file):
         seed_people(conn, cid, people)
         conn.commit()
         typed = sum(1 for p in people if p[3])
-        click.echo(f"Seeded {len(people)} members and entries from {path} ({typed} with a partner as typed, none linked). Open /admin/medals/entries.")
+        linked = conn.execute("SELECT COUNT(*) FROM namings WHERE target_entry_id IS NOT NULL").fetchone()[0]
+        click.echo(f"Seeded {len(people)} members and entries from {path} ({typed} with a partner, {linked} linked, the rest waiting in the queue). Open /admin/medals/entries.")
         return
     users = seed_users(conn, 24)
     ident = {i: conn.execute("SELECT student_number, phone FROM users WHERE id = ?", (uid,)).fetchone() for i, uid in enumerate(users)}
