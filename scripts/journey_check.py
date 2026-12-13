@@ -75,7 +75,7 @@ def check(name, ok, detail=""):
 
 
 def last_visit():
-    rows = query(app, "SELECT detail FROM events WHERE action = 'visit.page' ORDER BY id DESC LIMIT 1")
+    rows = query(app, "SELECT detail FROM actions WHERE type = 'visit.page' ORDER BY id DESC LIMIT 1")
     return json.loads(rows[0]["detail"]) if rows else None
 
 

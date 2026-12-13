@@ -25,7 +25,7 @@ from flask_login import current_user
 from . import accounts, journeys_stats, people
 from . import activity as act
 from . import stats as counts
-from .audit import ACTIONS, GROUPS, describe, record_event, sast, when
+from .audit import ACTION_TYPES, GROUPS, describe, record_action, sast, when
 from .db import get_db
 from .gallery import queries
 from .gallery.routes import best_width, photo_url
@@ -67,7 +67,7 @@ def super_only(view):
 def alog(action, message, *args, target=None, **detail):
     """Log an admin action with who did it, and record it as an audit event (`action` is a code from app/audit.py)."""
     log.info("Admin %s " + message, current_user.id, *args)
-    record_event(get_db(), action, target=target, **detail)
+    record_action(get_db(), action, target=target, **detail)
     get_db().commit()
 
 
@@ -349,9 +349,9 @@ AUDIT_PAGE = 100
 @bp.get("/admin/audit")
 def audit():
     """What members and admins did, newest first: filter by member (as the actor, or what an admin did to them), by
-    action and by date (South African time). Events are never deleted (app/audit.py)."""
+    type and by date (South African time). Actions are never deleted (app/audit.py)."""
     member = (request.args.get("member") or "").strip()
-    action = request.args.get("action") or ""
+    kind = request.args.get("type") or ""
     since, until = request.args.get("from") or "", request.args.get("to") or ""
     before = request.args.get("before", type=int)
     where, args = [], []
@@ -360,13 +360,13 @@ def audit():
         ids = "SELECT id FROM users WHERE id = ? OR full_name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\'"
         where.append(f"(e.user_id IN ({ids}) OR (e.target_type = 'member' AND e.target_id IN ({ids})))")
         args += [int(member) if member.isdigit() else -1, like, like] * 2
-    if action.startswith("group:") and action[6:] in GROUPS:
-        codes = GROUPS[action[6:]][1]
-        where.append(f"e.action IN ({','.join('?' * len(codes))})")
+    if kind.startswith("group:") and kind[6:] in GROUPS:
+        codes = GROUPS[kind[6:]][1]
+        where.append(f"e.type IN ({','.join('?' * len(codes))})")
         args += codes
-    elif action in ACTIONS:
-        where.append("e.action = ?")
-        args.append(action)
+    elif kind in ACTION_TYPES:
+        where.append("e.type = ?")
+        args.append(kind)
     for value, clause in ((since, "e.ts >= datetime(?, '-2 hours')"), (until, "e.ts < datetime(?, '+1 day', '-2 hours')")):
         try:
             date.fromisoformat(value)  # a real date in South African time (stored as UTC); anything else is ignored
@@ -378,22 +378,22 @@ def audit():
         where.append("e.id < ?")
         args.append(before)
     rows = get_db().execute(
-        "SELECT e.*, u.full_name, u.email, t.full_name AS target_name FROM events e "
+        "SELECT e.*, u.full_name, u.email, t.full_name AS target_name FROM actions e "
         "LEFT JOIN users u ON u.id = e.user_id "
         "LEFT JOIN users t ON e.target_type = 'member' AND t.id = e.target_id "
         + ("WHERE " + " AND ".join(where) if where else "") + " ORDER BY e.id DESC LIMIT ?", [*args, AUDIT_PAGE + 1]).fetchall()
     more = len(rows) > AUDIT_PAGE
     rows = rows[:AUDIT_PAGE]
-    events = []
+    actions = []
     for r in rows:
         detail = json.loads(r["detail"]) if r["detail"] else None
         album = r["target_type"] == "album"  # an album target shows its name, so the detail need not repeat it
-        events.append({**dict(r), "when": when(r["ts"]), "label": ACTIONS.get(r["action"], (r["action"],))[0],
+        actions.append({**dict(r), "when": when(r["ts"]), "label": ACTION_TYPES.get(r["type"], (r["type"],))[0],
                        "album_name": ((detail or {}).get("album") or (detail or {}).get("page")) if album else None,
                        "text": describe(detail, skip=(("album", "page") if album else ())
-                                        + (("dwell", "viewer", "visit") if r["action"] == "visit.page" else ()))})
-    filters = {k: v for k, v in (("member", member), ("action", action), ("from", since), ("to", until)) if v}
-    return render_template("admin/audit.html", events=events, filters=filters, groups=GROUPS, actions=ACTIONS,
+                                        + (("dwell", "viewer", "visit") if r["type"] == "visit.page" else ()))})
+    filters = {k: v for k, v in (("member", member), ("type", kind), ("from", since), ("to", until)) if v}
+    return render_template("admin/audit.html", actions=actions, filters=filters, groups=GROUPS, types=ACTION_TYPES,
                            older=rows[-1]["id"] if more else None)
 
 

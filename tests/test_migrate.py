@@ -6,8 +6,8 @@ from app.migrate import migrate
 
 def test_applies_and_is_idempotent(tmp_path):
     conn = db.connect(str(tmp_path / "m.db"))
-    assert migrate(conn, "migrations") == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19]
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 19
+    assert migrate(conn, "migrations") == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20]
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 20
     assert migrate(conn, "migrations") == []
 
 
@@ -110,7 +110,7 @@ def test_adding_the_no_feature_mark_changes_no_existing_photo(tmp_path):
     mdir = tmp_path / "mig"
     mdir.mkdir()
     for f in sorted(Path("migrations").glob("0[01][0-9]_*.sql")):
-        if not f.name.startswith(("011_", "012_", "013_", "014_", "015_", "016_", "017_", "019_")):
+        if not f.name.startswith(("011_", "012_", "013_", "014_", "015_", "016_", "017_", "019_", "020_")):
             shutil.copy(f, mdir / f.name)
     conn = db.connect(str(tmp_path / "m.db"))
     assert migrate(conn, str(mdir)) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
@@ -123,4 +123,33 @@ def test_adding_the_no_feature_mark_changes_no_existing_photo(tmp_path):
     assert [tuple(r) for r in conn.execute("SELECT base_key, no_feature FROM photos ORDER BY id")] == [("k1", 0), ("k2", 0)]  # all featurable
     conn.execute("INSERT INTO photos (album_id, base_key, width, height) VALUES (1, 'k3', 10, 10)")
     assert conn.execute("SELECT no_feature FROM photos WHERE base_key = 'k3'").fetchone()[0] == 0  # new photos too
+    conn.close()
+
+
+def test_renaming_events_to_actions_keeps_every_row(tmp_path):
+    import shutil
+    from pathlib import Path
+
+    mdir = tmp_path / "mig"
+    mdir.mkdir()
+    for f in sorted(Path("migrations").glob("*.sql")):
+        if not f.name.startswith("020_"):
+            shutil.copy(f, mdir / f.name)
+    conn = db.connect(str(tmp_path / "m.db"))
+    migrate(conn, str(mdir))
+    conn.execute("INSERT INTO users (email) VALUES ('a@example.com')")
+    conn.execute("INSERT INTO events (ts, user_id, action, target_type, target_id, detail) "
+                 "VALUES ('2026-12-01 10:00:00', 1, 'photo.liked', 'photo', 3, '{\"album\": \"x\"}')")
+    conn.commit()
+
+    shutil.copy(Path("migrations/020_rename_events_to_actions.sql"), mdir)
+    assert migrate(conn, str(mdir)) == [20]
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert "actions" in tables and "events" not in tables
+    assert [tuple(r) for r in conn.execute("SELECT ts, user_id, type, target_type, target_id, detail FROM actions")] == [
+        ("2026-12-01 10:00:00", 1, "photo.liked", "photo", 3, '{"album": "x"}')]
+    indexes = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+    assert {"idx_actions_ts", "idx_actions_user", "idx_actions_type"} <= indexes and not any(i.startswith("idx_events") for i in indexes)
+    conn.execute("DELETE FROM users WHERE id = 1")  # the member link still sets the user to NULL
+    assert conn.execute("SELECT user_id FROM actions").fetchone()[0] is None
     conn.close()

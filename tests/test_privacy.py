@@ -81,7 +81,7 @@ def test_the_answer_is_stored_with_the_date_and_recorded(app, client, sent):
     join(client, featured_ok="yes")
     row = query(app, "SELECT featured_ok, featured_ok_at FROM users")[0]
     assert row["featured_ok"] == 1 and re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", row["featured_ok_at"])
-    ev = query(app, "SELECT user_id, detail FROM events WHERE action = 'member.featured_choice'")
+    ev = query(app, "SELECT user_id, detail FROM actions WHERE type = 'member.featured_choice'")
     assert [(e["user_id"], e["detail"]) for e in ev] == [(1, '{"answer": "yes", "where": "join"}')]
 
 
@@ -113,7 +113,7 @@ def test_a_member_can_answer_or_change_it_on_their_details_page(app, client, sen
     details(client, featured_ok="yes")
     assert query(app, "SELECT featured_ok FROM users")[0][0] == 1
     details(client, featured_ok="yes")  # no change: not recorded again
-    answers = [e["detail"] for e in query(app, "SELECT detail FROM events WHERE action = 'member.featured_choice' ORDER BY id")]
+    answers = [e["detail"] for e in query(app, "SELECT detail FROM actions WHERE type = 'member.featured_choice' ORDER BY id")]
     assert answers == ['{"answer": "yes", "where": "join"}', '{"answer": "no", "where": "details"}', '{"answer": "yes", "where": "details"}']
     assert details(client, featured_ok="maybe").status_code == 400 and query(app, "SELECT featured_ok FROM users")[0][0] == 1
 

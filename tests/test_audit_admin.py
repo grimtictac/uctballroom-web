@@ -8,7 +8,7 @@ from fakes import FakeClient
 from members_helpers import csrf_of, join, png, query
 from test_admin import make_album, post, sign_in, token
 
-from app.audit import ACTIONS
+from app.audit import ACTION_TYPES
 from app.storage import Storage
 
 
@@ -21,8 +21,8 @@ def site(app):
 
 
 def events(app, prefix=""):
-    rows = query(app, "SELECT * FROM events WHERE action LIKE ? ORDER BY id", prefix + "%")
-    return [(r["action"], r["user_id"], r["target_type"], r["target_id"], json.loads(r["detail"]) if r["detail"] else None)
+    rows = query(app, "SELECT * FROM actions WHERE type LIKE ? ORDER BY id", prefix + "%")
+    return [(r["type"], r["user_id"], r["target_type"], r["target_id"], json.loads(r["detail"]) if r["detail"] else None)
             for r in rows]
 
 
@@ -150,6 +150,6 @@ def test_every_action_code_in_the_code_is_known_and_every_known_one_is_used():
     for path in Path("app").rglob("*.py"):
         if path.name == "audit.py":
             continue
-        used |= set(re.findall(r'(?:record_event|record_view|alog)\([^"\n]*"([a-z_]+\.[a-z_]+)"', path.read_text()))
-    assert used <= set(ACTIONS), sorted(used - set(ACTIONS))
-    assert set(ACTIONS) <= used, sorted(set(ACTIONS) - used)  # a listed action nothing records is a gap
+        used |= set(re.findall(r'(?:record_action|record_view|alog)\([^"\n]*"([a-z_]+\.[a-z_]+)"', path.read_text()))
+    assert used <= set(ACTION_TYPES), sorted(used - set(ACTION_TYPES))
+    assert set(ACTION_TYPES) <= used, sorted(set(ACTION_TYPES) - used)  # a listed action nothing records is a gap
