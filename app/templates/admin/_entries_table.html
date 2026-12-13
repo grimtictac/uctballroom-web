@@ -1,0 +1,24 @@
+{% from "admin/_medal_macros.html" import csrf, level_select, partner_fields with context %}
+{% macro th(key, label) %}{% if sort_links %}<th aria-sort="{{ ('descending' if sort_dir == 'desc' else 'ascending') if sort_key == key else 'none' }}"><a class="sort-link" href="{{ sort_links[key] }}" hx-get="{{ sort_links[key] }}" hx-target="#entries-area" hx-push-url="true">{{ label }}{% if sort_key == key %} {{ '▼' if sort_dir == 'desc' else '▲' }}{% endif %}</a></th>{% else %}<th>{{ label }}</th>{% endif %}{% endmacro %}
+<div class="audit-scroll entries"><table class="audit-table entries-table">
+  <colgroup><col style="width:15%"><col style="width:9%"><col style="width:6%"><col style="width:9%"><col><col style="width:7%"></colgroup>
+  <thead><tr>{{ th("name", "Name") }}{{ th("level", "Level") }}{{ th("role", "Role") }}{{ th("status", "Status") }}<th>Partners they named</th><th>Actions</th></tr></thead><tbody>
+  {% for r in rows %}
+  <tr{% if r.entry.withdrawn %} class="muted"{% endif %}>
+    <td>{{ r.name }}{% if r.entry.available and not r.entry.withdrawn %} <small>(open to more partners)</small>{% endif %}</td>
+    <td>{{ r.level }}</td><td>{{ r.role }}</td><td>{{ r.status }}</td>
+    <td>{% for p in r.partners %}
+      <div class="partner-row"><span class="partner-who">{{ p.label }}{% if not p.linked %}{% if p.identifier %} <small>({{ p.identifier }})</small>{% endif %}{% endif %} <small>· {{ p.status }}</small>
+        {% for c in p.couples %}<small>· <strong>{{ c.event_name }}</strong></small>{% endfor %}</span>
+        <span class="partner-confirm">{% if p.linked and p.status == 'Pending' %}<form method="post" action="{{ url_for('admin.medals_confirm') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="a" value="{{ r.entry.id }}"><input type="hidden" name="b" value="{{ p.other }}"><button class="btn btn--small" type="submit">Confirm</button></form>{% endif %}</span>
+        <details class="inline-details"><summary>Change</summary><div class="panel">
+          <form method="post" action="{{ url_for('admin.medals_partner') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="naming_id" value="{{ p.naming }}">{{ partner_fields() }}<button class="btn btn--small" type="submit">Replace</button></form>
+          <form method="post" action="{{ url_for('admin.medals_unname') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="naming_id" value="{{ p.naming }}"><button class="btn btn--small" type="submit">Remove</button></form></div></details>
+      </div>{% else %}<span class="muted">none</span>{% endfor %}
+      {% for n in r.named_by %}<div class="muted"><small>named by {{ n.label }} · {{ n.status }}</small></div>{% endfor %}</td>
+    <td>{% if not r.entry.withdrawn %}<details class="inline-details"><summary>Edit</summary><div class="panel">
+      <form method="post" action="{{ url_for('admin.medals_partner') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="entry_id" value="{{ r.entry.id }}">{{ partner_fields() }}<button class="btn btn--small" type="submit">Add a partner</button></form>
+      <form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="level">{{ level_select(r.entry.level) }}<button class="btn btn--small" type="submit">Set level</button></form>
+      <form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="available"><input type="hidden" name="available" value="{{ 0 if r.entry.available else 1 }}"><button class="btn btn--small" type="submit">{{ 'Not open to more' if r.entry.available else 'Open to more partners' }}</button></form>
+      <form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form" onsubmit="return confirm('Withdraw {{ r.name }}?')">{{ csrf() }}<input type="hidden" name="do" value="withdraw"><button class="btn btn--small" type="submit">Withdraw</button></form></div></details>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">Nobody is entered yet.</td></tr>{% endfor %}</tbody></table></div>

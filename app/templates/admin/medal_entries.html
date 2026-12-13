@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Medal entries · UCT Ballroom{% endblock %}
+{% block page_class %} page--wide{% endblock %}
+{% block scripts %}<script src="{{ asset('js/admin-medals.js') }}" defer></script>{% endblock %}
+{% block content %}
+<h1>Medal entries</h1>
+<p class="muted">Search, filter and sort the entries. <a href="{{ url_for('admin.medals') }}">Back to the medal tests page</a> ·
+  <a href="{{ url_for('admin.medals_export', what='entries') }}">Export (CSV)</a></p>
+{% if message %}<p class="{{ 'status' if ok else 'form-error' }}" role="status">{{ message }}</p>{% endif %}
+<form id="filters" class="filters" method="get" action="{{ url_for('admin.medals_entries') }}"
+      hx-get="{{ url_for('admin.medals_entries') }}" hx-target="#entries-area" hx-push-url="true"
+      hx-trigger="submit, change, input changed delay:300ms from:find [name=q]">
+  <input type="search" name="q" value="{{ f.q }}" placeholder="Search names" autocomplete="off" aria-label="Search names">
+  <select name="level" aria-label="Level"><option value="">Any level</option>{% for slug, label in levels %}<option value="{{ slug }}"{% if f.level == slug %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <select name="role" aria-label="Role"><option value="">Any role</option>{% for slug, label in roles %}<option value="{{ slug }}"{% if f.role == slug %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <select name="status" aria-label="Status"><option value="">Any status</option>{% for s in statuses %}<option value="{{ s }}"{% if f.status == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  <span id="sort-state"><input type="hidden" name="sort" value="{{ sort_key }}"><input type="hidden" name="dir" value="{{ sort_dir }}"></span>
+  <a href="{{ url_for('admin.medals_entries') }}">Clear</a>
+</form>
+<div id="entries-area">{% include "admin/_entries_results.html" %}</div>
+{% endblock %}

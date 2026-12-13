@@ -1,0 +1,3 @@
+<p class="muted">{% if rows | length == total %}{{ total }} entries{% else %}Showing {{ rows | length }} of {{ total }} entries{% endif %}.</p>
+{% include "admin/_entries_table.html" %}
+{% if oob %}<div id="sort-state" hx-swap-oob="true"><input type="hidden" name="sort" value="{{ sort_key }}"><input type="hidden" name="dir" value="{{ sort_dir }}"></div>{% endif %}

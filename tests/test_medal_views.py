@@ -150,3 +150,41 @@ def test_the_exports_are_csv_and_html_in_names_cannot_inject_a_formula_or_markup
         cmd.create_entry(c, None, q.competition(c)["id"], people["kim"])
     html = admin.get(URL).text
     assert "<script>alert(1)</script>" not in html and "&lt;script&gt;" in html
+
+
+# ---- /admin/medals/entries: search, filter, sort (htmx) --------------------------------------------------------------
+
+def names_in(html):
+    return re.findall(r"<tr[^>]*>\s*<td>([A-Z][a-z]+ [A-Z][a-z]+)", html)
+
+
+def test_the_entries_page_filters_sorts_and_swaps_just_the_table(app, admin, people):
+    for who in ("ann", "jon", "kim"):
+        enter(admin, people[who])
+    page = admin.get(URL + "/entries")
+    assert names_in(page.text) == ["Ann Lee", "Jon Smith", "Kim Park"] and 'id="filters"' in page.text
+    assert names_in(admin.get(URL + "/entries?q=smi").text) == ["Jon Smith"]
+    assert names_in(admin.get(URL + "/entries?role=follow").text) == ["Ann Lee", "Kim Park"]
+    assert names_in(admin.get(URL + "/entries?level=silver").text) == ["Kim Park"]
+    assert names_in(admin.get(URL + "/entries?status=Confirmed").text) == []
+    assert names_in(admin.get(URL + "/entries?sort=name&dir=desc").text) == ["Kim Park", "Jon Smith", "Ann Lee"]
+    assert names_in(admin.get(URL + "/entries?sort=nonsense&q=%25").text) == []  # no wildcard surprises, a bad sort is ignored
+    swapped = admin.get(URL + "/entries?q=ann", headers={"HX-Request": "true"}).text
+    assert "<html" not in swapped and names_in(swapped) == ["Ann Lee"] and 'id="sort-state"' in swapped
+
+
+def test_a_form_on_the_entries_page_comes_back_to_it_with_the_filters(app, admin, people):
+    enter(admin, people["ann"])
+    entry = entry_ids(app)["Ann Lee"]
+    back = URL + "/entries?q=ann&level=bronze"
+    r = admin.post(URL + f"/entry/{entry}", data={"csrf": csrf(admin), "do": "available", "available": "1", "back": back})
+    assert r.status_code == 302 and r.headers["Location"].startswith(back + "&msg=")
+    r = admin.post(URL + f"/entry/{entry}", data={"csrf": csrf(admin), "do": "available", "available": "1", "back": "https://evil.example/"})
+    assert r.headers["Location"].startswith(URL + "?msg=")  # only the medal pages are allowed
+    r = admin.post(URL + f"/entry/{entry}", data={"csrf": csrf(admin), "do": "available", "available": "1", "back": "/admin/medals//evil.example"})
+    assert r.headers["Location"].startswith(URL + "?msg=")
+    assert f'name="back" value="{URL}/entries?q=ann"' in admin.get(URL + "/entries?q=ann").text
+
+
+def test_only_admins_see_the_entries_page(app, client, people):
+    assert client.get(URL + "/entries").status_code == 404

@@ -6,7 +6,7 @@ again with what happened. A refused command rolls back and says why.
 import csv
 import io
 import json
-from urllib.parse import urlencode
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from flask import Response, redirect, render_template, request, url_for
 from flask_login import current_user
@@ -24,7 +24,15 @@ TESTED = {"both": "both tested", "a": "tested", "b": "tested"}
 
 
 def _back(message="", ok=True):
-    return redirect(url_for("admin.medals") + ("?" + urlencode({"msg": message, "ok": int(ok)}) if message else ""))
+    """Back to the page the form was on (`back`, one of the medal pages with its filters), saying what happened."""
+    target = request.form.get("back", "")
+    if not target.startswith("/admin/medals") or "//" in target or "\\" in target:
+        target = url_for("admin.medals")
+    parts = urlsplit(target)
+    query = [(k, v) for k, v in parse_qsl(parts.query) if k not in ("msg", "ok")]
+    if message:
+        query += [("msg", message), ("ok", str(int(ok)))]
+    return redirect(parts.path + ("?" + urlencode(query) if query else ""))
 
 
 def _int(name):
@@ -71,6 +79,7 @@ def build(conn):
         named_me = [p for p in parts if e["id"] in (p["a"], p["b"]) and e["id"] not in p["named_by"] and p["named_by"]]
         rows.append({"entry": e, "name": name(e["id"]), "level": LEVEL_LABEL.get(e["level"], e["level"]),
                      "role": ROLE_LABEL.get(users[e["user_id"]]["role"], "") if e["user_id"] in users else "",
+                     "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "",
                      "status": queries.entry_status(e, parts), "partners": mine,
                      "named_by": [{"label": name(p["a"] if p["b"] == e["id"] else p["b"]), "other": p["a"] if p["b"] == e["id"] else p["b"],
                                    "status": p["status"], "confirmed": p["confirmed"]} for p in named_me]})
@@ -112,6 +121,41 @@ def build(conn):
 @bp.get("/admin/medals")
 def medals():
     return render_template("admin/medals.html", message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1", sast=sast, **build(get_db()))
+
+
+STATUSES = ("Seeking", "Pending", "Confirmed", "Withdrawn")
+LEVEL_ORDER = {slug: i for i, (slug, _) in enumerate(LEVELS)}
+SORT_KEYS = {"name": lambda r: r["name"].casefold(), "level": lambda r: (LEVEL_ORDER.get(r["entry"]["level"], 99), r["name"].casefold()),
+             "role": lambda r: (r["role"], r["name"].casefold()), "status": lambda r: (STATUSES.index(r["status"]), r["name"].casefold())}
+
+
+@bp.get("/admin/medals/entries")
+def medals_entries():
+    """The entries table on its own, to search, filter and sort (htmx swaps just the table; the URL keeps the choices)."""
+    data = build(get_db())
+    f = {k: request.args.get(k, "").strip() for k in ("q", "level", "status", "role")}
+    key = request.args.get("sort") if request.args.get("sort") in SORT_KEYS else ""
+    direction = "desc" if request.args.get("dir") == "desc" else "asc"
+    rows = data["rows"]
+    if f["q"]:
+        needle = f["q"].casefold()
+        rows = [r for r in rows if needle in r["name"].casefold() or any(needle in p["label"].casefold() for p in r["partners"])]
+    if f["level"]:
+        rows = [r for r in rows if r["entry"]["level"] == f["level"]]
+    if f["status"]:
+        rows = [r for r in rows if r["status"] == f["status"]]
+    if f["role"]:
+        rows = [r for r in rows if r["role_slug"] == f["role"]]
+    if key:
+        rows = sorted(rows, key=SORT_KEYS[key], reverse=direction == "desc")
+    keep = {k: v for k, v in f.items() if v}
+    links = {k: url_for("admin.medals_entries", **keep, sort=k, dir="desc" if key == k and direction == "asc" else "asc") for k in SORT_KEYS}
+    back = request.full_path.rstrip("?")
+    data.update(rows=rows, total=len(data["rows"]), f=f, statuses=STATUSES, roles=ROLES, sort_links=links, sort_key=key, sort_dir=direction,
+                back=back, message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1")
+    if request.headers.get("HX-Request"):
+        return render_template("admin/_entries_results.html", oob=True, **data)
+    return render_template("admin/medal_entries.html", oob=False, **data)
 
 
 @bp.post("/admin/medals/entry")
