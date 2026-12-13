@@ -1,6 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Medal tests · UCT Ballroom{% endblock %}
-{% block page_class %} page--wide{% endblock %}
+{% block title %}Medal tests · UCT Ballroom<script>
+// Change/Edit panels float over the page; close them on a click elsewhere or Esc.
+document.addEventListener("click", e => document.querySelectorAll("details.inline-details[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("details.inline-details[open]").forEach(d => d.open = false); });
+</script>
+{% endblock %}
+{% block page_class %} page--wide<script>
+// Change/Edit panels float over the page; close them on a click elsewhere or Esc.
+document.addEventListener("click", e => document.querySelectorAll("details.inline-details[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("details.inline-details[open]").forEach(d => d.open = false); });
+</script>
+{% endblock %}
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
 {% macro level_select(current, name='level', blank=False) %}<select name="{{ name }}">{% if blank %}<option value="">Any level</option>{% endif %}{% for slug, label in levels %}<option value="{{ slug }}"{% if slug == current %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endmacro %}
 {% macro partner_fields() %}
@@ -33,27 +43,27 @@
 {% else %}<p class="muted">Every named partner is matched to an entry.</p>{% endif %}
 
 <h2>Entries ({{ live | length }})</h2>
-<div class="audit-scroll"><table class="audit-table">
+<div class="audit-scroll entries"><table class="audit-table entries-table">
+  <colgroup><col style="width:15%"><col style="width:9%"><col style="width:6%"><col style="width:9%"><col><col style="width:7%"></colgroup>
   <thead><tr><th>Name</th><th>Level</th><th>Role</th><th>Status</th><th>Partners they named</th><th>Actions</th></tr></thead><tbody>
   {% for r in rows %}
   <tr{% if r.entry.withdrawn %} class="muted"{% endif %}>
     <td>{{ r.name }}{% if r.entry.available and not r.entry.withdrawn %} <small>(open to more partners)</small>{% endif %}</td>
     <td>{{ r.level }}</td><td>{{ r.role }}</td><td>{{ r.status }}</td>
     <td>{% for p in r.partners %}
-      <div class="partner-row"><span>{{ p.label }}{% if not p.linked %}{% if p.identifier %} <small>({{ p.identifier }})</small>{% endif %}{% endif %} <small>· {{ p.status }}</small>
+      <div class="partner-row"><span class="partner-who">{{ p.label }}{% if not p.linked %}{% if p.identifier %} <small>({{ p.identifier }})</small>{% endif %}{% endif %} <small>· {{ p.status }}</small>
         {% for c in p.couples %}<small>· <strong>{{ c.event_name }}</strong></small>{% endfor %}</span>
-        {% if p.linked and p.status == 'Pending' %}
-        <form method="post" action="{{ url_for('admin.medals_confirm') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="a" value="{{ r.entry.id }}"><input type="hidden" name="b" value="{{ p.other }}"><button class="btn btn--small" type="submit">Confirm</button></form>{% endif %}
-        <details class="inline-details"><summary>Change</summary>
+        <span class="partner-confirm">{% if p.linked and p.status == 'Pending' %}<form method="post" action="{{ url_for('admin.medals_confirm') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="a" value="{{ r.entry.id }}"><input type="hidden" name="b" value="{{ p.other }}"><button class="btn btn--small" type="submit">Confirm</button></form>{% endif %}</span>
+        <details class="inline-details"><summary>Change</summary><div class="panel">
           <form method="post" action="{{ url_for('admin.medals_partner') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="naming_id" value="{{ p.naming }}">{{ partner_fields() }}<button class="btn btn--small" type="submit">Replace</button></form>
-          <form method="post" action="{{ url_for('admin.medals_unname') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="naming_id" value="{{ p.naming }}"><button class="btn btn--small" type="submit">Remove</button></form></details>
+          <form method="post" action="{{ url_for('admin.medals_unname') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="naming_id" value="{{ p.naming }}"><button class="btn btn--small" type="submit">Remove</button></form></div></details>
       </div>{% else %}<span class="muted">none</span>{% endfor %}
       {% for n in r.named_by %}<div class="muted"><small>named by {{ n.label }} · {{ n.status }}</small></div>{% endfor %}</td>
-    <td>{% if not r.entry.withdrawn %}<details class="inline-details"><summary>Edit</summary>
+    <td>{% if not r.entry.withdrawn %}<details class="inline-details"><summary>Edit</summary><div class="panel">
       <form method="post" action="{{ url_for('admin.medals_partner') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="entry_id" value="{{ r.entry.id }}">{{ partner_fields() }}<button class="btn btn--small" type="submit">Add a partner</button></form>
       <form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="level">{{ level_select(r.entry.level) }}<button class="btn btn--small" type="submit">Set level</button></form>
       <form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="available"><input type="hidden" name="available" value="{{ 0 if r.entry.available else 1 }}"><button class="btn btn--small" type="submit">{{ 'Not open to more' if r.entry.available else 'Open to more partners' }}</button></form>
-      <form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form" onsubmit="return confirm('Withdraw {{ r.name }}?')">{{ csrf() }}<input type="hidden" name="do" value="withdraw"><button class="btn btn--small" type="submit">Withdraw</button></form></details>{% endif %}</td></tr>
+      <form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form" onsubmit="return confirm('Withdraw {{ r.name }}?')">{{ csrf() }}<input type="hidden" name="do" value="withdraw"><button class="btn btn--small" type="submit">Withdraw</button></form></div></details>{% endif %}</td></tr>
   {% else %}<tr><td colspan="6" class="muted">Nobody is entered yet.</td></tr>{% endfor %}</tbody></table></div>
 
 <h3>Enter a member</h3>
@@ -69,19 +79,19 @@
 {% for e in events %}
 <h3>{{ e.event.name }}{% if e.event.level %} <small class="muted">· {{ e.event.level }}</small>{% endif %}{% if e.event.starts_at %} <small class="muted">· {{ e.event.starts_at }}</small>{% endif %}</h3>
 <ul>{% for c in e.couples %}<li>{{ c.a }} &amp; {{ c.b }} · tested: {{ c.tested }} · {{ c.status }}{% if c.mismatch %} <span class="form-error">both tested, but not the same level</span>{% endif %}
-  <details class="inline-details"><summary>Change</summary>
+  <details class="inline-details"><summary>Change</summary><div class="panel">
     <form method="post" action="{{ url_for('admin.medals_couple', couple_id=c.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="evaluated">
       <select name="who"><option value="both"{% if c.evaluated == 'both' %} selected{% endif %}>Both are tested</option><option value="a"{% if c.evaluated == 'a' %} selected{% endif %}>{{ c.a }} only is tested</option><option value="b"{% if c.evaluated == 'b' %} selected{% endif %}>{{ c.b }} only is tested</option></select><button class="btn btn--small" type="submit">Set</button></form>
     <form method="post" action="{{ url_for('admin.medals_couple', couple_id=c.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="move">
       <select name="event_id">{% for o in events if o.event.id != e.event.id %}<option value="{{ o.event.id }}">{{ o.event.name }}</option>{% endfor %}</select><button class="btn btn--small" type="submit">Move to this event</button></form>
-    <form method="post" action="{{ url_for('admin.medals_couple', couple_id=c.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="remove"><button class="btn btn--small" type="submit">Take out of the event</button></form></details></li>
+    <form method="post" action="{{ url_for('admin.medals_couple', couple_id=c.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="remove"><button class="btn btn--small" type="submit">Take out of the event</button></form></div></details></li>
 {% else %}<li class="muted">Nobody yet.</li>{% endfor %}</ul>
 {% if pickable %}
 <form method="post" action="{{ url_for('admin.medals_enter') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="event_id" value="{{ e.event.id }}">
   <select name="partnership_id">{% for p in pickable %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}</select><button class="btn btn--small" type="submit">Enter a couple</button></form>{% endif %}
-<details class="inline-details"><summary>Rename or retime this event</summary>
+<details class="inline-details"><summary>Rename or retime this event</summary><div class="panel">
   <form method="post" action="{{ url_for('admin.medals_event') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="event_id" value="{{ e.event.id }}">
-    <input name="name" value="{{ e.event.name }}" maxlength="100"> {{ level_select(e.event.level, blank=True) }} <input name="starts_at" value="{{ e.event.starts_at or '' }}" placeholder="Time (optional)" maxlength="100"><button class="btn btn--small" type="submit">Save</button></form></details>
+    <input name="name" value="{{ e.event.name }}" maxlength="100"> {{ level_select(e.event.level, blank=True) }} <input name="starts_at" value="{{ e.event.starts_at or '' }}" placeholder="Time (optional)" maxlength="100"><button class="btn btn--small" type="submit">Save</button></form></div></details>
 {% else %}<p class="muted">No events yet.</p>{% endfor %}
 <h3>New event</h3>
 <form method="post" action="{{ url_for('admin.medals_event') }}" class="period-form">{{ csrf() }}
@@ -102,4 +112,9 @@
   <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
   {% for a in audit %}<tr><td>{{ a.ts | sast }}</td><td>{{ a.who }}</td><td>{{ a.label }}{% if a.text %} <span class="muted">· {{ a.text }}</span>{% endif %}</td></tr>
   {% else %}<tr><td colspan="3" class="muted">Nothing yet.</td></tr>{% endfor %}</tbody></table></div>
+<script>
+// Change/Edit panels float over the page; close them on a click elsewhere or Esc.
+document.addEventListener("click", e => document.querySelectorAll("details.inline-details[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("details.inline-details[open]").forEach(d => d.open = false); });
+</script>
 {% endblock %}

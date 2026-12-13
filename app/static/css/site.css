@@ -684,4 +684,11 @@ p { margin: 0 0 1em; }
 .inline-details > summary { cursor: pointer; color: var(--accent); font-size: .85rem; }
 .partner-row { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .7rem; }
 .partner-row .inline-form { margin: 0; }
-.partner-row .inline-details[open] { flex-basis: 100%; }
+.partner-who { flex: 1 1 14rem; }
+.partner-confirm { flex: 0 0 5.2rem; }
+/* The Change and Edit forms float over the page, so opening one moves nothing. */
+.inline-details { position: relative; display: inline-block; }
+.inline-details[open] > .panel { position: absolute; z-index: 20; top: 100%; left: 0; margin-top: .3rem; width: max-content; max-width: 30rem; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 8px; padding: .5rem .7rem; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+.entries { overflow: visible; }
+.entries-table { table-layout: fixed; }
+.entries-table td:last-child .inline-details[open] > .panel { left: auto; right: 0; }
