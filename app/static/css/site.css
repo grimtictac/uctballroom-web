@@ -682,3 +682,6 @@ p { margin: 0 0 1em; }
 .inline-form { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .3rem 0; }
 .inline-form input, .inline-form select { font: inherit; padding: .35rem .5rem; color: var(--text); background: var(--bg-elev); border: 1px solid var(--line); border-radius: 6px; max-width: 14rem; }
 .inline-details > summary { cursor: pointer; color: var(--accent); font-size: .85rem; }
+.partner-row { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .7rem; }
+.partner-row .inline-form { margin: 0; }
+.partner-row .inline-details[open] { flex-basis: 100%; }
