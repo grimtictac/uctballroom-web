@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Medal tests · UCT Ballroom{% endblock %}
+{% block page_class %} page--wide{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+{% macro level_select(current, name='level', blank=False) %}<select name="{{ name }}">{% if blank %}<option value="">Any level</option>{% endif %}{% for slug, label in levels %}<option value="{{ slug }}"{% if slug == current %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endmacro %}
+{% macro partner_fields() %}
+  <select name="target"><option value="">Not entered yet (type a name)</option>
+    {% for e in live %}<option value="{{ e.id }}">{{ names[e.id] }}</option>{% endfor %}</select>
+  <input name="text" placeholder="Their name" maxlength="100" autocomplete="off">
+  <input name="identifier" placeholder="Student no., email or phone (optional)" maxlength="100" autocomplete="off">
+{% endmacro %}
+{% block content %}
+<h1>Medal tests</h1>
+<p class="muted">Competition <strong>{{ competition.name }}</strong>. Every change here is recorded in the <a href="{{ url_for('admin.audit', type='group:medals') }}">audit</a>.
+  Export for the organisers: <a href="{{ url_for('admin.medals_export', what='entries') }}">entries</a> · <a href="{{ url_for('admin.medals_export', what='partnerships') }}">partnerships</a> · <a href="{{ url_for('admin.medals_export', what='events') }}">events</a> (CSV).</p>
+{% if message %}<p class="{{ 'status' if ok else 'form-error' }}" role="status">{{ message }}</p>{% endif %}
+
+<h2>Partner names waiting to be matched ({{ queue | length }})</h2>
+{% if queue %}
+<div class="audit-scroll"><table class="audit-table">
+  <thead><tr><th>Named by</th><th>They typed</th><th>Waiting since</th><th>Could be</th></tr></thead><tbody>
+  {% for q in queue %}
+  <tr><td>{{ q.namer }}</td><td>{{ q.naming.text or '—' }}{% if q.naming.identifier %}<br><small>{{ q.naming.identifier }}</small>{% endif %}</td>
+    <td>{{ q.since }}</td>
+    <td>{% for c in q.candidates %}
+      <form method="post" action="{{ url_for('admin.medals_link') }}" class="inline-form">{{ csrf() }}
+        <input type="hidden" name="naming_id" value="{{ q.naming.id }}"><input type="hidden" name="entry_id" value="{{ c.entry_id }}"><input type="hidden" name="evidence" value="{{ c.evidence }}">
+        <strong>{{ c.name }}</strong> ({{ c.level }}) · {{ c.evidence }}, {{ c.score }}%{% if c.warnings %} · <em>{{ c.warnings | join(', ') }}</em>{% endif %}
+        <button class="btn btn--small" type="submit" name="do" value="link">That is them</button>
+        <button class="btn btn--small" type="submit" name="do" value="dismiss">Not them</button></form>
+      {% else %}<span class="muted">Nobody entered matches yet.</span>{% endfor %}</td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}<p class="muted">Every named partner is matched to an entry.</p>{% endif %}
+
+<h2>Entries ({{ live | length }})</h2>
+<div class="audit-scroll"><table class="audit-table">
+  <thead><tr><th>Name</th><th>Level</th><th>Role</th><th>Status</th><th>Partners they named</th><th>Actions</th></tr></thead><tbody>
+  {% for r in rows %}
+  <tr{% if r.entry.withdrawn %} class="muted"{% endif %}>
+    <td>{{ r.name }}{% if r.entry.available and not r.entry.withdrawn %} <small>(open to more partners)</small>{% endif %}</td>
+    <td>{{ r.level }}</td><td>{{ r.role }}</td><td>{{ r.status }}</td>
+    <td>{% for p in r.partners %}
+      <div>{{ p.label }}{% if not p.linked %}{% if p.identifier %} <small>({{ p.identifier }})</small>{% endif %}{% endif %} <small>· {{ p.status }}</small>
+        {% for c in p.couples %}<small>· <strong>{{ c.event_name }}</strong></small>{% endfor %}
+        <details class="inline-details"><summary>Change</summary>
+          <form method="post" action="{{ url_for('admin.medals_partner') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="naming_id" value="{{ p.naming }}">{{ partner_fields() }}<button class="btn btn--small" type="submit">Replace</button></form>
+          <form method="post" action="{{ url_for('admin.medals_unname') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="naming_id" value="{{ p.naming }}"><button class="btn btn--small" type="submit">Remove</button></form></details>
+        {% if p.linked and p.status == 'Pending' %}
+        <form method="post" action="{{ url_for('admin.medals_confirm') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="a" value="{{ r.entry.id }}"><input type="hidden" name="b" value="{{ p.other }}"><button class="btn btn--small" type="submit">Confirm the pair</button></form>{% endif %}
+      </div>{% else %}<span class="muted">none</span>{% endfor %}
+      {% for n in r.named_by %}<div class="muted"><small>named by {{ n.label }} · {{ n.status }}</small></div>{% endfor %}</td>
+    <td>{% if not r.entry.withdrawn %}<details class="inline-details"><summary>Edit</summary>
+      <form method="post" action="{{ url_for('admin.medals_partner') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="entry_id" value="{{ r.entry.id }}">{{ partner_fields() }}<button class="btn btn--small" type="submit">Add a partner</button></form>
+      <form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="level">{{ level_select(r.entry.level) }}<button class="btn btn--small" type="submit">Set level</button></form>
+      <form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="available"><input type="hidden" name="available" value="{{ 0 if r.entry.available else 1 }}"><button class="btn btn--small" type="submit">{{ 'Not open to more' if r.entry.available else 'Open to more partners' }}</button></form>
+      <form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form" onsubmit="return confirm('Withdraw {{ r.name }}?')">{{ csrf() }}<input type="hidden" name="do" value="withdraw"><button class="btn btn--small" type="submit">Withdraw</button></form></details>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">Nobody is entered yet.</td></tr>{% endfor %}</tbody></table></div>
+
+<h3>Enter a member</h3>
+{% if not_entered %}
+<form method="post" action="{{ url_for('admin.medals_add_entry') }}" class="period-form">{{ csrf() }}
+  <label>Member <select name="user_id">{% for id, name in not_entered %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>
+  <label>Level {{ level_select('', blank=True) }}</label><button class="btn" type="submit">Enter</button></form>
+<p class="muted">Leave the level on "Any level" to use the one on their account.</p>
+{% else %}<p class="muted">Every member with a name is entered.</p>{% endif %}
+
+<h2>Events ({{ events | length }})</h2>
+<p class="muted">What happens on the day. A medal test event has one couple on the floor, a competition event several. A dancer is in an event with one partner only, but can dance other events with other partners.</p>
+{% for e in events %}
+<h3>{{ e.event.name }}{% if e.event.level %} <small class="muted">· {{ e.event.level }}</small>{% endif %}{% if e.event.starts_at %} <small class="muted">· {{ e.event.starts_at }}</small>{% endif %}</h3>
+<ul>{% for c in e.couples %}<li>{{ c.a }} &amp; {{ c.b }} · tested: {{ c.tested }} · {{ c.status }}{% if c.mismatch %} <span class="form-error">both tested, but not the same level</span>{% endif %}
+  <details class="inline-details"><summary>Change</summary>
+    <form method="post" action="{{ url_for('admin.medals_couple', couple_id=c.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="evaluated">
+      <select name="who"><option value="both"{% if c.evaluated == 'both' %} selected{% endif %}>Both are tested</option><option value="a"{% if c.evaluated == 'a' %} selected{% endif %}>{{ c.a }} only is tested</option><option value="b"{% if c.evaluated == 'b' %} selected{% endif %}>{{ c.b }} only is tested</option></select><button class="btn btn--small" type="submit">Set</button></form>
+    <form method="post" action="{{ url_for('admin.medals_couple', couple_id=c.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="move">
+      <select name="event_id">{% for o in events if o.event.id != e.event.id %}<option value="{{ o.event.id }}">{{ o.event.name }}</option>{% endfor %}</select><button class="btn btn--small" type="submit">Move to this event</button></form>
+    <form method="post" action="{{ url_for('admin.medals_couple', couple_id=c.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="remove"><button class="btn btn--small" type="submit">Take out of the event</button></form></details></li>
+{% else %}<li class="muted">Nobody yet.</li>{% endfor %}</ul>
+{% if pickable %}
+<form method="post" action="{{ url_for('admin.medals_enter') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="event_id" value="{{ e.event.id }}">
+  <select name="partnership_id">{% for p in pickable %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}</select><button class="btn btn--small" type="submit">Enter a couple</button></form>{% endif %}
+<details class="inline-details"><summary>Rename or retime this event</summary>
+  <form method="post" action="{{ url_for('admin.medals_event') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="event_id" value="{{ e.event.id }}">
+    <input name="name" value="{{ e.event.name }}" maxlength="100"> {{ level_select(e.event.level, blank=True) }} <input name="starts_at" value="{{ e.event.starts_at or '' }}" placeholder="Time (optional)" maxlength="100"><button class="btn btn--small" type="submit">Save</button></form></details>
+{% else %}<p class="muted">No events yet.</p>{% endfor %}
+<h3>New event</h3>
+<form method="post" action="{{ url_for('admin.medals_event') }}" class="period-form">{{ csrf() }}
+  <label>Name <input name="name" placeholder="Beginner Medal Test 5" maxlength="100" required></label>
+  <label>Level {{ level_select('', blank=True) }}</label>
+  <label>Time <input name="starts_at" placeholder="optional" maxlength="100" size="10"></label><button class="btn" type="submit">Create</button></form>
+
+<h2>Partnerships ({{ partnerships | length }})</h2>
+<div class="audit-scroll"><table class="audit-table">
+  <thead><tr><th>Partner 1</th><th>Partner 2</th><th>Status</th><th>Events</th></tr></thead><tbody>
+  {% for x in partnerships %}<tr><td>{{ x.a }}</td><td>{{ x.b }}</td><td>{{ x.p.status }}{% if x.p.confirmed %} <small>(confirmed by an organiser)</small>{% endif %}</td>
+    <td>{% for c in x.p.couples %}{{ c.event_name }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted">No partnerships yet.</td></tr>{% endfor %}</tbody></table></div>
+
+<h2>What happened</h2>
+<p class="muted">The {{ audit | length }} most recent changes, newest first, South African time. The full record is in the <a href="{{ url_for('admin.audit', type='group:medals') }}">audit</a>.</p>
+<div class="audit-scroll"><table class="audit-table">
+  <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
+  {% for a in audit %}<tr><td>{{ a.ts | sast }}</td><td>{{ a.who }}</td><td>{{ a.label }}{% if a.text %} <span class="muted">· {{ a.text }}</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="3" class="muted">Nothing yet.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

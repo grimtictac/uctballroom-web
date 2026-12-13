@@ -677,3 +677,8 @@ p { margin: 0 0 1em; }
 .swatch--photo { background: linear-gradient(135deg, #2a6fb0, #2a9aa0); }
 .swatch--dot { border-radius: 50%; }
 .swatch--end { background: #ffd666; }
+
+/* ---- Medal tests (admin): small forms inside table cells ---- */
+.inline-form { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .3rem 0; }
+.inline-form input, .inline-form select { font: inherit; padding: .35rem .5rem; color: var(--text); background: var(--bg-elev); border: 1px solid var(--line); border-radius: 6px; max-width: 14rem; }
+.inline-details > summary { cursor: pointer; color: var(--accent); font-size: .85rem; }

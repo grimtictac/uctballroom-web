@@ -154,6 +154,7 @@ def create_app(test_config=None):
     from .gallery.routes import bp as gallery_bp
     from .journeys import bp as journeys_bp
     from .likes import bp as likes_bp
+    from .medal import views as _medal_views  # noqa: F401  (adds the coordinator's screen to the admin blueprint)
     from .members import bp as members_bp
     from .pages import bp as pages_bp
 
