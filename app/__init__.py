@@ -16,6 +16,7 @@ from .importer import (
     register_photos_cmd,
     update_photos_cmd,
 )
+from .medal.cli import seed_medal_test_cmd
 from .migrate import migrate
 from .sheets import sheets_check_cmd, sheets_test_row_cmd
 from .signup import bp as signup_bp
@@ -91,8 +92,8 @@ def create_app(test_config=None):
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)  # Caddy is the one proxy in front
     app.teardown_appcontext(db.close_db)
     login_manager.init_app(app)
-    for cmd in (import_album_cmd, album_state_cmd, register_photos_cmd, album_photos_cmd, update_photos_cmd, 
-                sheets_check_cmd, sheets_test_row_cmd):
+    for cmd in (import_album_cmd, album_state_cmd, register_photos_cmd, album_photos_cmd, update_photos_cmd,
+                sheets_check_cmd, sheets_test_row_cmd, seed_medal_test_cmd):
         app.cli.add_command(cmd)
 
     @app.cli.command("migrate")

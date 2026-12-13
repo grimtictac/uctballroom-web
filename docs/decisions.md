@@ -704,3 +704,27 @@ Medal Test 5").
 `ACTION_TYPES` (was `ACTIONS`). `record_event` is `record_action`. The audit screen's filter is `?type=`, and the journal line's key is
 `"type"` (so `journalctl -u uctballroom | grep '"type"'`). Migration 020 renames in place and keeps every row. Unchanged: the screen is
 still called Audit, and the logger name `app.audit.event`.
+
+## 2026-12-13 · Medal tests and competitions: ordinary tables and an audit
+
+**Context.** The medal test needs entries (members signed up at a level), partners named by the entrants (a name or an entry, several for a
+lead), partnerships that are Pending until both name each other (or an organiser confirms), and a way to place couples in the events of the
+day. The same shape serves competitions and intervarsity later. An event-sourced version (an append-only log, state calculated by replaying it,
+a Google Sheet written from it) was built and parked on the branch `parked-medal-event-sourcing`: most of its code served the sheet and hand
+edits, and every question about the whole competition needed a read model.
+
+**Decision.** Ordinary tables (migration 021): `competitions`, `events` (what happens on the day: "Beginner Ballroom", "Beginner Medal Test 5";
+an optional time), `entries`, `namings`, `link_dismissals`, `partnerships` (a pair, entry_a < entry_b), `event_entries` (a couple entered in an
+event, with who is tested: both, or one while the other supports) and `event_dancers` (one row per dancer per event, so the database refuses a
+dancer in one event with two partners; a dancer can dance other events with other partners). A medal test event happens to have one couple on
+the floor; nothing enforces that.
+- Partnership status is derived, not stored: Confirmed (both named each other, or an organiser confirmed), Pending (one did), Ended (nobody
+  names the other, or one withdrew). An Ended partnership keeps its row, and a Pending one may be entered in an event.
+- Every command (app/medal/commands.py) changes the rows and records an audit action (`medal.*`, in `actions`, never deleted) in the same
+  transaction, so the two cannot disagree; a refused command rolls back. Hand edits to the tables in a database browser are not audited.
+- Matching is unchanged from the parked version: an identifier (student number, email, phone) that matches exactly one entry links alone;
+  names and near names are only suggestions a person decides.
+- The Google Sheet is not used for entries. The coordinator works at /admin/medals and can download CSV of entries, partnerships and events.
+  The earlier public test form (/test/medals/signup) still writes to its sheet and is unrelated.
+- Not built (later): entrants entering themselves, role logins for the chair and the coordinator, level filtering and the intervarsity rules
+  (the rules hook is `app/medal/rules.py`), and any scheduling logic on top of the optional time.
