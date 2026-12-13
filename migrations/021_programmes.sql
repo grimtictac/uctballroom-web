@@ -19,7 +19,7 @@ CREATE TABLE programmes (
 
 CREATE TABLE programme_events (
     id             INTEGER PRIMARY KEY,
-    programme_id INTEGER NOT NULL REFERENCES programmes(id) ON DELETE CASCADE,
+    programme_id   INTEGER NOT NULL REFERENCES programmes(id) ON DELETE CASCADE,
     name           TEXT NOT NULL,
     level          TEXT,
     starts_at      TEXT,
@@ -30,7 +30,7 @@ CREATE TABLE programme_events (
 
 CREATE TABLE programme_entries (
     id             INTEGER PRIMARY KEY,
-    programme_id INTEGER NOT NULL REFERENCES programmes(id) ON DELETE CASCADE,
+    programme_id   INTEGER NOT NULL REFERENCES programmes(id) ON DELETE CASCADE,
     user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     level          TEXT NOT NULL,
     available      INTEGER NOT NULL DEFAULT 0,
@@ -59,7 +59,7 @@ CREATE TABLE programme_link_dismissals (
 
 CREATE TABLE programme_partnerships (
     id             INTEGER PRIMARY KEY,
-    programme_id INTEGER NOT NULL REFERENCES programmes(id) ON DELETE CASCADE,
+    programme_id   INTEGER NOT NULL REFERENCES programmes(id) ON DELETE CASCADE,
     entry_a        INTEGER NOT NULL REFERENCES programme_entries(id) ON DELETE CASCADE,
     entry_b        INTEGER NOT NULL REFERENCES programme_entries(id) ON DELETE CASCADE,
     created_at     TEXT NOT NULL DEFAULT (datetime('now')),

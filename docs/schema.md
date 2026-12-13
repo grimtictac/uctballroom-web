@@ -27,6 +27,8 @@ are the record of how each table came to be; this is the map.
 - `settings`: site settings changed in the admin Panel.
 
 ## Programmes (a day of medal tests now; competitions and intervarsity later)
+The tables and how they join are drawn in [programme-tables.puml](programme-tables.puml) (PlantUML).
+
 - `programmes`: one per programme ("medal-test"); `kind` says what sort.
 - `programme_events`: what happens on the day ("Beginner Ballroom", "Beginner Medal Test 3"), with an optional time. `auto` marks one the app made.
 - `programme_entries`: a member signed up to a programme, at a level.
