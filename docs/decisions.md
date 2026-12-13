@@ -683,3 +683,14 @@ three parts in memory and prints none. It reports opens per viewer JPEG (a littl
 fetches the same file) and, per album, the distinct thumbnails a visit loaded (a rough measure of how far down they scrolled, since thumbnails
 load as they near the screen). Written from DigitalOcean's description of the CloudFront log format and tested on sample lines only: the first
 real log files may need the parser adjusted.
+
+## 2026-12-13 · Nothing is pruned
+
+**Context.** Events (the audit and browsing records) were deleted after 90 and 180 days, and the click log after 180. The owner has very low
+traffic and does not want any history lost.
+
+**Decision.** `events` and `clicks` are never deleted: the daily self-prune, `flask prune-events`, the `events_pruned_on` setting and the
+click-log delete are removed. This supersedes the retention periods in the entries above. Unchanged: the one-way visitor hashes in `seen` are
+still dropped each day, and sessions end on logout; those are privacy, not retention. The trade is accepted: the click log's daily codes can be
+recomputed from a known address and browser by anyone holding the site's secret key, and that now holds for all of its history. The privacy
+wording, still a draft, must not promise a period.

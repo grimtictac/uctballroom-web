@@ -7,7 +7,7 @@ import pytest
 from members_helpers import code_in, csrf_of, execute, join, link_in, png, query
 
 from app import db
-from app.audit import RETENTION_DAYS, prune, record_event
+from app.audit import record_event
 
 
 @pytest.fixture
@@ -105,36 +105,12 @@ def old(app, days, action="member.logged_out"):
     execute(app, "INSERT INTO events (ts, action) VALUES (datetime('now', ?), ?)", f"-{days} days", action)
 
 
-def test_events_older_than_ninety_days_are_deleted(app, conn):
-    assert RETENTION_DAYS == 90
-    old(app, 91), old(app, 120), old(app, 89), old(app, 1)
-    assert prune(conn) == 2
-    conn.commit()
-    assert len(events(app)) == 2
-
-
-def test_the_prune_happens_by_itself_at_most_once_a_day(app, conn):
-    old(app, 100)
+def test_events_are_never_deleted(app, conn):
+    old(app, 400), old(app, 1000, "view.album")
     with app.test_request_context():
         record_event(conn, "member.logged_out", user_id=None)
         conn.commit()
-        assert [e["action"] for e in events(app)] == ["member.logged_out"]  # the old one went
-        old(app, 100)
-        record_event(conn, "member.logged_out", user_id=None)  # the same day: no second prune
-        conn.commit()
-        assert len(events(app)) == 3
-        execute(app, "UPDATE settings SET value = '2000-01-01' WHERE key = 'events_pruned_on'")
-        record_event(conn, "member.logged_out", user_id=None)  # a new day
-        conn.commit()
-        assert len(events(app)) == 3  # the old one went, one new one came
-
-
-def test_the_prune_command(app):
-    old(app, 200), old(app, 5)
-    result = app.test_cli_runner().invoke(args=["prune-events"])
-    assert "Deleted 1 events" in result.output and len(events(app)) == 1
-    old(app, 20)
-    assert "Deleted 1 events (audit older than 10 days" in app.test_cli_runner().invoke(args=["prune-events", "--days", "10"]).output
+    assert len(events(app)) == 3
 
 
 # ---- members, logins and account changes ---------------------------------------------------------------------------

@@ -241,13 +241,11 @@ def test_nothing_is_logged_for_an_admin_a_nonsense_beacon_or_while_switched_off(
     assert clicks(site) == []
 
 
-def test_the_click_log_is_kept_for_180_days_and_the_totals_are_not_touched(site, client):
-    execute(site, "INSERT INTO clicks (ts, album_id, kind, visitor) VALUES (datetime('now', '-181 days'), 1, 'visit', 'old')")
-    execute(site, "INSERT INTO clicks (ts, album_id, kind, visitor) VALUES (datetime('now', '-179 days'), 1, 'visit', 'recent')")
+def test_the_click_log_is_never_pruned_and_the_totals_are_not_touched(site, client):
+    execute(site, "INSERT INTO clicks (ts, album_id, kind, visitor) VALUES (datetime('now', '-1000 days'), 1, 'visit', 'old')")
     execute(site, "INSERT INTO daily_visitors (day, visitors) VALUES ('2000-01-01', 7)")
     beacon(client, visit=True)
-    kept = [r[0] for r in query(site, "SELECT visitor FROM clicks WHERE visitor IN ('old', 'recent')")]
-    assert kept == ["recent"]
+    assert [r[0] for r in query(site, "SELECT visitor FROM clicks WHERE visitor = 'old'")] == ["old"]
     assert [tuple(r) for r in query(site, "SELECT visitors FROM daily_visitors WHERE day = '2000-01-01'")] == [(7,)]
 
 

@@ -349,7 +349,7 @@ AUDIT_PAGE = 100
 @bp.get("/admin/audit")
 def audit():
     """What members and admins did, newest first: filter by member (as the actor, or what an admin did to them), by
-    action and by date (South African time). Events are kept for 90 days (app/audit.py)."""
+    action and by date (South African time). Events are never deleted (app/audit.py)."""
     member = (request.args.get("member") or "").strip()
     action = request.args.get("action") or ""
     since, until = request.args.get("from") or "", request.args.get("to") or ""

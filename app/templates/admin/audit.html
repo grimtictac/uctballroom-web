@@ -3,7 +3,7 @@
 {% block page_class %} page--wide{% endblock %}
 {% block content %}
 <h1>Audit</h1>
-<p class="muted">What members and admins did, newest first. Times are South African time. Events are kept for 90 days.</p>
+<p class="muted">What members and admins did, newest first. Times are South African time. Events are never deleted.</p>
 
 <form class="audit-filter" method="get" action="{{ url_for('admin.audit') }}">
   <label>Member <input type="search" name="member" value="{{ filters.get('member', '') }}" placeholder="name, email or id"></label>

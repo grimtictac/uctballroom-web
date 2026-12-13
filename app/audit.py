@@ -1,7 +1,7 @@
 """Audit events: what members and admins did, kept in the `events` table and written to the journal as one JSON line each.
 
 The table is the record the admin audit screen reads; the journal line is a second copy that can be grepped on the server
-(`journalctl -u uctballroom | grep '"action"'`). Every event is tied to the member who did it, and is kept for RETENTION_DAYS.
+(`journalctl -u uctballroom | grep '"action"'`). Every event is tied to the member who did it, and is never deleted.
 
 `action` is a code from ACTIONS (anything else is refused), and `detail` may only carry the keys listed for that action,
 so the one flexible column stays tidy. Recording happens on the caller's connection, in the same transaction as the action
@@ -10,18 +10,12 @@ member's action; in tests it raises, so a wrong action code or detail key is cau
 """
 import json
 import logging
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
-import click
 from flask import current_app
-from flask.cli import with_appcontext
 from flask_login import current_user
 
-from . import db
-
 log = logging.getLogger(__name__)
-RETENTION_DAYS = 90  # the audit: who did what
-USAGE_RETENTION_DAYS = 180  # what members looked at (the view.* and visit.* events), kept longer for analysis
 USAGE_PREFIXES = ("view.", "visit.")
 
 # action code -> (what the audit screen shows, the detail keys the event may carry)
@@ -137,48 +131,9 @@ def record_event(conn, action, user_id=_CURRENT, target=None, **detail):
         logging.getLogger("app.audit.event").info(json.dumps(
             {"ts": ts, "user": user_id, "action": action, "target": f"{target_type}:{target_id}" if target else None,
              "detail": detail or None}, sort_keys=True, default=str))
-        prune_if_due(conn)
     except ValueError:
         if current_app.config.get("TESTING"):
             raise  # a wrong action or detail key is a bug: fail loudly in tests, never in front of a member
         log.exception("Audit event not recorded: %s", action)
     except Exception:  # the database failing must not stop what the member was doing
         log.exception("Audit event not recorded: %s", action)
-
-
-def prune(conn, days=RETENTION_DAYS, usage_days=USAGE_RETENTION_DAYS):
-    """Delete audit events older than `days` and browsing events (view.*, visit.*) older than `usage_days`. Returns how many."""
-    return conn.execute(
-        "DELETE FROM events WHERE ts < datetime('now', ?) OR "
-        "(action NOT LIKE 'view.%' AND action NOT LIKE 'visit.%' AND ts < datetime('now', ?))",
-        (f"-{int(usage_days)} days", f"-{int(days)} days")).rowcount
-
-
-def prune_if_due(conn):
-    """At most once a day (the first event of the day does it), so no timer is needed and ordinary requests pay nothing."""
-    today = date.today().isoformat()
-    row = conn.execute("SELECT value FROM settings WHERE key = 'events_pruned_on'").fetchone()
-    if row and row["value"] == today:
-        return
-    removed = prune(conn)
-    conn.execute("INSERT INTO settings (key, value) VALUES ('events_pruned_on', ?) "
-                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (today,))
-    if removed:
-        log.info("Pruned %s old events (audit older than %s days, browsing older than %s)", removed, RETENTION_DAYS,
-                 USAGE_RETENTION_DAYS)
-
-
-@click.command("prune-events")
-@with_appcontext
-@click.option("--days", default=RETENTION_DAYS, show_default=True, help="Keep audit events this many days.")
-@click.option("--usage-days", default=USAGE_RETENTION_DAYS, show_default=True, help="Keep browsing events this many days.")
-def prune_events_cmd(days, usage_days):
-    """Delete old events: audit events older than --days, browsing events older than --usage-days (it also happens
-    by itself once a day)."""
-    conn = db.connect(current_app.config["DATABASE"])
-    try:
-        removed = prune(conn, days, usage_days)
-        conn.commit()
-    finally:
-        conn.close()
-    click.echo(f"Deleted {removed} events (audit older than {days} days, browsing older than {usage_days}).")

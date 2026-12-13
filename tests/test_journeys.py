@@ -7,7 +7,6 @@ from members_helpers import csrf_of, execute, join, query
 from test_admin import make_album, sign_in
 
 from app import db
-from app.audit import prune
 from app.storage import Storage
 
 
@@ -188,29 +187,13 @@ def test_an_admin_visit_is_marked(site, client):
 
 # ---- retention -----------------------------------------------------------------------------------------------------
 
-def test_browsing_is_kept_180_days_and_the_audit_90(app):
-    def add(days, action):
-        execute(app, "INSERT INTO events (ts, action) VALUES (datetime('now', ?), ?)", f"-{days} days", action)
-    for days in (89, 91, 179, 181):
-        add(days, "member.logged_out")
-        add(days, "view.album")
-        add(days, "visit.page")
+def test_nothing_is_ever_deleted(app):
+    for days in (89, 181, 1000):
+        execute(app, "INSERT INTO events (ts, action) VALUES (datetime('now', ?), 'view.album')", f"-{days} days")
+        execute(app, "INSERT INTO events (ts, action) VALUES (datetime('now', ?), 'member.logged_out')", f"-{days} days")
+    assert app.test_cli_runner().invoke(args=["prune-events"]).exit_code != 0  # the command no longer exists
     conn = db.connect(app.config["DATABASE"])
-    assert prune(conn) == 3 + 2  # audit events older than 90 days (91, 179, 181) and browsing older than 180 (181, twice)
-    conn.commit()
-    kept = sorted((r["action"], round(r["age"])) for r in conn.execute(
-        "SELECT action, julianday('now') - julianday(ts) AS age FROM events"))
-    assert kept == [("member.logged_out", 89), ("view.album", 89), ("view.album", 91), ("view.album", 179),
-                    ("visit.page", 89), ("visit.page", 91), ("visit.page", 179)]
-
-
-def test_the_prune_command_has_a_separate_browsing_limit(app):
-    execute(app, "INSERT INTO events (ts, action) VALUES (datetime('now', '-100 days'), 'view.album')")
-    execute(app, "INSERT INTO events (ts, action) VALUES (datetime('now', '-100 days'), 'member.logged_out')")
-    out = app.test_cli_runner().invoke(args=["prune-events"]).output
-    assert "Deleted 1 events (audit older than 90 days, browsing older than 180)" in out
-    out = app.test_cli_runner().invoke(args=["prune-events", "--usage-days", "30"]).output
-    assert "Deleted 1 events" in out
+    assert conn.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 6
 
 
 # ---- the page script (its behaviour is checked in a real browser by scripts/journey_check.py) ----------------------
