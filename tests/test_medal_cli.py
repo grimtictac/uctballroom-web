@@ -88,3 +88,22 @@ def test_a_bad_line_in_the_people_list_says_which(app, tmp_path):
     f.write_text("Ann\tBeginner\tFollow\nBob\tWizard\tLead\n", encoding="utf-8")
     r = invoke(app, "seed-medal-test", "--people", str(f))
     assert r.exit_code != 0 and "line 2" in r.output
+
+
+def test_seeded_typed_names_reach_the_queue_with_the_right_suggestions_and_a_decision_links_one(app, tmp_path):
+    from app.medal import commands as cmd
+    from app.medal.views import build
+    f = tmp_path / "people.txt"
+    f.write_text("Sarah D\tSilver\tFollow\nSarah K\tIntermediate\tFollow\nDaniel\tSilver\tLead\tSarah\nLayla\tBeginner\tFollow\nOliver\tBeginner\tLead\tLayla\n",
+                 encoding="utf-8")
+    assert invoke(app, "seed-medal-test", "--people", str(f)).exit_code == 0
+    with connection(app) as c:
+        queue = {item["namer"]: item for item in build(c)["queue"]}
+        assert sorted(cand["name"] for cand in queue["Daniel"]["candidates"]) == ["Sarah D", "Sarah K"]  # two Sarahs: a person decides
+        assert [cand["name"] for cand in queue["Oliver"]["candidates"]] == ["Layla"]  # one Layla, still only a suggestion
+        assert c.execute("SELECT COUNT(*) FROM namings WHERE target_entry_id IS NOT NULL").fetchone()[0] == 0
+        layla = queue["Oliver"]["candidates"][0]["entry_id"]
+        cmd.link_partner(c, None, queue["Oliver"]["naming"]["id"], layla, "organiser", "")
+    with connection(app) as c:
+        assert [item["namer"] for item in build(c)["queue"]] == ["Daniel"]  # Oliver's is settled, Daniel's still waits
+        assert c.execute("SELECT COUNT(*) FROM actions WHERE type = 'medal.partner_linked'").fetchone()[0] == 1

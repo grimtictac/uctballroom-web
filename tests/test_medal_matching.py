@@ -61,6 +61,17 @@ def test_a_near_name_is_a_weak_match_and_a_different_name_no_match_at_all():
     assert [(c.entry_id, c.evidence) for c in find(entries, users, "Jon Smith")] == [(2, "name")]
 
 
+def test_a_name_typed_in_part_is_offered_to_everyone_whose_name_contains_it_and_to_nobody_else():
+    entries, users = world((user("Ann Lee"), "bronze"), (user("Sarah D", "follow"), "silver"), (user("Sarah K", "follow"), "intermediate"),
+                           (user("Sara Z", "follow"), "bronze"), (user("Sarah Dolly Q", "follow"), "bronze"))
+    got = find(entries, users, "Sarah")
+    assert sorted((c.entry_id, c.evidence) for c in got) == [(2, "part of name"), (3, "part of name"), (5, "part of name")]  # not 'Sara'
+    assert [c.entry_id for c in got][:2] == [2, 3]  # the one that is more of the name they typed comes first
+    assert find(entries, users, "S") == [] and find(entries, users, "Sa") == []  # an initial or two letters is not a name
+    assert find(entries, users, "Sarah D")[0].entry_id == 2 and find(entries, users, "Sarah D")[0].evidence == "name"  # the whole name is stronger
+    assert m.strong_match(got) is None  # never linked on its own
+
+
 def test_you_cannot_be_matched_to_yourself_and_a_dismissed_suggestion_does_not_come_back():
     entries, users = world((user("Ann Lee"), "bronze"), (user("Jon Smith"), "bronze"))
     assert find(entries, users, "Ann Lee") == []
