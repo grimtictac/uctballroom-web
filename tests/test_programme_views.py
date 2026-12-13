@@ -44,7 +44,7 @@ def entry_ids(app):
     return {r["full_name"]: r["id"] for r in query(app, "SELECT e.id, u.full_name FROM programme_entries e JOIN users u ON u.id = e.user_id")}
 
 
-def audit(app, prefix="medal."):
+def audit(app, prefix="programme."):
     return [r["type"] for r in query(app, "SELECT type FROM actions WHERE type LIKE ? ORDER BY id", prefix + "%")]
 
 
@@ -67,7 +67,7 @@ def test_an_empty_competition_says_so_and_offers_the_members_who_can_be_entered(
 def test_entering_a_member_shows_them_audited_with_who_did_it(app, admin, people):
     html = enter(admin, people["ann"]).text
     assert "Ann Lee" in html and "Bronze" in html and "looking" in html
-    [row] = query(app, "SELECT u.full_name AS who, a.type FROM actions a JOIN users u ON u.id = a.user_id WHERE a.type = 'medal.entry_created'")
+    [row] = query(app, "SELECT u.full_name AS who, a.type FROM actions a JOIN users u ON u.id = a.user_id WHERE a.type = 'programme.entry_created'")
     assert row["who"] != "Ann Lee" and "Entered a member in the programme" in admin.get(URL).text  # the admin did it, and the page says so
     assert "already entered" in enter(admin, people["ann"]).text
 
@@ -91,7 +91,7 @@ def test_a_typed_name_waits_in_the_queue_with_suggestions_and_can_be_linked_or_t
     with connection(app) as c:
         naming = q.unresolved_namings(c, 1)[0]["id"]
     html = post(admin, "/link", naming_id=naming, entry_id=ids["Jon Smith"], do="link", evidence="name+level").text
-    assert "waiting to be matched (0)" in html and "medal.partner_linked" in audit(app)
+    assert "waiting to be matched (0)" in html and "programme.partner_linked" in audit(app)
 
 
 def test_the_events_page_edits_an_event_and_a_pair_at_two_levels_waits_for_a_decision(app, admin, people):
@@ -119,8 +119,8 @@ def test_the_events_page_edits_an_event_and_a_pair_at_two_levels_waits_for_a_dec
     [mine] = query(app, "SELECT id FROM programme_event_entries WHERE made_by = 'organiser'")
     post(admin, f"/couple/{mine['id']}", do="remove")
     assert len(query(app, "SELECT id FROM programme_events")) == 1  # the event the person made goes with its only couple
-    assert {"medal.event_created", "medal.couple_entered", "medal.evaluated_changed", "medal.event_changed", "medal.couple_removed",
-            "medal.event_removed"} <= set(audit(app))
+    assert {"programme.event_created", "programme.couple_entered", "programme.evaluated_changed", "programme.event_changed", "programme.couple_removed",
+            "programme.event_removed"} <= set(audit(app))
 
 
 def test_a_refused_action_says_why_and_changes_nothing(app, admin, people):

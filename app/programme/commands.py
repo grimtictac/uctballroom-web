@@ -96,7 +96,7 @@ def create_event(conn, actor, comp_id, name, level=None, starts_at=None):
     position = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM programme_events WHERE programme_id = ?", (comp_id,)).fetchone()[0]
     event_id = conn.execute("INSERT INTO programme_events (programme_id, name, level, starts_at, position) VALUES (?, ?, ?, ?, ?)",
                             (comp_id, name, level or None, starts_at, position)).lastrowid
-    record_action(conn, "medal.event_created", user_id=actor, target=("event", event_id), name=name, level=level or None, starts_at=starts_at)
+    record_action(conn, "programme.event_created", user_id=actor, target=("event", event_id), name=name, level=level or None, starts_at=starts_at)
     return event_id
 
 
@@ -111,7 +111,7 @@ def change_event(conn, actor, event_id, name, level=None, starts_at=None):
     if conn.execute("SELECT 1 FROM programme_events WHERE programme_id = ? AND name = ? AND id != ?", (event["programme_id"], name, event_id)).fetchone():
         raise ProgrammeError("There is already an event with that name.")
     conn.execute("UPDATE programme_events SET name = ?, level = ?, starts_at = ? WHERE id = ?", (name, level or None, starts_at, event_id))
-    record_action(conn, "medal.event_changed", user_id=actor, target=("event", event_id), name=name, level=level or None, starts_at=starts_at)
+    record_action(conn, "programme.event_changed", user_id=actor, target=("event", event_id), name=name, level=level or None, starts_at=starts_at)
 
 
 def create_entry(conn, actor, comp_id, user_id, level=None):
@@ -124,7 +124,7 @@ def create_entry(conn, actor, comp_id, user_id, level=None):
     level = _level(level or user["level"])
     conn.execute("DELETE FROM programme_entries WHERE programme_id = ? AND user_id = ? AND withdrawn = 1", (comp_id, user_id))  # coming back after withdrawing
     entry_id = conn.execute("INSERT INTO programme_entries (programme_id, user_id, level) VALUES (?, ?, ?)", (comp_id, user_id, level)).lastrowid
-    record_action(conn, "medal.entry_created", user_id=actor, target=("entry", entry_id), member=user["full_name"], level=level)
+    record_action(conn, "programme.entry_created", user_id=actor, target=("entry", entry_id), member=user["full_name"], level=level)
     auto_link(conn, actor, comp_id)
     return entry_id
 
@@ -133,7 +133,7 @@ def set_level(conn, actor, entry_id, level):
     entry = _entry(conn, entry_id)
     level = _level(level)
     conn.execute("UPDATE programme_entries SET level = ? WHERE id = ?", (level, entry_id))
-    record_action(conn, "medal.entry_level_changed", user_id=actor, target=("entry", entry_id), member=_name(conn, entry_id), level=level,
+    record_action(conn, "programme.entry_level_changed", user_id=actor, target=("entry", entry_id), member=_name(conn, entry_id), level=level,
                   was=entry["level"])
     sync_events(conn, entry["programme_id"])
 
@@ -141,7 +141,7 @@ def set_level(conn, actor, entry_id, level):
 def set_available(conn, actor, entry_id, available):
     _entry(conn, entry_id)
     conn.execute("UPDATE programme_entries SET available = ? WHERE id = ?", (int(bool(available)), entry_id))
-    record_action(conn, "medal.entry_available_set", user_id=actor, target=("entry", entry_id), member=_name(conn, entry_id),
+    record_action(conn, "programme.entry_available_set", user_id=actor, target=("entry", entry_id), member=_name(conn, entry_id),
                   available=bool(available))
 
 
@@ -152,7 +152,7 @@ def withdraw(conn, actor, entry_id):
     couples = conn.execute("SELECT ee.id FROM programme_event_entries ee JOIN programme_partnerships p ON p.id = ee.partnership_id "
                            "WHERE ? IN (p.entry_a, p.entry_b)", (entry_id,)).fetchall()
     conn.execute("UPDATE programme_entries SET withdrawn = 1 WHERE id = ?", (entry_id,))
-    record_action(conn, "medal.entry_withdrawn", user_id=actor, target=("entry", entry_id), member=_name(conn, entry_id), left_events=len(couples))
+    record_action(conn, "programme.entry_withdrawn", user_id=actor, target=("entry", entry_id), member=_name(conn, entry_id), left_events=len(couples))
     for c in couples:
         remove_from_event(conn, None, c["id"])
     sync_events(conn, entry["programme_id"])
@@ -180,7 +180,7 @@ def name_partner(conn, actor, entry_id, text="", identifier="", target=None):
         (entry_id, text, identifier, target, "chosen" if target is not None else "")).lastrowid
     if target is not None:
         ensure_partnership(conn, entry["programme_id"], entry_id, target)
-    record_action(conn, "medal.partner_named", user_id=actor, target=("entry", entry_id), member=_name(conn, entry_id),
+    record_action(conn, "programme.partner_named", user_id=actor, target=("entry", entry_id), member=_name(conn, entry_id),
                   partner=_name(conn, target) if target is not None else None, text=text or None, identifier=identifier or None)
     auto_link(conn, actor, entry["programme_id"])
     sync_events(conn, entry["programme_id"])
@@ -190,7 +190,7 @@ def name_partner(conn, actor, entry_id, text="", identifier="", target=None):
 def unname_partner(conn, actor, naming_id):
     n = _naming(conn, naming_id)
     conn.execute("DELETE FROM programme_namings WHERE id = ?", (naming_id,))
-    record_action(conn, "medal.partner_unnamed", user_id=actor, target=("entry", n["entry_id"]), member=_name(conn, n["entry_id"]),
+    record_action(conn, "programme.partner_unnamed", user_id=actor, target=("entry", n["entry_id"]), member=_name(conn, n["entry_id"]),
                   partner=_name(conn, n["target_entry_id"]) if n["target_entry_id"] else None, text=n["text"] or None)
     sync_events(conn, _entry(conn, n["entry_id"], live=False)["programme_id"])
 
@@ -211,7 +211,7 @@ def link_partner(conn, actor, naming_id, entry_id, by="organiser", evidence=""):
         raise ProgrammeError("Nobody can be their own partner.")
     conn.execute("UPDATE programme_namings SET target_entry_id = ?, linked_by = ?, evidence = ? WHERE id = ?", (entry_id, by, evidence, naming_id))
     ensure_partnership(conn, namer["programme_id"], namer["id"], entry_id)
-    record_action(conn, "medal.partner_linked", user_id=actor, target=("entry", namer["id"]), member=_name(conn, namer["id"]),
+    record_action(conn, "programme.partner_linked", user_id=actor, target=("entry", namer["id"]), member=_name(conn, namer["id"]),
                   partner=_name(conn, entry_id), by=by, evidence=evidence or None)
     sync_events(conn, namer["programme_id"])
 
@@ -220,7 +220,7 @@ def dismiss_link(conn, actor, naming_id, entry_id):
     n = _naming(conn, naming_id)
     _entry(conn, entry_id)
     conn.execute("INSERT OR IGNORE INTO programme_link_dismissals (naming_id, entry_id) VALUES (?, ?)", (naming_id, entry_id))
-    record_action(conn, "medal.link_dismissed", user_id=actor, target=("entry", n["entry_id"]), member=_name(conn, n["entry_id"]),
+    record_action(conn, "programme.link_dismissed", user_id=actor, target=("entry", n["entry_id"]), member=_name(conn, n["entry_id"]),
                   partner=_name(conn, entry_id))
 
 
@@ -289,7 +289,7 @@ def enter_event(conn, actor, event_id, partnership_id, who=None, made_by="organi
             conn.execute("INSERT INTO programme_event_dancers (event_id, entry_id, event_entry_id) VALUES (?, ?, ?)", (event_id, e, couple_id))
         except sqlite3.IntegrityError:  # the database's own rule, behind the check above
             raise ProgrammeError(f"{_name(conn, e)} is already in {event['name']} with someone.") from None
-    record_action(conn, "medal.couple_entered", user_id=actor, target=("event", event_id), event=event["name"], member=_name(conn, a["id"]),
+    record_action(conn, "programme.couple_entered", user_id=actor, target=("event", event_id), event=event["name"], member=_name(conn, a["id"]),
                   partner=_name(conn, b["id"]), evaluated=who)
     return couple_id
 
@@ -298,7 +298,7 @@ def set_evaluated(conn, actor, couple_id, who):
     c = _couple(conn, couple_id)
     _check_evaluated(conn, c, who)
     conn.execute("UPDATE programme_event_entries SET evaluated = ? WHERE id = ?", (who, couple_id))
-    record_action(conn, "medal.evaluated_changed", user_id=actor, target=("event", c["event_id"]), event=c["event_name"],
+    record_action(conn, "programme.evaluated_changed", user_id=actor, target=("event", c["event_id"]), event=c["event_name"],
                   member=_name(conn, c["entry_a"]), partner=_name(conn, c["entry_b"]), evaluated=who)
 
 
@@ -314,19 +314,19 @@ def move_to_event(conn, actor, couple_id, event_id):
         raise ProgrammeError(f"{busy} is already in {event['name']} with someone.")
     conn.execute("UPDATE programme_event_entries SET event_id = ? WHERE id = ?", (event_id, couple_id))
     conn.execute("UPDATE programme_event_dancers SET event_id = ? WHERE event_entry_id = ?", (event_id, couple_id))
-    record_action(conn, "medal.couple_moved", user_id=actor, target=("event", event_id), event=event["name"], was=c["event_name"],
+    record_action(conn, "programme.couple_moved", user_id=actor, target=("event", event_id), event=event["name"], was=c["event_name"],
                   member=_name(conn, c["entry_a"]), partner=_name(conn, c["entry_b"]))
 
 
 def remove_from_event(conn, actor, couple_id):
     c = _couple(conn, couple_id)
     conn.execute("DELETE FROM programme_event_entries WHERE id = ?", (couple_id,))
-    record_action(conn, "medal.couple_removed", user_id=actor, target=("event", c["event_id"]), event=c["event_name"],
+    record_action(conn, "programme.couple_removed", user_id=actor, target=("event", c["event_id"]), event=c["event_name"],
                   member=_name(conn, c["entry_a"]), partner=_name(conn, c["entry_b"]))
     event = _event(conn, c["event_id"])
     if event["auto"] and not conn.execute("SELECT 1 FROM programme_event_entries WHERE event_id = ?", (c["event_id"],)).fetchone():
         conn.execute("DELETE FROM programme_events WHERE id = ?", (c["event_id"],))
-        record_action(conn, "medal.event_removed", user_id=actor, name=event["name"])
+        record_action(conn, "programme.event_removed", user_id=actor, name=event["name"])
 
 
 # ---- events the app makes -------------------------------------------------------------------------------------------------------------

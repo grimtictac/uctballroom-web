@@ -5,7 +5,7 @@
 {% block scripts %}<script src="{{ asset('js/admin-medals.js') }}" defer></script>{% endblock %}
 {% block content %}
 <h1>Medal tests</h1>
-<p class="muted">Programme <strong>{{ programme.name }}</strong>. Every change here is recorded in the <a href="{{ url_for('admin.audit', type='group:medals') }}">audit</a>.
+<p class="muted">Programme <strong>{{ programme.name }}</strong>. Every change here is recorded in the <a href="{{ url_for('admin.audit', type='group:programmes') }}">audit</a>.
   Export for the organisers: <a href="{{ url_for('admin.medals_export', what='entries') }}">entries</a> · <a href="{{ url_for('admin.medals_export', what='events') }}">events</a> (CSV).</p>
 {% if message %}<p class="{{ 'status' if ok else 'form-error' }}" role="status">{{ message }}</p>{% endif %}
 
@@ -39,7 +39,7 @@
 {% else %}<p class="muted">Every member with a name is entered.</p>{% endif %}
 
 <h2>What happened</h2>
-<p class="muted">The {{ audit | length }} most recent changes, newest first, South African time. The full record is in the <a href="{{ url_for('admin.audit', type='group:medals') }}">audit</a>.</p>
+<p class="muted">The {{ audit | length }} most recent changes, newest first, South African time. The full record is in the <a href="{{ url_for('admin.audit', type='group:programmes') }}">audit</a>.</p>
 <div class="audit-scroll"><table class="audit-table">
   <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
   {% for a in audit %}<tr><td>{{ a.ts | sast }}</td><td>{{ a.who }}</td><td>{{ a.label }}{% if a.text %} <span class="muted">· {{ a.text }}</span>{% endif %}</td></tr>

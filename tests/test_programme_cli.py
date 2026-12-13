@@ -110,7 +110,7 @@ def test_seeded_names_that_fit_one_person_are_linked_and_the_ambiguous_one_waits
         cmd.link_partner(c, None, queue[0]["naming"]["id"], sarah_k, "organiser", "")
     with connection(app) as c:
         assert build(c)["queue"] == []
-        assert c.execute("SELECT COUNT(*) FROM actions WHERE type = 'medal.partner_linked'").fetchone()[0] == 2  # Oliver's, then the decision
+        assert c.execute("SELECT COUNT(*) FROM actions WHERE type = 'programme.partner_linked'").fetchone()[0] == 2  # Oliver's, then the decision
 
 
 def test_admin_makes_a_local_super_admin_once_and_is_refused_in_production(app, monkeypatch):

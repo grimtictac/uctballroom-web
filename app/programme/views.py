@@ -98,7 +98,7 @@ def build(conn):
     audit = []
     for r in conn.execute(
             "SELECT a.ts, a.type, a.detail, u.full_name FROM actions a LEFT JOIN users u ON u.id = a.user_id "
-            "WHERE a.type LIKE 'medal.%' ORDER BY a.id DESC LIMIT ?", (SHOWN_ACTIONS,)):
+            "WHERE a.type LIKE 'programme.%' ORDER BY a.id DESC LIMIT ?", (SHOWN_ACTIONS,)):
         audit.append({"ts": r["ts"], "who": r["full_name"] or "the system", "label": ACTION_TYPES.get(r["type"], (r["type"],))[0],
                       "text": describe(json.loads(r["detail"]) if r["detail"] else None)})
     entered = {e["user_id"] for e in live}
