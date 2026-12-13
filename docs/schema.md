@@ -13,9 +13,12 @@ are the record of how each table came to be; this is the map.
 ## Photos
 - `albums`, `photos`: the albums and what is in them.
 - `album_featured`: the photos chosen for the front page, and how they are framed.
-- `photo_tags`, `tags`: tags on photos. `photo_groups`, `group_people`: the dancers named in a group photo.
+- `photo_groups`, `group_people`: the dancers named in a group photo.
 - `removed_photos`: photos taken down, so an import does not bring them back.
-- `likes`, `favourites`, `ratings`: what members liked, saved or rated. `collections`, `collection_photos`: member collections.
+- `likes`: the photos a member liked.
+
+## Left over from the first migration (nothing in the app reads or writes them now)
+- `favourites`, `ratings`, `collections`, `collection_photos`, `photo_tags`, `tags`. Candidates to drop in a migration of their own.
 
 ## Records of use
 - `actions`: the audit trail: who did what, when. Nothing is ever deleted from it.
