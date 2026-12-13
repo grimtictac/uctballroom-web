@@ -5,7 +5,7 @@ from flask import Blueprint, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from . import accounts
-from .audit import record_event
+from .audit import record_action
 from .db import get_db
 from .security import RateLimit
 
@@ -48,7 +48,7 @@ def login():
         elif user:
             log.info("Login asked for user %s (%s)", user["id"], email)
             accounts.send_login(user["id"], email)
-            record_event(get_db(), "login.requested", user_id=user["id"])
+            record_action(get_db(), "login.requested", user_id=user["id"])
             get_db().commit()
         else:
             log.info("Login asked for an unknown email (%s): nothing sent", email)

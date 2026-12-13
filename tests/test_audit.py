@@ -7,7 +7,7 @@ import pytest
 from members_helpers import code_in, csrf_of, execute, join, link_in, png, query
 
 from app import db
-from app.audit import record_event
+from app.audit import record_action
 
 
 @pytest.fixture
@@ -18,16 +18,16 @@ def conn(app):
 
 
 def events(app):
-    return [dict(r) for r in query(app, "SELECT * FROM events ORDER BY id")]
+    return [dict(r) for r in query(app, "SELECT * FROM actions ORDER BY id")]
 
 
 def test_an_event_is_recorded_with_who_what_and_detail(app, conn):
     execute(app, "INSERT INTO users (email, full_name, level, role) VALUES ('a@example.com', 'Ann', 'beginner', 'both')")
     with app.test_request_context():
-        record_event(conn, "photo.liked", user_id=1, target=("photo", 12), album="oweek")
+        record_action(conn, "photo.liked", user_id=1, target=("photo", 12), album="oweek")
     conn.commit()
     [e] = events(app)
-    assert (e["user_id"], e["action"], e["target_type"], e["target_id"]) == (1, "photo.liked", "photo", 12)
+    assert (e["user_id"], e["type"], e["target_type"], e["target_id"]) == (1, "photo.liked", "photo", 12)
     assert json.loads(e["detail"]) == {"album": "oweek"}
     assert re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", e["ts"])
 
@@ -36,18 +36,18 @@ def test_the_actor_defaults_to_the_logged_in_member(app, client, conn, sent):
     join(client)
     with client:
         client.get("/me")  # a request with the member logged in
-        record_event(conn, "member.logged_out")
+        record_action(conn, "member.logged_out")
     conn.commit()
     assert events(app)[-1]["user_id"] == 1
     with app.test_request_context():
-        record_event(conn, "member.logged_out")
+        record_action(conn, "member.logged_out")
     conn.commit()
     assert events(app)[-1]["user_id"] is None  # nobody logged in: no member
 
 
 def test_an_event_without_detail_or_target_has_nulls(app, conn):
     with app.test_request_context():
-        record_event(conn, "member.logged_out", user_id=None)
+        record_action(conn, "member.logged_out", user_id=None)
     conn.commit()
     [e] = events(app)
     assert e["detail"] is None and e["target_type"] is None and e["target_id"] is None
@@ -56,59 +56,59 @@ def test_an_event_without_detail_or_target_has_nulls(app, conn):
 def test_an_unknown_action_or_detail_key_fails_loudly_in_tests(app, conn):
     with app.test_request_context():
         with pytest.raises(ValueError, match="Unknown audit action"):
-            record_event(conn, "made.up")
+            record_action(conn, "made.up")
         with pytest.raises(ValueError, match="does not take"):
-            record_event(conn, "photo.liked", colour="red")
+            record_action(conn, "photo.liked", colour="red")
     assert events(app) == []
 
 
 def test_but_never_in_front_of_a_member(app, conn, caplog):
     app.config["TESTING"] = False
     with app.test_request_context():
-        record_event(conn, "made.up")  # no exception: the member's action goes on
-        record_event(conn, "photo.liked", colour="red")
-    assert events(app) == [] and "Audit event not recorded" in caplog.text
+        record_action(conn, "made.up")  # no exception: the member's action goes on
+        record_action(conn, "photo.liked", colour="red")
+    assert events(app) == [] and "Audit action not recorded" in caplog.text
 
 
 def test_a_database_failure_never_blocks_the_action(app, conn, caplog):
-    conn.execute("DROP TABLE events")
+    conn.execute("DROP TABLE actions")
     with app.test_request_context():
-        record_event(conn, "member.logged_out", user_id=None)  # no exception
-    assert "Audit event not recorded" in caplog.text
+        record_action(conn, "member.logged_out", user_id=None)  # no exception
+    assert "Audit action not recorded" in caplog.text
 
 
 def test_every_event_is_also_a_json_line_in_the_journal(app, conn, caplog):
     execute(app, "INSERT INTO users (email, full_name, level, role) VALUES ('a@example.com', 'Ann', 'beginner', 'both')")
     caplog.set_level(logging.INFO, logger="app.audit.event")
     with app.test_request_context():
-        record_event(conn, "photo.liked", user_id=1, target=("photo", 3), album="oweek")
+        record_action(conn, "photo.liked", user_id=1, target=("photo", 3), album="oweek")
     lines = [r.getMessage() for r in caplog.records if r.name == "app.audit.event"]
     assert len(lines) == 1
     entry = json.loads(lines[0])
-    assert entry["action"] == "photo.liked" and entry["user"] == 1 and entry["target"] == "photo:3"
+    assert entry["type"] == "photo.liked" and entry["user"] == 1 and entry["target"] == "photo:3"
     assert entry["detail"] == {"album": "oweek"} and re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", entry["ts"])
 
 
 def test_the_detail_column_only_takes_valid_json(app):
     with pytest.raises(sqlite3.IntegrityError):
-        execute(app, "INSERT INTO events (action, detail) VALUES ('photo.liked', 'not json')")
+        execute(app, "INSERT INTO actions (type, detail) VALUES ('photo.liked', 'not json')")
 
 
 def test_the_event_stays_with_the_action_it_records(app, conn):
     with app.test_request_context():
-        record_event(conn, "member.logged_out", user_id=None)
+        record_action(conn, "member.logged_out", user_id=None)
     conn.rollback()  # the action failed and rolled back: there is no event for it
     assert events(app) == []
 
 
 def old(app, days, action="member.logged_out"):
-    execute(app, "INSERT INTO events (ts, action) VALUES (datetime('now', ?), ?)", f"-{days} days", action)
+    execute(app, "INSERT INTO actions (ts, type) VALUES (datetime('now', ?), ?)", f"-{days} days", action)
 
 
 def test_events_are_never_deleted(app, conn):
     old(app, 400), old(app, 1000, "view.album")
     with app.test_request_context():
-        record_event(conn, "member.logged_out", user_id=None)
+        record_action(conn, "member.logged_out", user_id=None)
         conn.commit()
     assert len(events(app)) == 3
 
@@ -116,7 +116,7 @@ def test_events_are_never_deleted(app, conn):
 # ---- members, logins and account changes ---------------------------------------------------------------------------
 
 def kinds(app):
-    return [(e["action"], e["user_id"], json.loads(e["detail"]) if e["detail"] else None) for e in events(app)]
+    return [(e["type"], e["user_id"], json.loads(e["detail"]) if e["detail"] else None) for e in events(app)]
 
 
 def test_joining_is_recorded_and_so_is_the_login_it_starts(app, client, sent):

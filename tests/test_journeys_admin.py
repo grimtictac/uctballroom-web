@@ -23,19 +23,19 @@ def site(app):
 @pytest.fixture
 def admin(site, client, sent):
     sign_in(client, level="super")  # member 1
-    execute(site, "DELETE FROM events")
+    execute(site, "DELETE FROM actions")
     return client
 
 
 def member(site, n):
     c = site.test_client()
     join(c, email=f"m{n}@example.com", full_name=f"Member {n}", student_number=f"MEMBER00{n}")
-    execute(site, "DELETE FROM events")
+    execute(site, "DELETE FROM actions")
     return query(site, "SELECT id FROM users WHERE email = ?", f"m{n}@example.com")[0][0]
 
 
 def ev(app, action, user, target=None, detail=None, ago="-1 hours"):
-    execute(app, "INSERT INTO events (ts, user_id, action, target_type, target_id, detail) VALUES (datetime('now', ?), ?, ?, ?, ?, ?)",
+    execute(app, "INSERT INTO actions (ts, user_id, type, target_type, target_id, detail) VALUES (datetime('now', ?), ?, ?, ?, ?, ?)",
             ago, user, action, target[0] if target else None, target[1] if target else None, json.dumps(detail) if detail else None)
 
 

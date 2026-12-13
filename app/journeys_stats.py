@@ -14,7 +14,7 @@ BUCKET = 10  # photos per bar in the attention chart
 
 
 def _rows(conn, action, days, album_id=None, user_id=None):
-    sql = "SELECT id, ts, user_id, target_id, detail FROM events WHERE action = ? AND ts >= datetime('now', ?)"
+    sql = "SELECT id, ts, user_id, target_id, detail FROM actions WHERE type = ? AND ts >= datetime('now', ?)"
     args = [action, f"-{int(days)} days"]
     if album_id is not None:
         sql += " AND target_type = 'album' AND target_id = ?"

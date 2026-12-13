@@ -25,8 +25,8 @@ def member(site, client, sent):
 
 
 def views(app, prefix="view."):
-    return [(r["action"], r["user_id"], r["target_type"], r["target_id"], json.loads(r["detail"]) if r["detail"] else None)
-            for r in query(app, "SELECT * FROM events WHERE action LIKE ? ORDER BY id", prefix + "%")]
+    return [(r["type"], r["user_id"], r["target_type"], r["target_id"], json.loads(r["detail"]) if r["detail"] else None)
+            for r in query(app, "SELECT * FROM actions WHERE type LIKE ? ORDER BY id", prefix + "%")]
 
 
 def beacon(client, data, token=None):
@@ -189,11 +189,11 @@ def test_an_admin_visit_is_marked(site, client):
 
 def test_nothing_is_ever_deleted(app):
     for days in (89, 181, 1000):
-        execute(app, "INSERT INTO events (ts, action) VALUES (datetime('now', ?), 'view.album')", f"-{days} days")
-        execute(app, "INSERT INTO events (ts, action) VALUES (datetime('now', ?), 'member.logged_out')", f"-{days} days")
+        execute(app, "INSERT INTO actions (ts, type) VALUES (datetime('now', ?), 'view.album')", f"-{days} days")
+        execute(app, "INSERT INTO actions (ts, type) VALUES (datetime('now', ?), 'member.logged_out')", f"-{days} days")
     assert app.test_cli_runner().invoke(args=["prune-events"]).exit_code != 0  # the command no longer exists
     conn = db.connect(app.config["DATABASE"])
-    assert conn.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 6
+    assert conn.execute("SELECT COUNT(*) FROM actions").fetchone()[0] == 6
 
 
 # ---- the page script (its behaviour is checked in a real browser by scripts/journey_check.py) ----------------------

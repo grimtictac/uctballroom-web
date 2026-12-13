@@ -1,9 +1,9 @@
-"""Audit events: what members and admins did, kept in the `events` table and written to the journal as one JSON line each.
+"""Audit actions: what members and admins did, kept in the `events` table and written to the journal as one JSON line each.
 
 The table is the record the admin audit screen reads; the journal line is a second copy that can be grepped on the server
-(`journalctl -u uctballroom | grep '"action"'`). Every event is tied to the member who did it, and is never deleted.
+(`journalctl -u uctballroom | grep '"type"'`). Every event is tied to the member who did it, and is never deleted.
 
-`action` is a code from ACTIONS (anything else is refused), and `detail` may only carry the keys listed for that action,
+`type` is a code from ACTION_TYPES (anything else is refused), and `detail` may only carry the keys listed for that action,
 so the one flexible column stays tidy. Recording happens on the caller's connection, in the same transaction as the action
 itself, so there is never an event for an action that rolled back. A failure to record is logged and never stops the
 member's action; in tests it raises, so a wrong action code or detail key is caught before it ships.
@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 USAGE_PREFIXES = ("view.", "visit.")
 
 # action code -> (what the audit screen shows, the detail keys the event may carry)
-ACTIONS = {
+ACTION_TYPES = {
     # members
     "member.joined": ("Joined the society", ("kind", "level", "role")),
     "privacy.accepted": ("Accepted the privacy notice", ("version", "where")),
@@ -72,8 +72,8 @@ GROUPS = {
     "members": ("Members' own changes", ("member.joined", "privacy.accepted", "member.featured_choice", "join.known_email", "member.profile_saved", "member.proof_added",
                                          "member.proof_viewed", "reminders.dismissed")),
     "likes": ("Likes", ("photo.liked", "photo.unliked")),
-    "browsing": ("Browsing", tuple(a for a in ACTIONS if a.startswith(USAGE_PREFIXES))),
-    "admin": ("Admin actions", tuple(a for a in ACTIONS if a.startswith("admin."))),
+    "browsing": ("Browsing", tuple(a for a in ACTION_TYPES if a.startswith(USAGE_PREFIXES))),
+    "admin": ("Admin actions", tuple(a for a in ACTION_TYPES if a.startswith("admin."))),
 }
 
 SAST = timezone(timedelta(hours=2))  # South African time: UTC+2, no daylight saving
@@ -111,29 +111,29 @@ def describe(detail, skip=()):
 _CURRENT = object()  # "the member making this request"
 
 
-def record_event(conn, action, user_id=_CURRENT, target=None, **detail):
-    """Record one event on `conn` (it commits with the caller's transaction) and write it to the journal.
+def record_action(conn, action_type, user_id=_CURRENT, target=None, **detail):
+    """Record one action on `conn` (it commits with the caller's transaction) and write it to the journal.
 
     `user_id` defaults to the logged-in member; `target` is `(type, id)`, e.g. `("photo", 12)`."""
     try:
-        if action not in ACTIONS:
-            raise ValueError(f"Unknown audit action {action!r}")
-        unexpected = set(detail) - set(ACTIONS[action][1])
+        if action_type not in ACTION_TYPES:
+            raise ValueError(f"Unknown audit action type {action_type!r}")
+        unexpected = set(detail) - set(ACTION_TYPES[action_type][1])
         if unexpected:
-            raise ValueError(f"Audit action {action!r} does not take {sorted(unexpected)}")
+            raise ValueError(f"Audit action type {action_type!r} does not take {sorted(unexpected)}")
         if user_id is _CURRENT:
             user_id = current_user.id if current_user and current_user.is_authenticated else None
         target_type, target_id = target if target else (None, None)
         ts = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
         payload = json.dumps(detail, sort_keys=True, default=str) if detail else None
-        conn.execute("INSERT INTO events (ts, user_id, action, target_type, target_id, detail) VALUES (?, ?, ?, ?, ?, ?)",
-                     (ts, user_id, action, target_type, target_id, payload))
+        conn.execute("INSERT INTO actions (ts, user_id, type, target_type, target_id, detail) VALUES (?, ?, ?, ?, ?, ?)",
+                     (ts, user_id, action_type, target_type, target_id, payload))
         logging.getLogger("app.audit.event").info(json.dumps(
-            {"ts": ts, "user": user_id, "action": action, "target": f"{target_type}:{target_id}" if target else None,
+            {"ts": ts, "user": user_id, "type": action_type, "target": f"{target_type}:{target_id}" if target else None,
              "detail": detail or None}, sort_keys=True, default=str))
     except ValueError:
         if current_app.config.get("TESTING"):
             raise  # a wrong action or detail key is a bug: fail loudly in tests, never in front of a member
-        log.exception("Audit event not recorded: %s", action)
+        log.exception("Audit action not recorded: %s", action_type)
     except Exception:  # the database failing must not stop what the member was doing
-        log.exception("Audit event not recorded: %s", action)
+        log.exception("Audit action not recorded: %s", action_type)

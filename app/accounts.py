@@ -15,7 +15,7 @@ from datetime import timedelta
 from flask import current_app, request, session, url_for
 from flask_login import LoginManager, UserMixin, login_user, logout_user
 
-from .audit import record_event
+from .audit import record_action
 from .db import get_db
 from .mail import mailer
 
@@ -94,7 +94,7 @@ def log_in(user_id, method="new_device"):
     conn.commit()
     row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
     login_user(User(row, token), remember=True, duration=REMEMBER)
-    record_event(conn, "member.logged_in", user_id=user_id, method=method)
+    record_action(conn, "member.logged_in", user_id=user_id, method=method)
     conn.commit()
     log.info("User %s logged in on a new device (%s)", user_id, request.remote_addr)
 
@@ -102,7 +102,7 @@ def log_in(user_id, method="new_device"):
 def log_out(user):
     user_id = user.id  # read before logout_user(): `user` may be the current_user proxy
     get_db().execute("DELETE FROM sessions WHERE token_hash = ?", (hash_secret(user.session_token),))
-    record_event(get_db(), "member.logged_out", user_id=user_id)
+    record_action(get_db(), "member.logged_out", user_id=user_id)
     get_db().commit()
     logout_user()
     log.info("User %s logged out on this device", user_id)
@@ -185,7 +185,7 @@ def _verified(conn, user_id):
                          "WHERE id = ? AND email_verified_at IS NULL", (user_id,)).rowcount
     conn.commit()
     if first:
-        record_event(conn, "email.confirmed", user_id=user_id)
+        record_action(conn, "email.confirmed", user_id=user_id)
         conn.commit()
         log.info("User %s confirmed their email", user_id)
     return user_id
@@ -213,18 +213,18 @@ def redeem_code(user_id, code):
     code = re.sub(r"\D", "", code or "")
     if row is None:
         log.info("Code rejected for user %s: no active code (expired, used, or too many wrong tries)", user_id)
-        record_event(conn, "login.code_failed", user_id=user_id, reason="no_active_code")
+        record_action(conn, "login.code_failed", user_id=user_id, reason="no_active_code")
         conn.commit()
         return None
     if len(code) != 6:
         log.info("Code rejected for user %s: not 6 digits", user_id)
-        record_event(conn, "login.code_failed", user_id=user_id, reason="not_six_digits")
+        record_action(conn, "login.code_failed", user_id=user_id, reason="not_six_digits")
         conn.commit()
         return None
     if not hmac.compare_digest(hash_code(row["token_hash"], code), row["code_hash"]):
         attempts = conn.execute("UPDATE login_tokens SET attempts = attempts + 1 WHERE token_hash = ? "
                                 "RETURNING attempts", (row["token_hash"],)).fetchone()[0]
-        record_event(conn, "login.code_failed", user_id=user_id, reason="wrong_code")
+        record_action(conn, "login.code_failed", user_id=user_id, reason="wrong_code")
         conn.commit()
         log.info("Wrong code for user %s (try %s of %s)", user_id, attempts, CODE_ATTEMPTS)
         return None

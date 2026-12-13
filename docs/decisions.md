@@ -694,3 +694,13 @@ click-log delete are removed. This supersedes the retention periods in the entri
 still dropped each day, and sessions end on logout; those are privacy, not retention. The trade is accepted: the click log's daily codes can be
 recomputed from a known address and browser by anyone holding the site's secret key, and that now holds for all of its history. The privacy
 wording, still a draft, must not promise a period.
+
+## 2026-12-13 · The audit table is `actions`
+
+**Context.** The audit table was called `events`, which the competition work needs for the events of a day ("Beginner Ballroom", "Beginner
+Medal Test 5").
+
+**Decision.** Table `events` is now `actions` (one row per thing someone did) and its `action` column is `type`, a code from
+`ACTION_TYPES` (was `ACTIONS`). `record_event` is `record_action`. The audit screen's filter is `?type=`, and the journal line's key is
+`"type"` (so `journalctl -u uctballroom | grep '"type"'`). Migration 020 renames in place and keeps every row. Unchanged: the screen is
+still called Audit, and the logger name `app.audit.event`.

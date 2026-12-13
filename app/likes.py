@@ -14,7 +14,7 @@ from flask import (
 )
 from flask_login import current_user, login_required
 
-from .audit import record_event
+from .audit import record_action
 from .db import get_db
 
 bp = Blueprint("likes", __name__)
@@ -83,10 +83,10 @@ def apply(add, remove):
                      [current_user.id, *remove])
     for pid in add:
         if pid not in liked:
-            record_event(conn, "photo.liked", target=("photo", pid), album=albums.get(pid))
+            record_action(conn, "photo.liked", target=("photo", pid), album=albums.get(pid))
     for pid in remove:
         if pid in liked:
-            record_event(conn, "photo.unliked", target=("photo", pid), album=albums.get(pid))
+            record_action(conn, "photo.unliked", target=("photo", pid), album=albums.get(pid))
     conn.commit()
     g.pop("liked", None)
     if add or remove:

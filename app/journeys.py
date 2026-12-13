@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 from flask import Blueprint, current_app, g, request
 from flask_login import current_user
 
-from .audit import record_event
+from .audit import record_action
 from .db import get_db
 from .security import RateLimit
 
@@ -66,7 +66,7 @@ def record_view(action, target=None, **detail):
     if g.get("admin"):
         detail["admin"] = True
     conn = get_db()
-    record_event(conn, action, target=target, **detail)
+    record_action(conn, action, target=target, **detail)
     conn.commit()
 
 
@@ -151,7 +151,7 @@ def journey():
         detail["admin"] = True
     if not detail["dwell"] and not detail["viewer"] and not (detail["seconds"] or 0) >= 2:
         return "", 204  # nothing worth keeping
-    record_event(conn, "visit.page", target=("album", album["id"]) if album else None,
+    record_action(conn, "visit.page", target=("album", album["id"]) if album else None,
                  **{k: v for k, v in detail.items() if v is not None and v != []})
     conn.commit()
     return "", 204
