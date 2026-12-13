@@ -8,10 +8,10 @@ KINDS = {"medal-test": "Medal test", "competition": "Competition", "intervarsity
 def competition(conn, slug=None):
     """The competition this site works with (config MEDAL_COMPETITION, 'medal-test' by default), made on first use."""
     slug = slug or current_app.config.get("MEDAL_COMPETITION", "medal-test")
-    row = conn.execute("SELECT * FROM competitions WHERE slug = ?", (slug,)).fetchone()
+    row = conn.execute("SELECT * FROM programmes WHERE slug = ?", (slug,)).fetchone()
     if not row:
-        conn.execute("INSERT INTO competitions (slug, name) VALUES (?, ?)", (slug, slug.replace("-", " ").capitalize()))
-        row = conn.execute("SELECT * FROM competitions WHERE slug = ?", (slug,)).fetchone()
+        conn.execute("INSERT INTO programmes (slug, name) VALUES (?, ?)", (slug, slug.replace("-", " ").capitalize()))
+        row = conn.execute("SELECT * FROM programmes WHERE slug = ?", (slug,)).fetchone()
     return row
 
 
@@ -21,20 +21,20 @@ def users_by_id(conn):
 
 
 def entries(conn, comp_id, live_only=False):
-    sql = "SELECT * FROM entries WHERE competition_id = ?" + (" AND withdrawn = 0" if live_only else "") + " ORDER BY id"
+    sql = "SELECT * FROM programme_entries WHERE programme_id = ?" + (" AND withdrawn = 0" if live_only else "") + " ORDER BY id"
     return conn.execute(sql, (comp_id,)).fetchall()
 
 
 def unresolved_namings(conn, comp_id):
     """Typed names not linked to an entry yet, from entries that are still in."""
     return conn.execute(
-        "SELECT n.* FROM namings n JOIN entries e ON e.id = n.entry_id "
-        "WHERE e.competition_id = ? AND e.withdrawn = 0 AND n.target_entry_id IS NULL ORDER BY n.id", (comp_id,)).fetchall()
+        "SELECT n.* FROM programme_namings n JOIN programme_entries e ON e.id = n.entry_id "
+        "WHERE e.programme_id = ? AND e.withdrawn = 0 AND n.target_entry_id IS NULL ORDER BY n.id", (comp_id,)).fetchall()
 
 
 def dismissed(conn, comp_id):
     return {(r["naming_id"], r["entry_id"]) for r in conn.execute(
-        "SELECT d.naming_id, d.entry_id FROM link_dismissals d JOIN entries e ON e.id = d.entry_id WHERE e.competition_id = ?", (comp_id,))}
+        "SELECT d.naming_id, d.entry_id FROM programme_link_dismissals d JOIN programme_entries e ON e.id = d.entry_id WHERE e.programme_id = ?", (comp_id,))}
 
 
 def partnerships(conn, comp_id):
@@ -42,15 +42,15 @@ def partnerships(conn, comp_id):
     or Ended (nobody names the other now, or one has withdrawn). A pair is not a couple: a couple is a pair entered in an event. Rows are dicts
     with a, b (entry ids, a < b), mutual, status, named_by (the entries that named the other) and `couples` (the events it is entered in:
     event_entry id, event id, event name, evaluated, made_by, auto)."""
-    rows = conn.execute("SELECT * FROM partnerships WHERE competition_id = ? ORDER BY id", (comp_id,)).fetchall()
+    rows = conn.execute("SELECT * FROM programme_partnerships WHERE programme_id = ? ORDER BY id", (comp_id,)).fetchall()
     named = {(r["entry_id"], r["target_entry_id"]) for r in conn.execute(
-        "SELECT n.entry_id, n.target_entry_id FROM namings n JOIN entries e ON e.id = n.entry_id "
-        "WHERE e.competition_id = ? AND n.target_entry_id IS NOT NULL", (comp_id,))}
-    withdrawn = {r["id"] for r in conn.execute("SELECT id FROM entries WHERE competition_id = ? AND withdrawn = 1", (comp_id,))}
+        "SELECT n.entry_id, n.target_entry_id FROM programme_namings n JOIN programme_entries e ON e.id = n.entry_id "
+        "WHERE e.programme_id = ? AND n.target_entry_id IS NOT NULL", (comp_id,))}
+    withdrawn = {r["id"] for r in conn.execute("SELECT id FROM programme_entries WHERE programme_id = ? AND withdrawn = 1", (comp_id,))}
     couples = {}
     for r in conn.execute(
-            "SELECT ee.id, ee.partnership_id, ee.event_id, ee.evaluated, ee.made_by, ev.name AS event_name, ev.auto FROM event_entries ee "
-            "JOIN events ev ON ev.id = ee.event_id WHERE ev.competition_id = ? ORDER BY ev.position, ev.id", (comp_id,)):
+            "SELECT ee.id, ee.partnership_id, ee.event_id, ee.evaluated, ee.made_by, ev.name AS event_name, ev.auto FROM programme_event_entries ee "
+            "JOIN programme_events ev ON ev.id = ee.event_id WHERE ev.programme_id = ? ORDER BY ev.position, ev.id", (comp_id,)):
         couples.setdefault(r["partnership_id"], []).append(dict(r))
     out = []
     for p in rows:
@@ -70,4 +70,4 @@ def partnerships(conn, comp_id):
 
 
 def events(conn, comp_id):
-    return conn.execute("SELECT * FROM events WHERE competition_id = ? ORDER BY position, COALESCE(starts_at, ''), id", (comp_id,)).fetchall()
+    return conn.execute("SELECT * FROM programme_events WHERE programme_id = ? ORDER BY position, COALESCE(starts_at, ''), id", (comp_id,)).fetchall()

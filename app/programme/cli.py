@@ -98,7 +98,7 @@ def seed_people(conn, cid, people):
         cmd.create_entry(conn, None, cid, uid, level)
     for (name, _, _, partner), email in zip(people, emails):
         if partner:
-            entry = conn.execute("SELECT e.id FROM entries e JOIN users u ON u.id = e.user_id WHERE u.email = ?", (email,)).fetchone()["id"]
+            entry = conn.execute("SELECT e.id FROM programme_entries e JOIN users u ON u.id = e.user_id WHERE u.email = ?", (email,)).fetchone()["id"]
             cmd.name_partner(conn, None, entry, text=partner)
     users, live = queries.users_by_id(conn), queries.entries(conn, cid, live_only=True)
     by_id, dismissed = {e["id"]: e for e in live}, queries.dismissed(conn, cid)
@@ -132,7 +132,7 @@ def seed_medal_test_cmd(reset, people_file, dev_admin):
     path = Path(people_file) if people_file else default_people_file()
     people = read_people(path) if people_file or path.exists() else None
     if reset:
-        conn.execute("DELETE FROM competitions WHERE id = ?", (comp["id"],))
+        conn.execute("DELETE FROM programmes WHERE id = ?", (comp["id"],))
         conn.execute("DELETE FROM users WHERE email LIKE '%@seed.invalid'")
         if people:
             taken = set()
@@ -141,14 +141,14 @@ def seed_medal_test_cmd(reset, people_file, dev_admin):
         conn.commit()
         comp = queries.competition(conn)
         click.echo("Removed the competition's events and entries and the fake members. (The audit keeps its record.)")
-    if conn.execute("SELECT 1 FROM entries WHERE competition_id = ?", (comp["id"],)).fetchone():
+    if conn.execute("SELECT 1 FROM programme_entries WHERE programme_id = ?", (comp["id"],)).fetchone():
         raise click.ClickException(f"The competition '{comp['slug']}' already has entries: refusing to seed it twice (--reset starts again).")
     cid = comp["id"]
     if people:
         seed_people(conn, cid, people)
         conn.commit()
         typed = sum(1 for p in people if p[3])
-        linked = conn.execute("SELECT COUNT(*) FROM namings WHERE target_entry_id IS NOT NULL").fetchone()[0]
+        linked = conn.execute("SELECT COUNT(*) FROM programme_namings WHERE target_entry_id IS NOT NULL").fetchone()[0]
         click.echo(f"Seeded {len(people)} members and entries from {path} ({typed} with a partner, {linked} linked, the rest waiting in the queue). Open /admin/medals/entries.")
         return
     users = seed_users(conn, 24)
@@ -181,5 +181,5 @@ def seed_medal_test_cmd(reset, people_file, dev_admin):
     for i in (21, 23, 22):  # now they are entered: the identifiers match, so the first two typed names are linked
         entry[i] = cmd.create_entry(conn, None, cid, users[i])
     conn.commit()
-    events = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+    events = conn.execute("SELECT COUNT(*) FROM programme_events").fetchone()[0]
     click.echo(f"Seeded 24 members, {len(entry)} entries and {events} events (made by the app from the pairs). Open /admin/medals.")

@@ -26,17 +26,17 @@ def test_seeding_makes_the_members_and_a_realistic_set_of_entries_through_the_co
         assert statuses.count("Mutual") == 7 and statuses.count("One-way") >= 4
         mutual_same_level = [p for p in parts if p["mutual"] and p["couples"]]
         assert mutual_same_level and all(p["couples"][0]["made_by"] == "system" for p in mutual_same_level)  # the app made their events
-        assert c.execute("SELECT COUNT(*) FROM events").fetchone()[0] == len(mutual_same_level)
+        assert c.execute("SELECT COUNT(*) FROM programme_events").fetchone()[0] == len(mutual_same_level)
         assert len(q.unresolved_namings(c, comp)) == 1  # the near-miss name is only a suggestion
-        assert c.execute("SELECT COUNT(*) FROM namings WHERE linked_by = 'matcher'").fetchone()[0] == 2  # the two identifiers
-        roles = {r["id"]: r["role"] for r in c.execute("SELECT e.id, u.role FROM entries e JOIN users u ON u.id = e.user_id")}
+        assert c.execute("SELECT COUNT(*) FROM programme_namings WHERE linked_by = 'matcher'").fetchone()[0] == 2  # the two identifiers
+        roles = {r["id"]: r["role"] for r in c.execute("SELECT e.id, u.role FROM programme_entries e JOIN users u ON u.id = e.user_id")}
         leads = {}
         for p in parts:
             assert roles[p["a"]] != roles[p["b"]]  # a lead is never partnered with a lead
             lead = p["a"] if roles[p["a"]] == "lead" else p["b"]
             leads[lead] = leads.get(lead, 0) + 1
         assert max(leads.values()) == 3 and sum(1 for n in leads.values() if n > 1) >= 3  # it is the leads who dance several times
-        assert c.execute("SELECT COUNT(*) FROM event_dancers GROUP BY event_id, entry_id HAVING COUNT(*) > 1").fetchone() is None
+        assert c.execute("SELECT COUNT(*) FROM programme_event_dancers GROUP BY event_id, entry_id HAVING COUNT(*) > 1").fetchone() is None
 
 
 def test_seeding_twice_is_refused_and_reset_starts_again_without_touching_real_members(app):
@@ -50,7 +50,7 @@ def test_seeding_twice_is_refused_and_reset_starts_again_without_touching_real_m
     with connection(app) as c:
         assert c.execute("SELECT COUNT(*) FROM users WHERE email LIKE '%@seed.invalid'").fetchone()[0] == 24
         assert c.execute("SELECT COUNT(*) FROM users WHERE id = ?", (real,)).fetchone()[0] == 1
-        assert c.execute("SELECT COUNT(*) FROM entries").fetchone()[0] == 23
+        assert c.execute("SELECT COUNT(*) FROM programme_entries").fetchone()[0] == 23
 
 
 PEOPLE = "Sarah D\tSilver\tFollow\tDaniel\nDaniel\tSilver\tLead\tSarah\nSarah K\tIntermediate\tFollow\tKieran\nKieran\tIntermediate\tLead\tSarah\n" \
@@ -70,12 +70,12 @@ def test_a_people_list_is_entered_and_a_name_that_fits_one_person_is_linked(app,
         assert [u["email"] for u in c.execute("SELECT email FROM users WHERE email LIKE '%@example.com' ORDER BY id")] == [
             "sarah.d@example.com", "daniel@example.com", "sarah.k@example.com", "kieran@example.com", "marlo-rene@example.com", "paul@example.com",
             "shaun@example.com"]
-        assert c.execute("SELECT COUNT(*) FROM entries WHERE competition_id = ?", (comp,)).fetchone()[0] == 7
-        assert c.execute("SELECT e.level FROM entries e JOIN users u ON u.id = e.user_id WHERE u.full_name = 'Paul'").fetchone()[0] == "pre-bronze"
-        assert c.execute("SELECT COUNT(*) FROM namings WHERE target_entry_id IS NOT NULL AND linked_by = 'seed'").fetchone()[0] == 2  # Daniel, Kieran
+        assert c.execute("SELECT COUNT(*) FROM programme_entries WHERE programme_id = ?", (comp,)).fetchone()[0] == 7
+        assert c.execute("SELECT e.level FROM programme_entries e JOIN users u ON u.id = e.user_id WHERE u.full_name = 'Paul'").fetchone()[0] == "pre-bronze"
+        assert c.execute("SELECT COUNT(*) FROM programme_namings WHERE target_entry_id IS NOT NULL AND linked_by = 'seed'").fetchone()[0] == 2  # Daniel, Kieran
         assert len(q.unresolved_namings(c, comp)) == 2  # the two who typed "Sarah", when two Sarahs are entered
-        assert c.execute("SELECT COUNT(*) FROM event_entries").fetchone()[0] == 0 and c.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0
-        sarah = c.execute("SELECT text FROM namings n JOIN entries e ON e.id = n.entry_id JOIN users u ON u.id = e.user_id WHERE u.full_name = 'Daniel'").fetchone()
+        assert c.execute("SELECT COUNT(*) FROM programme_event_entries").fetchone()[0] == 0 and c.execute("SELECT COUNT(*) FROM programme_events").fetchone()[0] == 0
+        sarah = c.execute("SELECT text FROM programme_namings n JOIN programme_entries e ON e.id = n.entry_id JOIN users u ON u.id = e.user_id WHERE u.full_name = 'Daniel'").fetchone()
         assert sarah["text"] == "Sarah"  # as typed, though two Sarahs are entered
     r = invoke(app, "seed-medal-test", "--people", str(f), "--reset")
     assert r.exit_code == 0 and "Seeded 7 members" in r.output
@@ -103,8 +103,8 @@ def test_seeded_names_that_fit_one_person_are_linked_and_the_ambiguous_one_waits
         queue = build(c)["queue"]
         assert [item["namer"] for item in queue] == ["Daniel"]  # two Sarahs: a person decides
         assert sorted(cand["name"] for cand in queue[0]["candidates"]) == ["Sarah D", "Sarah K"]
-        oliver = c.execute("SELECT n.linked_by, n.evidence, u2.full_name FROM namings n JOIN entries e ON e.id = n.entry_id JOIN users u ON u.id = e.user_id "
-                           "JOIN entries t ON t.id = n.target_entry_id JOIN users u2 ON u2.id = t.user_id WHERE u.full_name = 'Oliver'").fetchone()
+        oliver = c.execute("SELECT n.linked_by, n.evidence, u2.full_name FROM programme_namings n JOIN programme_entries e ON e.id = n.entry_id JOIN users u ON u.id = e.user_id "
+                           "JOIN programme_entries t ON t.id = n.target_entry_id JOIN users u2 ON u2.id = t.user_id WHERE u.full_name = 'Oliver'").fetchone()
         assert (oliver["linked_by"], oliver["full_name"]) == ("seed", "Layla")  # one Layla: linked at once
         sarah_k = next(cand["entry_id"] for cand in queue[0]["candidates"] if cand["name"] == "Sarah K")
         cmd.link_partner(c, None, queue[0]["naming"]["id"], sarah_k, "organiser", "")

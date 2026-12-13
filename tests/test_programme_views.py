@@ -41,7 +41,7 @@ def enter(client, user_id, **extra):
 
 
 def entry_ids(app):
-    return {r["full_name"]: r["id"] for r in query(app, "SELECT e.id, u.full_name FROM entries e JOIN users u ON u.id = e.user_id")}
+    return {r["full_name"]: r["id"] for r in query(app, "SELECT e.id, u.full_name FROM programme_entries e JOIN users u ON u.id = e.user_id")}
 
 
 def audit(app, prefix="medal."):
@@ -79,7 +79,7 @@ def test_a_name_nobody_returns_is_flagged_and_naming_back_makes_the_event_by_its
     assert "not named back" in html and "named them" in html and "Bronze Medal Test" not in html
     html = post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"]).text
     assert "not named back" not in html and "named them" not in html  # both named each other: nothing is flagged
-    assert [r["name"] for r in query(app, "SELECT name FROM events")] == ["Bronze Medal Test 1"]  # and nobody confirmed anything
+    assert [r["name"] for r in query(app, "SELECT name FROM programme_events")] == ["Bronze Medal Test 1"]  # and nobody confirmed anything
     assert "Bronze Medal Test 1" in admin.get(URL + "/entries").text and "Bronze Medal Test 1" in admin.get(URL + "/events").text
 
 
@@ -104,21 +104,21 @@ def test_the_events_page_edits_an_event_and_a_pair_at_two_levels_waits_for_a_dec
     post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Kim Park"])  # bronze and silver: nothing is made for them
     page = admin.get(URL + "/events").text
     assert "Bronze Medal Test 1" in page and "Waiting for a decision (1)" in page and "Kim Park" in page
-    [event] = query(app, "SELECT id FROM events")
-    [couple] = query(app, "SELECT id FROM event_entries")
+    [event] = query(app, "SELECT id FROM programme_events")
+    [couple] = query(app, "SELECT id FROM programme_event_entries")
     assert "Both are tested" in admin.get(URL + f"/events/{event['id']}", headers={"HX-Request": "true"}).text
     assert "<html" in admin.get(URL + f"/events/{event['id']}").text and admin.get(URL + "/events/999").status_code == 404
     post(admin, f"/couple/{couple['id']}", do="evaluated", who="a")
-    assert query(app, "SELECT evaluated FROM event_entries")[0]["evaluated"] == "a"
+    assert query(app, "SELECT evaluated FROM programme_event_entries")[0]["evaluated"] == "a"
     assert "09:30" in post(admin, "/event", event_id=event["id"], name="Bronze Medal Test 1", level="bronze", starts_at="09:30").text
     assert "Take them out" not in admin.get(URL + f"/events/{event['id']}").text  # the app's own couple stays while they qualify
     with connection(app) as c:
         pid = next(p["id"] for p in q.partnerships(c, 1) if not p["couples"] and p["mutual"])
     post(admin, "/decide", partnership_id=pid, who="a")
-    assert len(query(app, "SELECT id FROM events")) == 2 and "Waiting for a decision" not in admin.get(URL + "/events").text
-    [mine] = query(app, "SELECT id FROM event_entries WHERE made_by = 'organiser'")
+    assert len(query(app, "SELECT id FROM programme_events")) == 2 and "Waiting for a decision" not in admin.get(URL + "/events").text
+    [mine] = query(app, "SELECT id FROM programme_event_entries WHERE made_by = 'organiser'")
     post(admin, f"/couple/{mine['id']}", do="remove")
-    assert len(query(app, "SELECT id FROM events")) == 1  # the event the person made goes with its only couple
+    assert len(query(app, "SELECT id FROM programme_events")) == 1  # the event the person made goes with its only couple
     assert {"medal.event_created", "medal.couple_entered", "medal.evaluated_changed", "medal.event_changed", "medal.couple_removed",
             "medal.event_removed"} <= set(audit(app))
 
@@ -130,7 +130,7 @@ def test_a_refused_action_says_why_and_changes_nothing(app, admin, people):
     html = post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Ann Lee"]).text
     assert "own partner" in html and 'class="form-error"' in html
     assert "Choose one of the levels" in post(admin, f"/entry/{ids['Ann Lee']}", do="level", level="made-up").text
-    assert query(app, "SELECT level FROM entries")[0]["level"] == "bronze" and len(audit(app)) == before
+    assert query(app, "SELECT level FROM programme_entries")[0]["level"] == "bronze" and len(audit(app)) == before
 
 
 def test_level_open_to_more_and_withdraw(app, admin, people):
@@ -138,9 +138,9 @@ def test_level_open_to_more_and_withdraw(app, admin, people):
     ann = entry_ids(app)["Ann Lee"]
     post(admin, f"/entry/{ann}", do="level", level="gold")
     post(admin, f"/entry/{ann}", do="available", available="1")
-    assert tuple(query(app, "SELECT level, available FROM entries")[0]) == ("gold", 1)
+    assert tuple(query(app, "SELECT level, available FROM programme_entries")[0]) == ("gold", 1)
     post(admin, f"/entry/{ann}", do="withdraw")
-    assert query(app, "SELECT withdrawn FROM entries")[0]["withdrawn"] == 1
+    assert query(app, "SELECT withdrawn FROM programme_entries")[0]["withdrawn"] == 1
 
 
 def test_the_exports_are_csv_and_html_in_names_cannot_inject_a_formula_or_markup(app, admin, people):

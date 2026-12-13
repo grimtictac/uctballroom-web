@@ -62,7 +62,7 @@ def build(conn):
     by_id = {e["id"]: e for e in entry_rows}
     name = lambda eid: users[by_id[eid]["user_id"]]["full_name"] if eid in by_id and by_id[eid]["user_id"] in users else "(deleted member)"
     parts = queries.partnerships(conn, cid)
-    namings = conn.execute("SELECT n.* FROM namings n JOIN entries e ON e.id = n.entry_id WHERE e.competition_id = ? ORDER BY n.id", (cid,)).fetchall()
+    namings = conn.execute("SELECT n.* FROM programme_namings n JOIN programme_entries e ON e.id = n.entry_id WHERE e.programme_id = ? ORDER BY n.id", (cid,)).fetchall()
 
     rows = []
     for e in sorted(entry_rows, key=lambda e: (e["withdrawn"], name(e["id"]).casefold())):
