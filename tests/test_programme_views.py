@@ -3,12 +3,12 @@ that a refused action says why and changes nothing."""
 import re
 
 import pytest
-from medal_helpers import connection, make_user
 from members_helpers import query
+from programme_helpers import connection, make_user
 from test_admin import sign_in
 
-from app.medal import commands as cmd
-from app.medal import queries as q
+from app.programme import commands as cmd
+from app.programme import queries as q
 
 URL = "/admin/medals"
 

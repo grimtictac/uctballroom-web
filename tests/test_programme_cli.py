@@ -1,8 +1,8 @@
 """The command for trying it locally: seeding fake members, entries, partnerships and events."""
 import pytest
-from medal_helpers import connection
+from programme_helpers import connection
 
-from app.medal import queries as q
+from app.programme import queries as q
 
 
 @pytest.fixture(autouse=True)
@@ -40,7 +40,7 @@ def test_seeding_makes_the_members_and_a_realistic_set_of_entries_through_the_co
 
 
 def test_seeding_twice_is_refused_and_reset_starts_again_without_touching_real_members(app):
-    from medal_helpers import make_user
+    from programme_helpers import make_user
     real = make_user(app, "Real Person")
     assert invoke(app, "seed-medal-test").exit_code == 0
     again = invoke(app, "seed-medal-test")
@@ -58,7 +58,7 @@ PEOPLE = "Sarah D\tSilver\tFollow\tDaniel\nDaniel\tSilver\tLead\tSarah\nSarah K\
 
 
 def test_a_people_list_is_entered_and_a_name_that_fits_one_person_is_linked(app, tmp_path):
-    from medal_helpers import make_user
+    from programme_helpers import make_user
     real = make_user(app, "Sarah D", email="sarah.d@elsewhere.example")
     f = tmp_path / "people.txt"
     f.write_text(PEOPLE, encoding="utf-8")
@@ -93,8 +93,8 @@ def test_a_bad_line_in_the_people_list_says_which(app, tmp_path):
 
 
 def test_seeded_names_that_fit_one_person_are_linked_and_the_ambiguous_one_waits_for_a_decision(app, tmp_path):
-    from app.medal import commands as cmd
-    from app.medal.views import build
+    from app.programme import commands as cmd
+    from app.programme.views import build
     f = tmp_path / "people.txt"
     f.write_text("Sarah D\tSilver\tFollow\nSarah K\tIntermediate\tFollow\nDaniel\tSilver\tLead\tSarah\nLayla\tBeginner\tFollow\nOliver\tBeginner\tLead\tLayla\n",
                  encoding="utf-8")
@@ -114,7 +114,7 @@ def test_seeded_names_that_fit_one_person_are_linked_and_the_ambiguous_one_waits
 
 
 def test_admin_makes_a_local_super_admin_once_and_is_refused_in_production(app, monkeypatch):
-    from medal_helpers import make_user
+    from programme_helpers import make_user
     make_user(app, "Old Boss")
     with connection(app) as c:
         c.execute("UPDATE users SET admin = 'super' WHERE full_name = 'Old Boss'")

@@ -1,8 +1,8 @@
 """Tidying identifiers and names, and finding who a typed partner probably is (app/medal/matching.py, rules.py)."""
 import pytest
 
-from app.medal import matching as m
-from app.medal import rules
+from app.programme import matching as m
+from app.programme import rules
 
 
 @pytest.mark.parametrize("typed, expected", [

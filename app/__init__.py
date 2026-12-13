@@ -16,8 +16,8 @@ from .importer import (
     register_photos_cmd,
     update_photos_cmd,
 )
-from .medal.cli import seed_medal_test_cmd
 from .migrate import migrate
+from .programme.cli import seed_medal_test_cmd
 from .sheets import sheets_check_cmd, sheets_test_row_cmd
 from .signup import bp as signup_bp
 from .stats import bp as stats_bp
@@ -159,9 +159,9 @@ def create_app(test_config=None):
     from .gallery.routes import bp as gallery_bp
     from .journeys import bp as journeys_bp
     from .likes import bp as likes_bp
-    from .medal import views as _medal_views  # noqa: F401  (adds the coordinator's screen to the admin blueprint)
     from .members import bp as members_bp
     from .pages import bp as pages_bp
+    from .programme import views as _medal_views  # noqa: F401  (adds the coordinator's screen to the admin blueprint)
 
     app.register_blueprint(admin_bp)
     app.register_blueprint(auth_bp)

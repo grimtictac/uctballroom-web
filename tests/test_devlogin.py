@@ -3,8 +3,8 @@ import pytest
 from members_helpers import query
 
 from app import create_app, db
-from app.medal.cli import make_dev_admin
 from app.migrate import migrate
+from app.programme.cli import make_dev_admin
 
 
 @pytest.fixture

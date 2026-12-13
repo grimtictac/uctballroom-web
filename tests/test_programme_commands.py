@@ -5,9 +5,9 @@ import sqlite3
 
 import pytest
 
-from app.medal import commands as cmd
-from app.medal import queries as q
-from tests.medal_helpers import connection, make_user
+from app.programme import commands as cmd
+from app.programme import queries as q
+from tests.programme_helpers import connection, make_user
 
 
 @pytest.fixture
