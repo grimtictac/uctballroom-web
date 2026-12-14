@@ -23,8 +23,6 @@
   <button type="button" class="btn btn--small" data-panels="open">Expand all</button><button type="button" class="btn btn--small" data-panels="close">Collapse all</button>
   <details class="key-menu"><summary class="btn btn--small">Key</summary>
     <div class="panel">
-      <h4 class="panel-head">Dots</h4>
-      <dl class="key-list">{% for k, text in states.items() %}<dt><span class="dot dot--{{ k }}"></span></dt><dd>{{ text }}</dd>{% endfor %}</dl>
       <h4 class="panel-head">Icons</h4>
       <dl class="key-list">
         <dt>{{ icon('hand') }}</dt><dd>Available to partner</dd><dt>{{ icon('eye') }}</dt><dd>Looking: has named nobody and is not in an event</dd>

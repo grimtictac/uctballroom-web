@@ -20,8 +20,6 @@ from . import commands as cmd
 from . import matching, queries, rules
 
 LEVEL_LABEL, ROLE_LABEL = dict(LEVELS), dict(ROLES)
-PARTNER_STATES = {"confirmed": "In an event together", "approval": "Waiting for approval", "unmatched": "A typed name nobody has matched yet",
-                  "info": "One-way, nothing to approve", "withdrawn": "Withdrawn"}
 SHOWN_ACTIONS = 150
 
 
@@ -170,7 +168,7 @@ def build(conn):
                       "text": describe(json.loads(r["detail"]) if r["detail"] else None)})
     entered = {e["user_id"] for e in live}
     return {"programme": comp, "rows": rows, "queue": queue, "audit": audit, "live": live,
-            "names": {e["id"]: name(e["id"]) for e in entry_rows}, "levels": LEVELS, "states": PARTNER_STATES,
+            "names": {e["id"]: name(e["id"]) for e in entry_rows}, "levels": LEVELS,
             "not_entered": sorted(((u["id"], u["full_name"]) for u in users.values() if u["id"] not in entered and u["full_name"]), key=lambda x: x[1].casefold())}
 
 

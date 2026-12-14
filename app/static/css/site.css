@@ -766,18 +766,13 @@ p { margin: 0 0 1em; }
 .row-toggle:hover { color: var(--text); }
 .detail-row > td { background: var(--bg-elev); padding: .4rem .7rem .6rem; }  /* a cell under each column, so the lines sit under Lists and Listed by */
 .panel-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
-.panel-item { display: flex; flex-wrap: nowrap; align-items: center; gap: .3rem .6rem; min-height: 1.9rem; }  /* the same height with or without the buttons */
+.panel-item { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: .3rem .6rem; min-height: 1.9rem; }  /* the same height with or without the buttons */
 .panel-item form { margin: 0; }
 .panel-event { font-weight: 600; }
 .panel-item .reason { font-size: .85rem; color: var(--muted); }
 .badge { display: inline-block; min-width: 1.3rem; padding: 0 .35rem; border-radius: 999px; background: #a4262c; color: #fff; font-size: .8rem; font-weight: 600; }
 
 /* A partner's status: a colour dot (and its words on hover). Nothing in these lines wraps; what does not fit is cut off with an ellipsis. */
-.dot { display: inline-block; width: .6rem; height: .6rem; margin-right: .35rem; border-radius: 50%; flex: none; background: #8a93a6; }
-.dot--confirmed { background: #2e9e5b; }
-.dot--approval { background: #f5b942; }
-.dot--unmatched { background: #d64550; }
-.dot--withdrawn { background: #555d6e; }
 .panel-item > * { flex: none; }
 .panel-item > .cut { flex: 0 1 auto; }
 .info { color: var(--muted); }
@@ -797,3 +792,7 @@ p { margin: 0 0 1em; }
 .ic + .ic { margin-left: .2rem; }
 .icon-btn .icon { width: 1.05rem; height: 1.05rem; vertical-align: middle; stroke-width: 2.6; }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; }
+.panel-item .txt { white-space: normal; min-width: 0; color: var(--muted); }
+.panel-item .why { display: block; }
+.panel-item .txt strong { color: var(--text); }
+.panel-item .txt .icon { vertical-align: -.3em; }

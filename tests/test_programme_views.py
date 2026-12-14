@@ -80,9 +80,9 @@ def test_a_name_nobody_returns_is_flagged_and_naming_back_makes_the_event_by_its
     enter(admin, people["kim"])
     kim = entry_ids(app)["Kim Park"]
     html = post(admin, "/partner", entry_id=ids["Ann Lee"], target=kim).text
-    assert 'title="Also has someone else"' in html and "Kim Park" in plain(html)  # Jon's line says who Ann really named
+    assert "also has Kim Park" in plain(html)  # Jon's line says who Ann really named
     post(admin, "/partner", entry_id=ids["Ann Lee"], text="Zoë")
-    assert "Kim Park, Zoë" in plain(admin.get(URL + "/entries").text)  # typed names count too, in the order they were named
+    assert "also has Kim Park, Zoë" in plain(admin.get(URL + "/entries").text)  # typed names count too, in the order they were named
     for n in query(app, "SELECT id FROM programme_namings WHERE entry_id = ?", ids["Ann Lee"]):
         post(admin, "/unname", naming_id=n["id"])
     post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
@@ -291,7 +291,7 @@ def test_the_table_shows_icons_and_the_event_in_its_own_column(app, admin, peopl
     post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Ann Lee"])
     html = admin.get(URL + "/entries").text
     assert 'aria-label="Available to partner"' in html and 'aria-label="Looking for a partner"' in html and 'aria-label="In an event"' in html
-    assert html.count(">Bronze Medal Test 1</span>") == 2  # in the Event column for both dancers, no longer in Detail
+    assert html.count("<strong>Bronze Medal Test 1</strong>") == 2  # in the details of both dancers
 
 
 def test_every_table_cell_carries_its_column_key_in_the_same_order_so_the_browser_can_reorder_them(admin, people, app):
@@ -324,7 +324,7 @@ def test_a_partner_who_also_has_someone_else_says_so_with_a_link_and_a_warning_a
     post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
     post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Kim Park"])
     html = admin.get(URL + "/entries").text
-    assert f'<span class="info cut"><a class="jump" href="#entry-{ids["Kim Park"]}">Kim Park</a></span>' in html  # on Ann's row: Jon also has Kim, a link
+    assert f'also has <a class="jump" href="#entry-{ids["Kim Park"]}">Kim Park</a>' in html  # on Ann's row: Jon also has Kim, a link
     assert html.count('class="panel-item"') >= 4  # a line per partner in each person's details panel
 
 
@@ -353,11 +353,11 @@ def test_a_details_row_starts_closed_unless_something_waits_for_approval_and_the
     assert f'id="panel-{ids["Jon Smith"]}" hidden>' in html  # nothing to approve: closed
     assert f'id="panel-{ids["Ann Lee"]}">' in html and f'id="panel-{ids["Kim Park"]}">' in html  # a request waits: open
     assert '<span class="badge"' in html
-    assert 'dot dot--unmatched' in html and 'dot dot--approval' in html and 'dot dot--info' not in html.split(f'id="entry-{ids["Jon Smith"]}"')[1].split("</tr>")[0]
+    assert "#i-circle-help" in html.split(f'id="entry-{ids["Jon Smith"]}"')[1].split("</tr>")[0] and "#i-user-plus" in html
     assert "⚠" not in plain(html)  # warnings are gone: each partner has a status dot instead
 
 
-def test_each_partner_has_a_status_dot_and_only_things_to_act_on_are_not_grey(app, admin, people):
+def test_each_partner_has_status_icons_and_one_way_information_is_not_a_decision(app, admin, people):
     for who in ("ann", "jon", "kim"):
         enter(admin, people[who])
     ids = entry_ids(app)
@@ -365,8 +365,8 @@ def test_each_partner_has_a_status_dot_and_only_things_to_act_on_are_not_grey(ap
     post(admin, "/partner", entry_id=ids["Kim Park"], text="Zed")  # unmatched
     html = admin.get(URL + "/entries").text
     ann_row = html.split(f'id="entry-{ids["Ann Lee"]}"')[1].split("</tr>")[0]
-    assert "dot--info" in ann_row and "dot--approval" not in ann_row and "#i-split" not in ann_row  # Jon has nobody: just information
-    assert "dot--unmatched" in html and "#i-circle-help" in html and 'id="queue"' in admin.get(URL).text
+    assert "#i-info" in ann_row and "#i-user-plus" not in ann_row and "#i-split" not in ann_row  # Jon has nobody: just information
+    assert "#i-circle-help" in html and "Typed name not matched yet" in html and 'id="queue"' in admin.get(URL).text
 
 
 def test_the_details_split_the_partners_a_person_listed_from_the_people_who_listed_them(app, admin, people):
@@ -388,11 +388,9 @@ def test_the_details_split_the_partners_a_person_listed_from_the_people_who_list
     assert names_in(admin.get(URL + "/entries?sort=listedby").text)[:2] == ["Ann Lee", "Kim Park"]  # those listed by someone first
 
 
-def test_the_key_explains_every_dot_and_icon_the_lines_use(app, admin, people):
+def test_the_key_explains_every_icon_the_lines_use(app, admin, people):
     enter(admin, people["ann"])
     html = admin.get(URL + "/entries").text
     key = html[html.index('class="key-menu"'):html.index('class="columns-menu"')]
-    for state in ("confirmed", "approval", "unmatched", "info", "withdrawn"):
-        assert f"dot--{state}" in key
     for icon in ("hand", "eye", "circle-check", "user-plus", "arrow-up-down", "lock", "circle-help", "split", "arrow-left", "ban", "check", "x"):
         assert f"#i-{icon}" in key

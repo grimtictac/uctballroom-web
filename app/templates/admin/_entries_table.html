@@ -1,15 +1,26 @@
 {% macro th(key, label) %}{% if sort_links %}<th data-col="{{ key }}" aria-sort="{{ ('descending' if sort_dir == 'desc' else 'ascending') if sort_key == key else 'none' }}"><a class="sort-link" href="{{ sort_links[key] }}" hx-get="{{ sort_links[key] }}" hx-target="#entries-area" hx-push-url="true">{{ label }}{% if sort_key == key %} {{ '▼' if sort_dir == 'desc' else '▲' }}{% endif %}</a></th>{% else %}<th data-col="{{ key }}">{{ label }}</th>{% endif %}{% endmacro %}
 {% from "admin/_medal_macros.html" import csrf, icon with context %}
-{% macro item(p, r, states) %}<li class="panel-item"><span class="dot dot--{{ p.state }}" title="{{ states[p.state] }}"></span>{% if p.other %}<a class="jump" href="#entry-{{ p.other }}">{{ p.label }}</a>{% else %}<strong>{{ p.label }}</strong>{% endif %}{% if p.approval %}
+{% set reason_icon = {'asked': 'user-plus', 'levels': 'arrow-up-down', 'busy': 'lock', 'mutual': 'info'} %}
+{# The icons that say what is going on with a partner, for the table row (each has its sentence as a tooltip). #}
+{% macro marks(p, r) %}{% if p.state == 'confirmed' %}{{ icon('circle-check', 'In ' ~ (p.events | join(', '))) }}
+  {%- elif p.state == 'approval' %}{% for code, text in p.reasons %}{{ icon(reason_icon[code], text) }}{% endfor %}
+  {%- elif p.state == 'unmatched' %}<a href="{{ url_for('admin.medals') }}#queue" class="ic-link">{{ icon('circle-help', 'A typed name nobody has matched yet: open the matching queue') }}</a>
+  {%- elif p.state == 'withdrawn' %}{{ icon('ban', 'Withdrawn') }}
+  {%- elif p.inbound %}{{ icon('arrow-left', p.detail ~ ' (they listed ' ~ r.name ~ ', who did not list them back)') }}{% if p.also %}<span class="info">+{{ p.also | length }}</span>{% endif %}
+  {%- elif p.also %}{{ icon('split', 'Also has ' ~ (p.also | map(attribute=0) | join(', '))) }}
+  {%- else %}{{ icon('info', p.detail) }}{% endif %}{% endmacro %}
+{# One partner in the details under a row: the name, the approve and decline buttons, and the whole explanation in words. #}
+{% macro item(p, r) %}<li class="panel-item">{% if p.other %}<a class="jump" href="#entry-{{ p.other }}">{{ p.label }}</a>{% else %}<strong>{{ p.label }}</strong>{% endif %}{% if p.approval %}
         <form method="post" action="{{ url_for('admin.medals_approve') }}" class="inline-form icon-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ p.approval.partnership }}"><input type="hidden" name="who" value="{{ p.approval.evaluated }}"><button class="icon-btn icon-btn--approve" type="submit" title="Approve {{ p.label }} as {{ r.name }}'s partner" aria-label="Approve {{ p.label }} as {{ r.name }}'s partner">{{ icon('check') }}</button></form>
         {% if p.approval.kind == 'one-way' %}<form method="post" action="{{ url_for('admin.medals_decline') }}" class="inline-form icon-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ p.approval.partnership }}"><button class="icon-btn icon-btn--decline" type="submit" title="Decline {{ p.label }}: take the request back" aria-label="Decline {{ p.label }} as {{ r.name }}'s partner">{{ icon('x') }}</button></form>{% endif %}{% endif %}
-        {% if p.state == 'confirmed' %}<span class="panel-event cut">{{ p.events | join(', ') }}</span>
-        {% elif p.state == 'approval' %}{% for code, text in p.reasons %}{{ icon({'asked': 'user-plus', 'levels': 'arrow-up-down', 'busy': 'lock', 'mutual': 'info'}[code], text) }}{% endfor %}
-        {% elif p.state == 'unmatched' %}<a href="{{ url_for('admin.medals') }}#queue" class="ic-link">{{ icon('circle-help', 'A typed name nobody has matched yet: open the matching queue') }}</a>
-        {% elif p.state == 'withdrawn' %}{{ icon('ban', 'Withdrawn') }}
-        {% elif p.inbound %}{{ icon('arrow-left', p.detail ~ ' (they listed ' ~ r.name ~ ', who did not list them back)') }}{% if p.also %}<span class="info">+{{ p.also | length }}</span>{% endif %}
-        {% elif p.also %}{{ icon('split', 'Also has someone else') }}<span class="info cut">{% for label, id in p.also %}{% if id %}<a class="jump" href="#entry-{{ id }}">{{ label }}</a>{% else %}{{ label }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}</span>
-        {% else %}{{ icon('info', p.detail) }}{% endif %}</li>{% endmacro %}
+
+        <span class="txt">{% if p.state == 'confirmed' %}{{ icon('circle-check') }} <strong>{{ p.events | join(', ') }}</strong>
+        {% elif p.state == 'approval' %}{% for code, text in p.reasons %}<span class="why">{{ icon(reason_icon[code]) }} {{ text }}</span>{% endfor %}
+        {% elif p.state == 'unmatched' %}{{ icon('circle-help') }} Typed name not matched yet · <a href="{{ url_for('admin.medals') }}#queue">match it</a>
+        {% elif p.state == 'withdrawn' %}{{ icon('ban') }} Withdrawn
+        {% elif p.inbound %}{{ icon('arrow-left') }} {{ p.detail }}{% if p.also %} ({% for label, id in p.also %}{% if id %}<a class="jump" href="#entry-{{ id }}">{{ label }}</a>{% else %}{{ label }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}){% endif %}
+        {% elif p.also %}{{ icon('split') }} also has {% for label, id in p.also %}{% if id %}<a class="jump" href="#entry-{{ id }}">{{ label }}</a>{% else %}{{ label }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}
+        {% else %}{{ icon('info') }} {{ p.detail }}{% endif %}</span></li>{% endmacro %}
 <table class="audit-table entries-table sticky-head" data-columns="name,level,role,partner,listedby,available,looking,confirmed,approval,actions">
   <colgroup><col data-col="name" style="width:14%"><col data-col="level" style="width:8%"><col data-col="role" style="width:6%"><col data-col="partner" style="width:19%"><col data-col="listedby" style="width:16%"><col data-col="available" style="width:7%"><col data-col="looking" style="width:7%"><col data-col="confirmed" style="width:8%"><col data-col="approval" style="width:7%"><col data-col="actions" style="width:8%"></colgroup>
   <thead><tr>{{ th("name", "Name") }}{{ th("level", "Level") }}{{ th("role", "Role") }}{{ th("partner", "Lists") }}{{ th("listedby", "Listed by") }}{{ th("available", "Available") }}{{ th("looking", "Looking") }}{{ th("confirmed", "Confirmed") }}{{ th("approval", "Approval") }}<th data-col="actions">Actions</th></tr></thead><tbody>
@@ -17,8 +28,8 @@
   <tr id="entry-{{ r.entry.id }}"{% if r.entry.withdrawn %} class="muted"{% endif %}>
     <td data-col="name"><button type="button" class="row-toggle" aria-expanded="{{ 'true' if r.approvals else 'false' }}" aria-controls="panel-{{ r.entry.id }}" data-open-by-default="{{ 1 if r.approvals else 0 }}" aria-label="Show the details of {{ r.name }}">{{ '▾' if r.approvals else '▸' }}</button> {{ r.name }}{% if r.entry.withdrawn %} <small>(withdrawn)</small>{% endif %}</td>
     <td data-col="level">{{ r.level }}</td><td data-col="role">{{ r.role }}</td>
-    <td data-col="partner"><div class="line"><span class="cut">{% for p in r.own %}<span class="dot dot--{{ p.state }}" title="{{ states[p.state] }}"></span>{% if p.other %}<a class="jump" href="#entry-{{ p.other }}">{{ p.label }}</a>{% else %}{{ p.label }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}</span></div></td>
-    <td data-col="listedby"><div class="line"><span class="cut">{% for p in r.inbound %}<span class="dot dot--{{ p.state }}" title="{{ states[p.state] }}"></span><a class="jump" href="#entry-{{ p.other }}">{{ p.label }}</a>{{ ', ' if not loop.last }}{% endfor %}</span></div></td>
+    <td data-col="partner"><div class="line"><span class="cut">{% for p in r.own %}{% if p.other %}<a class="jump" href="#entry-{{ p.other }}">{{ p.label }}</a>{% else %}{{ p.label }}{% endif %}{{ marks(p, r) }}{{ ', ' if not loop.last }}{% endfor %}</span></div></td>
+    <td data-col="listedby"><div class="line"><span class="cut">{% for p in r.inbound %}<a class="jump" href="#entry-{{ p.other }}">{{ p.label }}</a>{{ marks(p, r) }}{{ ', ' if not loop.last }}{% endfor %}</span></div></td>
 
 
 
@@ -28,9 +39,9 @@
   <tr class="detail-row" id="panel-{{ r.entry.id }}"{% if not r.approvals %} hidden{% endif %}>
     <td data-col="name"></td><td data-col="level"></td><td data-col="role"></td>
     <td data-col="partner">{% if r.own %}<ul class="panel-list">{% for p in r.own %}
-      {{ item(p, r, states) }}{% endfor %}</ul>{% else %}<span class="muted">{% if r.entry.withdrawn %}Withdrawn.{% else %}Nobody listed.{% endif %}</span>{% endif %}</td>
+      {{ item(p, r) }}{% endfor %}</ul>{% else %}<span class="muted">{% if r.entry.withdrawn %}Withdrawn.{% else %}Nobody listed.{% endif %}</span>{% endif %}</td>
     <td data-col="listedby">{% if r.inbound %}<ul class="panel-list">{% for p in r.inbound %}
-      {{ item(p, r, states) }}{% endfor %}</ul>{% else %}<span class="muted">Nobody else.</span>{% endif %}</td>
+      {{ item(p, r) }}{% endfor %}</ul>{% else %}<span class="muted">Nobody else.</span>{% endif %}</td>
     <td data-col="available"></td><td data-col="looking"></td><td data-col="confirmed"></td><td data-col="approval"></td><td data-col="actions"></td></tr>
   {% else %}<tr><td colspan="10" class="muted">{% if total %}No entries match.{% else %}Nobody is entered yet.{% endif %}</td></tr>{% endfor %}</tbody></table>
 <p class="muted">{% if rows | length == total %}{{ total }} entries{% else %}Showing {{ rows | length }} of {{ total }} entries{% endif %}.</p>
