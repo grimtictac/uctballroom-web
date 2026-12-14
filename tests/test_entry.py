@@ -103,3 +103,4 @@ def test_the_bot_checks_apply(app, client):
 
 def test_a_bad_link_is_not_found(app, client):
     assert client.get(URL + "/entry/junk").status_code == 404
+

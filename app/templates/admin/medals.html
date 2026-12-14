@@ -9,6 +9,11 @@
   Export for the organisers: <a href="{{ url_for('admin.medals_export', what='entries') }}">entries</a> · <a href="{{ url_for('admin.medals_export', what='events') }}">events</a> (CSV).</p>
 {% if message %}<p class="{{ 'status' if ok else 'form-error' }}" role="status">{{ message }}</p>{% endif %}
 
+<h2>Entrants' sign-up form</h2>
+<form method="post" action="{{ url_for('admin.medals_signup') }}" class="period-form">{{ csrf() }}
+  <p>Sign-ups are <strong>{{ 'open' if signup_open else 'closed' }}</strong> at <code>/test/medals/signup</code>.
+    <button class="btn" type="submit" name="open" value="{{ '0' if signup_open else '1' }}">{{ 'Close sign-ups' if signup_open else 'Open sign-ups' }}</button></p></form>
+
 <h2>Partner names waiting to be matched ({{ queue | length }})</h2>
 {% if queue %}
 <div class="audit-scroll"><table class="audit-table">

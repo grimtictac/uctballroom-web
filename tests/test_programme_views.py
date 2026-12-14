@@ -237,3 +237,14 @@ def test_the_edit_button_opens_the_editor_in_the_drawer_and_a_plain_request_gets
     assert "<html" not in fragment and 'hx-boost="true"' in fragment and "Close" in fragment and "Withdraw" in fragment
     whole = admin.get(URL + f"/entries/{entry}").text
     assert "<html" in whole and 'hx-boost' not in whole and "All entries" in whole
+
+
+def test_the_coordinator_opens_and_closes_the_entrants_sign_up(app, admin):
+    app.config["SIGNUP_FORM_ENABLED"] = True
+    assert "closed" in admin.get("/test/medals/signup").text
+    assert "Sign-ups are open." in post(admin, "/signup", open="1").text
+    assert "Sign up" in admin.get("/test/medals/signup").text
+    post(admin, "/signup", open="0")
+    assert "closed" in admin.get("/test/medals/signup").text
+    with connection(app) as conn:
+        assert [r["detail"] for r in conn.execute("SELECT detail FROM actions WHERE type = 'programme.signup_set' ORDER BY id")] == ['{"open": true}', '{"open": false}']

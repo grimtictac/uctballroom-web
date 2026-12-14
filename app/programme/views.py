@@ -12,8 +12,9 @@ from flask import Response, abort, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from ..admin import bp
-from ..audit import ACTION_TYPES, describe, sast
+from ..audit import ACTION_TYPES, describe, record_action, sast
 from ..db import get_db
+from ..entry import signup_open
 from ..members import LEVELS, ROLES
 from . import commands as cmd
 from . import matching, queries, rules
@@ -125,7 +126,7 @@ def build(conn):
 
 @bp.get("/admin/medals")
 def medals():
-    return render_template("admin/medals.html", message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1", sast=sast, **build(get_db()))
+    return render_template("admin/medals.html", message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1", sast=sast, signup_open=signup_open(get_db()), **build(get_db()))
 
 
 STATUSES = ("Looking", "Pending", "Confirmed", "Withdrawn")
@@ -174,6 +175,18 @@ def medals_entry_page(entry_id):
     drawer = bool(request.headers.get("HX-Request"))  # htmx asks for just the editor, to show in the drawer
     return render_template("admin/_entry_editor.html" if drawer else "admin/medal_entry.html", r=r, drawer=drawer, back=request.full_path.rstrip("?"),
                            message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1", **data)
+
+
+@bp.post("/admin/medals/signup")
+def medals_signup():
+    """Open or close the entrants' own sign-up form (app/entry.py)."""
+    opened = request.form.get("open") == "1"
+    conn = get_db()
+    conn.execute("INSERT INTO settings (key, value) VALUES ('medal_signup_open', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                 ("1" if opened else "0",))
+    record_action(conn, "programme.signup_set", user_id=current_user.id, open=opened)
+    conn.commit()
+    return _back("Sign-ups are open." if opened else "Sign-ups are closed.")
 
 
 @bp.post("/admin/medals/entry")

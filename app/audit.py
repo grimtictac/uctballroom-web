@@ -65,6 +65,7 @@ ACTION_TYPES = {
     "admin.group_removed": ("Removed a group", ("group_id",)),
     "admin.photos_deleted": ("Deleted photos", ("ids",)),
     # medal tests and competitions (app/programme); `member` and `partner` are names, `programme` a slug
+    "programme.signup_set": ("Opened or closed the entrants' sign-up form", ("open",)),
     "programme.entry_created": ("Entered a member in the programme", ("member", "level")),
     "programme.entry_level_changed": ("Changed an entry's level", ("member", "level", "was")),
     "programme.entry_available_set": ("Changed whether an entry is open to more partners", ("member", "available")),
