@@ -71,7 +71,7 @@ def test_naming_an_entry_is_one_way_and_naming_back_at_the_same_level_makes_the_
         cmd.name_partner(conn, None, ann, target=ann)
 
 
-def test_a_lead_can_name_several_partners_and_each_who_names_him_back_gets_an_event_of_their_own(ctx):
+def test_a_lead_can_name_several_partners_but_only_the_first_who_names_him_back_gets_an_event_by_itself(ctx):
     conn, comp, ids = ctx
     ann = ids["Ann Lee"]
     for n in ("Bea Cox", "Cy Dunn", "Dee Fox"):
@@ -79,8 +79,33 @@ def test_a_lead_can_name_several_partners_and_each_who_names_him_back_gets_an_ev
     assert [p["status"] for p in q.partnerships(conn, comp)] == ["One-way"] * 3 and events(conn) == []
     cmd.name_partner(conn, None, ids["Cy Dunn"], target=ann)
     cmd.name_partner(conn, None, ids["Dee Fox"], target=ann)
-    assert [e[0] for e in events(conn)] == ["Bronze Medal Test 1", "Bronze Medal Test 2"]  # Ann is in both, with a different partner each
-    assert partnership(conn, comp, ann, ids["Bea Cox"])["couples"] == []
+    assert [e[0] for e in events(conn)] == ["Bronze Medal Test 1"]  # Cy's: Ann is in an event now, so Dee's pair waits for approval
+    assert partnership(conn, comp, ann, ids["Cy Dunn"])["couples"] and partnership(conn, comp, ann, ids["Dee Fox"])["couples"] == []
+    [request] = q.requests(conn, comp)
+    assert (request["kind"], request["why"], request["evaluated"]) == ("mutual", "one is already in an event", "both")
+    assert {request["a"], request["b"]} == {ann, ids["Dee Fox"]}
+    cmd.enter_couple(conn, None, request["partnership"])  # a person approves it: a second event, Ann with a different partner
+    assert [e[0] for e in events(conn)] == ["Bronze Medal Test 1", "Bronze Medal Test 2"] and q.requests(conn, comp) == []
+
+
+def test_naming_someone_open_to_requests_is_a_request_that_evaluates_the_asker_and_can_be_declined(ctx):
+    conn, comp, ids = ctx
+    ann, bea, cy = ids["Ann Lee"], ids["Bea Cox"], ids["Cy Dunn"]
+    cmd.name_partner(conn, None, ann, target=bea)
+    assert q.requests(conn, comp) == []  # Bea has not named back and is not open to requests: just pending
+    cmd.set_available(conn, None, bea, True)
+    [request] = q.requests(conn, comp)
+    assert request["kind"] == "one-way" and request["asker"] == ann and request["evaluated"] == "a"  # Ann is entry_a (the lower id)
+    c = cmd.enter_couple(conn, None, request["partnership"], request["evaluated"])
+    assert conn.execute("SELECT evaluated, made_by FROM programme_event_entries WHERE id = ?", (c,)).fetchone()[:] == ("a", "organiser")
+    cmd.name_partner(conn, None, cy, target=bea)  # Cy asks for Bea too (Bea is the later id, so Cy is entry_a of that pair)
+    [request] = q.requests(conn, comp)
+    assert request["asker"] == cy
+    cmd.decline_request(conn, None, request["partnership"])
+    assert q.requests(conn, comp) == [] and partnership(conn, comp, cy, bea)["status"] == "Ended"
+    with pytest.raises(cmd.ProgrammeError, match="no one-way request"):
+        cmd.decline_request(conn, None, request["partnership"])
+    assert ("programme.partner_unnamed", {"member": "Cy Dunn", "partner": "Bea Cox", "text": None}) in audit(conn)
 
 
 def test_taking_a_name_back_takes_the_event_away_and_change_partner_swaps_it(ctx):

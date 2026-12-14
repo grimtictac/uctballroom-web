@@ -69,5 +69,29 @@ def partnerships(conn, comp_id):
     return out
 
 
+def requests(conn, comp_id):
+    """The pairs that wait for a person to approve them, each with who is evaluated by default. A pair the app can make an event for by itself
+    (they named each other at one level and neither is in an event yet) is not here; neither is anything nobody has asked for.
+      mutual     they named each other, but at different levels or one is already in an event: both evaluated by default
+      one-way    one named the other, who is open to requests (`available`) and did not name back: the one who asked is evaluated
+    Rows are dicts: partnership (id), a, b (entry ids), kind, why, evaluated ('both', 'a' or 'b'), asker (entry id for a one-way request)."""
+    by_id = {e["id"]: e for e in entries(conn, comp_id)}
+    out = []
+    for p in partnerships(conn, comp_id):
+        a, b = by_id.get(p["a"]), by_id.get(p["b"])
+        if p["couples"] or not a or not b or a["withdrawn"] or b["withdrawn"]:
+            continue
+        if p["mutual"]:
+            why = "different levels" if a["level"] != b["level"] else "one is already in an event"
+            out.append({"partnership": p["id"], "a": p["a"], "b": p["b"], "kind": "mutual", "why": why, "evaluated": "both", "asker": None})
+        elif p["status"] == "One-way":
+            asker = p["named_by"][0]
+            target = b if asker == p["a"] else a
+            if target["available"]:
+                out.append({"partnership": p["id"], "a": p["a"], "b": p["b"], "kind": "one-way", "why": "asked, and open to requests",
+                            "evaluated": "a" if asker == p["a"] else "b", "asker": asker})
+    return out
+
+
 def events(conn, comp_id):
     return conn.execute("SELECT * FROM programme_events WHERE programme_id = ? ORDER BY position, COALESCE(starts_at, ''), id", (comp_id,)).fetchall()

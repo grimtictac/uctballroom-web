@@ -335,31 +335,34 @@ def _new_medal_event(conn, comp_id, level):
     return event_id
 
 
-def _eligible(p, entries):
-    """Should the app make this pair a couple by itself? They named each other, both are still in, at the same level."""
+def _qualifies(p, entries):
+    """Do these two still qualify for an event of their own? They named each other, both are still in, at the same level."""
     a, b = entries.get(p["a"]), entries.get(p["b"])
     return bool(p["mutual"] and a and b and not a["withdrawn"] and not b["withdrawn"] and a["level"] == b["level"])
 
 
 def sync_events(conn, comp_id):
-    """Make every medal-test event that should exist and take away the ones that should not: a pair who named each other at the same level
-    is entered in an event of its own; a couple the app made, whose pair no longer qualifies (one took the other back, changed level or
-    withdrew), is taken out again (and its event goes if nobody is left in it). Couples an organiser decided are never touched. Safe to run
-    any number of times."""
+    """Make the medal-test events that should exist by themselves and take away the ones that should not. A pair who named each other at the
+    same level, when neither is in an event yet, is entered in an event of its own. A couple the app made, whose pair no longer qualifies (one
+    took the other back, changed level or withdrew), is taken out again (and its event goes if nobody is left in it). Anything else that
+    needs a decision is a request (queries.requests); couples a person decided are never touched. Safe to run any number of times."""
     entries = {e["id"]: e for e in queries.entries(conn, comp_id)}
     parts = queries.partnerships(conn, comp_id)
     for p in parts:
-        if not _eligible(p, entries):
+        if not _qualifies(p, entries):
             for c in p["couples"]:
                 if c["made_by"] == "system":
                     remove_from_event(conn, None, c["id"])
+    parts = queries.partnerships(conn, comp_id)
+    busy = {e for p in parts if p["couples"] for e in (p["a"], p["b"])}  # in an event already, with anyone
     for p in parts:
-        if _eligible(p, entries) and not p["couples"]:
+        if _qualifies(p, entries) and not p["couples"] and p["a"] not in busy and p["b"] not in busy:
             enter_event(conn, None, _new_medal_event(conn, comp_id, entries[p["a"]]["level"]), p["id"], made_by="system")
+            busy |= {p["a"], p["b"]}
 
 
 def enter_couple(conn, actor, partnership_id, who=None):
-    """An organiser's decision to enter a pair the app did not enter by itself (they named each other at different levels): a new medal-test
+    """Approve a request: an organiser's decision to enter a pair the app did not enter by itself (see queries.requests): a new medal-test
     event for them, at the level of whoever is evaluated. `who` is 'a', 'b' or 'both' (both by default)."""
     p = conn.execute("SELECT * FROM programme_partnerships WHERE id = ?", (partnership_id,)).fetchone()
     if not p:
@@ -371,3 +374,17 @@ def enter_couple(conn, actor, partnership_id, who=None):
     _check_evaluated(who)
     level = (b if who == "b" else a)["level"]
     return enter_event(conn, actor, _new_medal_event(conn, p["programme_id"], level), partnership_id, who, made_by="organiser")
+
+
+def decline_request(conn, actor, partnership_id):
+    """Turn down a one-way request by taking the asker's naming back. (A request where they named each other has nobody to take back: change
+    the namings on the entry instead.)"""
+    p = conn.execute("SELECT * FROM programme_partnerships WHERE id = ?", (partnership_id,)).fetchone()
+    if not p:
+        raise ProgrammeError("That pair does not exist.")
+    req = next((r for r in queries.requests(conn, p["programme_id"]) if r["partnership"] == partnership_id), None)
+    if not req or req["kind"] != "one-way":
+        raise ProgrammeError("There is no one-way request for them to turn down.")
+    other = p["entry_b"] if req["asker"] == p["entry_a"] else p["entry_a"]
+    for n in conn.execute("SELECT id FROM programme_namings WHERE entry_id = ? AND target_entry_id = ?", (req["asker"], other)).fetchall():
+        unname_partner(conn, actor, n["id"])
