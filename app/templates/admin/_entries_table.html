@@ -9,7 +9,7 @@
         {% elif p.state == 'withdrawn' %}<span class="cut muted"><s>withdrawn</s></span>
         {% elif p.inbound %}<span class="info cut" title="{% for label, id in p.also %}{{ label }}{{ ', ' if not loop.last }}{% endfor %}">{{ p.detail }} ⓘ</span>
         {% else %}<span class="info cut">{% if p.also %}also has {% for label, id in p.also %}{% if id %}<a class="jump" href="#entry-{{ id }}">{{ label }}</a>{% else %}{{ label }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}{% else %}{{ p.detail }}{% endif %} ⓘ</span>{% endif %}</li>{% endmacro %}
-<table class="audit-table entries-table sticky-head">
+<table class="audit-table entries-table sticky-head" data-columns="name,level,role,partner,listedby,available,looking,confirmed,approval,actions">
   <colgroup><col data-col="name" style="width:14%"><col data-col="level" style="width:8%"><col data-col="role" style="width:6%"><col data-col="partner" style="width:19%"><col data-col="listedby" style="width:16%"><col data-col="available" style="width:7%"><col data-col="looking" style="width:7%"><col data-col="confirmed" style="width:8%"><col data-col="approval" style="width:7%"><col data-col="actions" style="width:8%"></colgroup>
   <thead><tr>{{ th("name", "Name") }}{{ th("level", "Level") }}{{ th("role", "Role") }}{{ th("partner", "Lists") }}{{ th("listedby", "Listed by") }}{{ th("available", "Available") }}{{ th("looking", "Looking") }}{{ th("confirmed", "Confirmed") }}{{ th("approval", "Approval") }}<th data-col="actions">Actions</th></tr></thead><tbody>
   {% for r in rows %}

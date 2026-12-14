@@ -44,12 +44,13 @@ document.addEventListener("click", e => { if (e.target.id === "edit-drawer") e.t
   const area = () => document.querySelector("#entries-area .entries-table");
   const load = () => { try { return { order: [], hidden: [], widths: {}, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { order: [], hidden: [], widths: {} }; } };
   const save = st => localStorage.setItem(KEY, JSON.stringify(st));
-  const keysOf = t => [...t.querySelectorAll("thead th[data-col]")].map(th => th.dataset.col);
+  const keysOf = t => (t.dataset.columns || "").split(",").filter(Boolean);  // the columns in the order the page was sent (the DOM may be reordered)
   const labelOf = (t, k) => t.querySelector(`thead th[data-col="${k}"]`).textContent.trim().replace(/[▲▼]/g, "").trim();
 
-  function order(t, st) {  // the stored order, minus columns that no longer exist, plus new ones at the end
-    const have = keysOf(t), seen = st.order.filter(k => have.includes(k));
-    return [...seen, ...have.filter(k => !seen.includes(k))];
+  function order(t, st) {  // the stored order, minus columns that no longer exist; a column you have not placed goes after its neighbour in the default order
+    const have = keysOf(t), result = st.order.filter(k => have.includes(k));
+    have.forEach((k, i) => { if (!result.includes(k)) result.splice(i && result.includes(have[i - 1]) ? result.indexOf(have[i - 1]) + 1 : 0, 0, k); });
+    return result;
   }
   function apply() {
     const t = area();
