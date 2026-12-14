@@ -721,6 +721,7 @@ p { margin: 0 0 1em; }
 @media (max-width: 40rem) { .edit-drawer { width: 100vw; } }
 .flag { color: #f5b942; font-weight: 600; }
 .flag::before { content: "⚠ "; }
+.flag--end::before { content: none; }  /* in the entries table the warning is written at the end of the line */
 
 /* The Columns menu on the entries page, and the grip at the right edge of a heading that resizes its column. */
 .columns-menu { position: relative; margin-left: auto; }

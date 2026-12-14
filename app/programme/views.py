@@ -54,12 +54,16 @@ def _do(action, done="Done."):
     return _back(done)
 
 
-def _line_reason(request, mine, other, name):
-    """Why one partner waits for approval, short, for the line that sits beside that partner's name."""
+def _line_reason(request, mine, other, name, doing, level):
+    """Why one partner waits for approval, short, for the line that sits beside that partner's name. `doing` says who is already in an event
+    (entry id -> (event name, who with)); `level` is an entry's level as a label."""
     if request["kind"] == "one-way":
         asker = request["asker"]
         return f"{name(asker)} asked; {name(other if asker == mine else mine)} is available to partner"
-    return f"named each other: {request['why']}"
+    a, b = request["a"], request["b"]
+    reasons = [f"{name(a)} ({level(a)}) and {name(b)} ({level(b)}) are at different levels"] if level(a) != level(b) else []
+    reasons += [f"{name(x)} is already doing {doing[x][0]} with {doing[x][1]}" for x in (a, b) if x in doing]
+    return "; ".join(reasons) or "named each other"
 
 
 def _reason(request, name):
@@ -88,6 +92,13 @@ def build(conn):
         """What an entry named, as (label, entry id or None): the entry's name when it was matched, else what was typed."""
         return [(name(n["target_entry_id"]), n["target_entry_id"]) if n["target_entry_id"] else (n["text"] or "(identifier only)", None)
                 for n in namings if n["entry_id"] == eid]
+
+    doing = {}  # who is already in an event, and with whom
+    for p in parts:
+        for c in p["couples"]:
+            doing.setdefault(p["a"], (c["event_name"], name(p["b"])))
+            doing.setdefault(p["b"], (c["event_name"], name(p["a"])))
+    level = lambda eid: LEVEL_LABEL.get(by_id[eid]["level"], by_id[eid]["level"])
 
     rows = []
     for e in sorted(entry_rows, key=lambda e: (e["withdrawn"], name(e["id"]).casefold())):
@@ -125,7 +136,7 @@ def build(conn):
         has_named = any(n["entry_id"] == e["id"] for n in namings)
         for m in mine:  # a partner who is waiting for approval carries the request, so the table can put the buttons next to their name
             m["approval"] = next((r for r in approvals if m["other"] in (r["a"], r["b"])), None)
-            m["reason"] = _line_reason(m["approval"], e["id"], m["other"], name) if m["approval"] else ""
+            m["reason"] = _line_reason(m["approval"], e["id"], m["other"], name, doing, level) if m["approval"] else ""
         rows.append({"entry": e, "name": name(e["id"]), "level": LEVEL_LABEL.get(e["level"], e["level"]),
                      "role": ROLE_LABEL.get(users[e["user_id"]]["role"], "") if e["user_id"] in users else "",
                      "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine,

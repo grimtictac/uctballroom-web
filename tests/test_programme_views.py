@@ -325,3 +325,14 @@ def test_a_partner_who_also_has_someone_else_says_so_with_a_link_and_a_warning_a
     html = admin.get(URL + "/entries").text
     assert f'also has <a class="jump" href="#entry-{ids["Kim Park"]}">Kim Park</a> ⚠' in html  # on Ann's row: Jon also has Kim, a link
     assert html.count('<div class="line">') >= 6  # a line per partner in each of the Partner, Event and Approval cells, so they sit level
+
+
+def test_the_reason_names_who_is_already_in_which_event_and_with_whom(app, admin, people):
+    for who in ("ann", "jon", "kim"):
+        enter(admin, people[who])
+    ids = entry_ids(app)
+    for a, b in (("Ann Lee", "Jon Smith"), ("Jon Smith", "Ann Lee"), ("Jon Smith", "Kim Park"), ("Kim Park", "Jon Smith")):
+        post(admin, "/partner", entry_id=ids[a], target=ids[b])
+    text = plain(admin.get(URL + "/entries").text)
+    assert "Jon Smith is already doing Bronze Medal Test 1 with Ann Lee" in text and "Jon Smith (Bronze) and Kim Park (Silver) are at different levels" in text
+    assert "⚠ ⚠" not in text and "⚠ also" not in text  # the warning is at the end of the line only
