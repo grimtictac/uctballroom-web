@@ -141,6 +141,10 @@ def build(conn):
         for m in mine:  # a partner who is waiting for approval carries the request, so the table can put the buttons next to their name
             m["approval"] = next((r for r in approvals if m["other"] in (r["a"], r["b"])), None)
             m["reason"] = _line_reason(m["approval"], e["id"], m["other"], name, doing, level) if m["approval"] else ""
+            ap = m["approval"]
+            m["reason_short"] = ("" if not ap else "asked" if ap["kind"] == "one-way" else " · ".join(
+                x for x in ("different levels" if level(ap["a"]) != level(ap["b"]) else "", "already in an event" if {ap["a"], ap["b"]} & doing.keys() else "") if x)
+                or "named each other")
             # What kind of partner this is: confirmed (in an event together), approval (waiting for a person), unmatched (a typed name nobody
             # has matched), withdrawn, or info (one-way and nothing to approve: nothing to do).
             m["state"] = ("confirmed" if m["events"] else "withdrawn" if m["detail"] == "withdrawn" else "approval" if m["approval"]

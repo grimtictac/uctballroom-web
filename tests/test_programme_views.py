@@ -301,7 +301,8 @@ def test_every_table_cell_carries_its_column_key_in_the_same_order_so_the_browse
     head = html[html.index("<thead>"):html.index("</thead>")]
     body = html[html.index("<tbody>"):html.index("</tbody>")]
     cols = html[html.index("<colgroup>"):html.index("</colgroup>")]
-    assert len(keys(head)) == 10 and keys(head) == keys(body) == keys(cols)
+    first, detail = body.split('<tr class="detail-row"')[0], body.split('<tr class="detail-row"')[1]
+    assert len(keys(head)) == 10 and keys(head) == keys(first) == keys(detail) == keys(cols)  # the row and the details under it have a cell per column
     assert 'id="columns-list"' in html
 
 
@@ -313,7 +314,7 @@ def test_partner_names_link_to_their_rows_and_the_reason_names_both_people(app, 
     post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])
     html = admin.get(URL + "/entries").text
     assert f'id="entry-{ids["Ann Lee"]}"' in html and f'href="#entry-{ids["Ann Lee"]}"' in html and f'href="#entry-{ids["Kim Park"]}"' in html
-    assert html.count(">Kim Park asked; Ann Lee is available to partner</span>") == 2  # the same words on both rows
+    assert html.count('title="Kim Park asked; Ann Lee is available to partner">asked</span>') == 2  # a short word on the line, the whole sentence on hover, on both rows
 
 
 def test_a_partner_who_also_has_someone_else_says_so_with_a_link_and_a_warning_at_the_end_of_the_line(app, admin, people):
@@ -333,9 +334,10 @@ def test_the_reason_names_who_is_already_in_which_event_and_with_whom(app, admin
     ids = entry_ids(app)
     for a, b in (("Ann Lee", "Jon Smith"), ("Jon Smith", "Ann Lee"), ("Jon Smith", "Kim Park"), ("Kim Park", "Jon Smith")):
         post(admin, "/partner", entry_id=ids[a], target=ids[b])
-    text = plain(admin.get(URL + "/entries").text)
+    text = admin.get(URL + "/entries").text  # the full sentence is the line's tooltip; the line itself is short
     assert "Jon Smith is already doing Bronze Medal Test 1 with Ann Lee" in text and "Jon Smith (Bronze) and Kim Park (Silver) are at different levels" in text
-    assert "⚠" not in text
+    assert ">different levels · already in an event</span>" in text
+    assert "⚠" not in plain(text)
 
 
 def test_a_details_row_starts_closed_unless_something_waits_for_approval_and_the_row_counts_what_needs_a_look(app, admin, people):
@@ -350,7 +352,7 @@ def test_a_details_row_starts_closed_unless_something_waits_for_approval_and_the
         assert f'aria-controls="panel-{eid}"' in html
     assert f'id="panel-{ids["Jon Smith"]}" hidden>' in html  # nothing to approve: closed
     assert f'id="panel-{ids["Ann Lee"]}">' in html and f'id="panel-{ids["Kim Park"]}">' in html  # a request waits: open
-    assert '<span class="badge"' in html and "✋ Available to partner." in html
+    assert '<span class="badge"' in html
     assert 'dot dot--unmatched' in html and 'dot dot--approval' in html and 'dot dot--info' not in html.split(f'id="entry-{ids["Jon Smith"]}"')[1].split("</tr>")[0]
     assert "⚠" not in plain(html)  # warnings are gone: each partner has a status dot instead
 
@@ -375,10 +377,10 @@ def test_the_details_split_the_partners_a_person_listed_from_the_people_who_list
     post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Kim Park"])
     html = admin.get(URL + "/entries").text
     ann = html.split(f'id="panel-{ids["Ann Lee"]}"')[1].split("</tr>")[0]
-    assert "Also listed Ann Lee" in ann and "Nobody listed." in ann  # she listed nobody: her own side says so
+    assert "Nobody listed." in ann and "Jon Smith" in ann.split('data-col="listedby"')[1]  # she listed nobody; Jon is under Listed by
     assert "has Ann Lee, +1 other" in plain(ann)  # Jon has her and one other
     jon = html.split(f'id="panel-{ids["Jon Smith"]}"')[1].split("</tr>")[0]
-    assert "Jon Smith's partners" in jon and "Nobody else." in jon
+    assert "Kim Park" in jon.split('data-col="partner"')[1].split('data-col="listedby"')[0] and "Nobody else." in jon
     ann_row = html.split(f'id="entry-{ids["Ann Lee"]}"')[1].split("</tr>")[0]
     assert 'data-col="listedby"' in ann_row and "Jon Smith" in ann_row.split('data-col="listedby"')[1].split("</td>")[0]  # the Listed by column
     assert names_in(admin.get(URL + "/entries?listedby=1").text) == ["Ann Lee", "Kim Park"] and names_in(admin.get(URL + "/entries?listedby=0").text) == ["Jon Smith"]
