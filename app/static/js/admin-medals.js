@@ -134,3 +134,35 @@ document.addEventListener("click", e => { if (e.target.id === "edit-drawer") e.t
   document.addEventListener("htmx:afterSettle", e => { if (e.target.id === "entries-area" || e.target.closest("#entries-area")) apply(); });
   apply();
 })();
+
+// The details panel under each entry: the ▸ in the Name cell opens it. Which are open is kept for the visit (sessionStorage) and applied again
+// after every htmx swap of the table; "Expand all" / "Collapse all" in the filter bar open or close every one on show.
+(() => {
+  const KEY = "medals-open-panels";
+  const open = () => { try { return new Set(JSON.parse(sessionStorage.getItem(KEY) || "[]")); } catch { return new Set(); } };
+  const store = set => sessionStorage.setItem(KEY, JSON.stringify([...set]));
+  const show = (btn, on) => {
+    const panel = document.getElementById(btn.getAttribute("aria-controls"));
+    if (!panel) return;
+    panel.hidden = !on;
+    btn.setAttribute("aria-expanded", on ? "true" : "false");
+    btn.textContent = on ? "▾" : "▸";
+  };
+  const apply = () => { const set = open(); document.querySelectorAll(".row-toggle").forEach(b => show(b, set.has(b.getAttribute("aria-controls")))); };
+  document.addEventListener("click", e => {
+    const btn = e.target.closest(".row-toggle");
+    if (btn) {
+      const set = open(), id = btn.getAttribute("aria-controls"), on = btn.getAttribute("aria-expanded") !== "true";
+      on ? set.add(id) : set.delete(id);
+      store(set); show(btn, on);
+    }
+    const all = e.target.closest("[data-panels]");
+    if (all) {
+      const on = all.dataset.panels === "open", set = open();
+      document.querySelectorAll(".row-toggle").forEach(b => { on ? set.add(b.getAttribute("aria-controls")) : set.delete(b.getAttribute("aria-controls")); show(b, on); });
+      store(set);
+    }
+  });
+  document.addEventListener("htmx:afterSettle", e => { if (e.target.id === "entries-area" || e.target.closest("#entries-area")) apply(); });
+  apply();
+})();

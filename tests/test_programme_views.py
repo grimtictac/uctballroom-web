@@ -184,7 +184,7 @@ def plain(html):
 
 
 def names_in(html):
-    return re.findall(r'<tr[^>]*>\s*<td data-col="name">([A-Z][a-z]+ [A-Z][a-z]+)', html)
+    return re.findall(r'<tr id="entry-\d+"[^>]*>\s*<td data-col="name"><button.*?</button>\s*([A-Z][a-z]+ [A-Z][a-z]+)', html)
 
 
 def test_the_entries_page_filters_sorts_and_swaps_just_the_table(app, admin, people):
@@ -290,7 +290,7 @@ def test_the_table_shows_icons_and_the_event_in_its_own_column(app, admin, peopl
     post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
     post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Ann Lee"])
     html = admin.get(URL + "/entries").text
-    assert "✋" in html and "👀" in html and "✅" in html and '<th data-col="event">Event</th>' in html
+    assert "✋" in html and "👀" in html and "✅" in html
     assert html.count(">Bronze Medal Test 1</span>") == 2  # in the Event column for both dancers, no longer in Detail
 
 
@@ -301,7 +301,7 @@ def test_every_table_cell_carries_its_column_key_in_the_same_order_so_the_browse
     head = html[html.index("<thead>"):html.index("</thead>")]
     body = html[html.index("<tbody>"):html.index("</tbody>")]
     cols = html[html.index("<colgroup>"):html.index("</colgroup>")]
-    assert len(keys(head)) == 10 and keys(head) == keys(body) == keys(cols)
+    assert len(keys(head)) == 9 and keys(head) == keys(body) == keys(cols)
     assert 'id="columns-list"' in html
 
 
@@ -324,7 +324,7 @@ def test_a_partner_who_also_has_someone_else_says_so_with_a_link_and_a_warning_a
     post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Kim Park"])
     html = admin.get(URL + "/entries").text
     assert f'also has <a class="jump" href="#entry-{ids["Kim Park"]}">Kim Park</a> ⚠' in html  # on Ann's row: Jon also has Kim, a link
-    assert html.count('<div class="line">') >= 6  # a line per partner in each of the Partner, Event and Approval cells, so they sit level
+    assert html.count('class="panel-item"') >= 4  # a line per partner in each person's details panel
 
 
 def test_the_reason_names_who_is_already_in_which_event_and_with_whom(app, admin, people):
@@ -336,3 +336,15 @@ def test_the_reason_names_who_is_already_in_which_event_and_with_whom(app, admin
     text = plain(admin.get(URL + "/entries").text)
     assert "Jon Smith is already doing Bronze Medal Test 1 with Ann Lee" in text and "Jon Smith (Bronze) and Kim Park (Silver) are at different levels" in text
     assert "⚠ ⚠" not in text and "⚠ also" not in text  # the warning is at the end of the line only
+
+
+def test_each_entry_has_a_closed_details_row_under_it_and_the_row_shows_a_badge_for_approvals(app, admin, people):
+    for who in ("ann", "kim"):
+        enter(admin, people[who])
+    ids = entry_ids(app)
+    post(admin, "/entry/" + str(ids["Ann Lee"]), do="available", available="1")
+    post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])
+    html = admin.get(URL + "/entries").text
+    for eid in ids.values():
+        assert f'aria-controls="panel-{eid}"' in html and f'<tr class="detail-row" id="panel-{eid}" hidden>' in html
+    assert '<span class="badge"' in html and "✋ Available to partner." in html

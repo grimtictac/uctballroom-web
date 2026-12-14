@@ -142,7 +142,7 @@ def build(conn):
                      "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine,
                      "available": bool(e["available"]) and not e["withdrawn"], "confirmed": confirmed, "events": list(dict.fromkeys(ev for m in mine for ev in m["events"])),
                      "looking": not e["withdrawn"] and not confirmed and not has_named,
-                     "approvals": approvals, "reason": "; ".join(dict.fromkeys(_reason(r, name) for r in approvals))})
+                     "approvals": approvals, "attention": any(m["flag"] and not m["events"] and m["detail"] != "needs approval" for m in mine), "reason": "; ".join(dict.fromkeys(_reason(r, name) for r in approvals))})
 
     queue = []
     dismissed = queries.dismissed(conn, cid)
