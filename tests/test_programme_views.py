@@ -190,8 +190,8 @@ def test_the_entries_page_filters_sorts_and_swaps_just_the_table(app, admin, peo
     assert names_in(admin.get(URL + "/entries?q=smi").text) == ["Jon Smith"]
     assert names_in(admin.get(URL + "/entries?role=follow").text) == ["Ann Lee", "Kim Park"]
     assert names_in(admin.get(URL + "/entries?level=silver").text) == ["Kim Park"]
-    assert names_in(admin.get(URL + "/entries?status=Confirmed").text) == []
-    assert names_in(admin.get(URL + "/entries?status=Looking").text) == ["Ann Lee", "Jon Smith", "Kim Park"]
+    assert names_in(admin.get(URL + "/entries?confirmed=1").text) == []
+    assert names_in(admin.get(URL + "/entries?looking=1").text) == ["Ann Lee", "Jon Smith", "Kim Park"]
     assert names_in(admin.get(URL + "/entries?sort=name&dir=desc").text) == ["Kim Park", "Jon Smith", "Ann Lee"]
     assert names_in(admin.get(URL + "/entries?sort=nonsense&q=%25").text) == []  # no wildcard surprises, a bad sort is ignored
     swapped = admin.get(URL + "/entries?q=ann", headers={"HX-Request": "true"}).text
@@ -248,3 +248,30 @@ def test_the_coordinator_opens_and_closes_the_entrants_sign_up(app, admin):
     assert "closed" in admin.get("/test/medals/signup").text
     with connection(app) as conn:
         assert [r["detail"] for r in conn.execute("SELECT detail FROM actions WHERE type = 'programme.signup_set' ORDER BY id")] == ['{"open": true}', '{"open": false}']
+
+
+def test_the_yes_no_columns_filter_looking_against_available_and_withdrawn_are_hidden_until_asked(app, admin, people):
+    for who in ("ann", "jon", "kim"):
+        enter(admin, people[who])
+    ids = entry_ids(app)
+    post(admin, "/entry/" + str(ids["Kim Park"]), do="available", available="1")
+    post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
+    assert names_in(admin.get(URL + "/entries?available=1").text) == ["Kim Park"]
+    assert names_in(admin.get(URL + "/entries?looking=1").text) == ["Jon Smith", "Kim Park"]  # Ann has named someone
+    assert names_in(admin.get(URL + "/entries?looking=1&available=1").text) == ["Kim Park"]
+    assert names_in(admin.get(URL + "/entries?looking=0").text) == ["Ann Lee"]
+    post(admin, "/entry/" + str(ids["Jon Smith"]), do="withdraw")
+    assert "Jon Smith" not in names_in(admin.get(URL + "/entries").text)
+    assert "Jon Smith" in names_in(admin.get(URL + "/entries?withdrawn=1").text)
+
+
+def test_a_request_can_be_approved_or_declined_from_the_entries_table(app, admin, people):
+    for who in ("ann", "kim"):
+        enter(admin, people[who])
+    ids = entry_ids(app)
+    post(admin, "/entry/" + str(ids["Ann Lee"]), do="available", available="1")
+    post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])
+    html = admin.get(URL + "/entries").text
+    assert "Needs approval" in html and "asked someone who is available to partner" in html and ">Approve<" in html and ">Decline<" in html
+    html = post(admin, "/approve", partnership_id=query(app, "SELECT id FROM programme_partnerships")[0]["id"], back="/admin/medals/entries").text
+    assert ">Approve<" not in html and "Medal Test" in html

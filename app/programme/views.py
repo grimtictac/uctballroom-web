@@ -63,7 +63,8 @@ def build(conn):
     by_id = {e["id"]: e for e in entry_rows}
     name = lambda eid: users[by_id[eid]["user_id"]]["full_name"] if eid in by_id and by_id[eid]["user_id"] in users else "(deleted member)"
     parts = queries.partnerships(conn, cid)
-    asking = {r["partnership"] for r in queries.requests(conn, cid)}  # pairs waiting for a person to approve them
+    requests = queries.requests(conn, cid)
+    asking = {r["partnership"] for r in requests}  # pairs waiting for a person to approve them
     namings = conn.execute("SELECT n.* FROM programme_namings n JOIN programme_entries e ON e.id = n.entry_id WHERE e.programme_id = ? ORDER BY n.id", (cid,)).fetchall()
 
     def said(eid):
@@ -99,10 +100,16 @@ def build(conn):
                 events = [c["event_name"] for c in p["couples"]]
                 mine.append({"naming": None, "label": name(other), "other": other, "linked": True, "detail": ", ".join(events) or ("needs approval" if p["id"] in asking else "has them"),
                              "flag": not events, "identifier": "", "events": events})
-        status = ("Withdrawn" if e["withdrawn"] else "Confirmed" if any(m["events"] for m in mine) else "Pending" if mine else "Looking")
+        confirmed = any(m["events"] for m in mine)
+        status = ("Withdrawn" if e["withdrawn"] else "Confirmed" if confirmed else "Pending" if mine else "Looking")
+        approvals = [r for r in requests if e["id"] in (r["a"], r["b"])] if not e["withdrawn"] else []
+        has_named = any(n["entry_id"] == e["id"] for n in namings)
         rows.append({"entry": e, "name": name(e["id"]), "level": LEVEL_LABEL.get(e["level"], e["level"]),
                      "role": ROLE_LABEL.get(users[e["user_id"]]["role"], "") if e["user_id"] in users else "",
-                     "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine})
+                     "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine,
+                     "available": bool(e["available"]) and not e["withdrawn"], "confirmed": confirmed,
+                     "looking": not e["withdrawn"] and not confirmed and not has_named,
+                     "approvals": approvals, "reason": "; ".join(dict.fromkeys(r["why"] for r in approvals))})
 
     queue = []
     dismissed = queries.dismissed(conn, cid)
@@ -129,28 +136,30 @@ def medals():
     return render_template("admin/medals.html", message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1", sast=sast, signup_open=signup_open(get_db()), **build(get_db()))
 
 
-STATUSES = ("Looking", "Pending", "Confirmed", "Withdrawn")
 LEVEL_ORDER = {slug: i for i, (slug, _) in enumerate(LEVELS)}
+YES_NO = ("available", "looking", "confirmed", "approval")  # the yes/no columns, each a filter too
+_flag = lambda r, k: bool(r["approvals"]) if k == "approval" else r[k]
 SORT_KEYS = {"name": lambda r: r["name"].casefold(), "level": lambda r: (LEVEL_ORDER.get(r["entry"]["level"], 99), r["name"].casefold()),
              "role": lambda r: (r["role"], r["name"].casefold()),
-             "status": lambda r: (STATUSES.index(r["status"]), r["name"].casefold())}
+             **{k: (lambda k: lambda r: (not _flag(r, k), r["name"].casefold()))(k) for k in YES_NO}}  # "yes" first
 
 
 @bp.get("/admin/medals/entries")
 def medals_entries():
     """The entries table on its own, to search, filter and sort (htmx swaps just the table; the URL keeps the choices)."""
     data = build(get_db())
-    f = {k: request.args.get(k, "").strip() for k in ("q", "level", "status", "role")}
+    f = {k: request.args.get(k, "").strip() for k in ("q", "level", "role", "withdrawn", *YES_NO)}
     key = request.args.get("sort") if request.args.get("sort") in SORT_KEYS else ""
     direction = "desc" if request.args.get("dir") == "desc" else "asc"
-    rows = data["rows"]
+    rows = data["rows"] if f["withdrawn"] else [r for r in data["rows"] if not r["entry"]["withdrawn"]]
     if f["q"]:
         needle = f["q"].casefold()
         rows = [r for r in rows if needle in r["name"].casefold() or any(needle in p["label"].casefold() for p in r["partners"])]
     if f["level"]:
         rows = [r for r in rows if r["entry"]["level"] == f["level"]]
-    if f["status"]:
-        rows = [r for r in rows if r["status"] == f["status"]]
+    for k in YES_NO:
+        if f[k]:
+            rows = [r for r in rows if _flag(r, k) == (f[k] == "1")]
     if f["role"]:
         rows = [r for r in rows if r["role_slug"] == f["role"]]
     if key:
@@ -158,7 +167,7 @@ def medals_entries():
     keep = {k: v for k, v in f.items() if v}
     links = {k: url_for("admin.medals_entries", **keep, sort=k, dir="desc" if key == k and direction == "asc" else "asc") for k in SORT_KEYS}
     back = request.full_path.rstrip("?")
-    data.update(rows=rows, total=len(data["rows"]), f=f, statuses=STATUSES, roles=ROLES, sort_links=links, sort_key=key, sort_dir=direction,
+    data.update(rows=rows, total=len(data["rows"]), f=f, yes_no=YES_NO, roles=ROLES, sort_links=links, sort_key=key, sort_dir=direction,
                 back=back, drawer=True, message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1")
     if request.headers.get("HX-Request"):
         return render_template("admin/_entries_results.html", oob=True, **data)
