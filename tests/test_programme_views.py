@@ -420,3 +420,14 @@ def test_the_yes_no_filters_can_match_all_or_any(app, admin, people):
     assert names_in(admin.get(URL + "/entries?looking=1&available=1&match=any").text) == ["Jon Smith", "Kim Park"]  # looking, or available
     assert names_in(admin.get(URL + "/entries?looking=1&available=1&match=all").text) == names_in(admin.get(URL + "/entries?looking=1&available=1").text)
     assert names_in(admin.get(URL + "/entries?match=any").text) == ["Ann Lee", "Jon Smith", "Kim Park"]  # nothing chosen: nothing to match
+
+
+def test_the_filters_and_sort_buttons_are_in_the_column_headings(app, admin, people):
+    enter(admin, people["ann"])
+    html = admin.get(URL + "/entries?level=bronze&sort=level").text
+    head = html[html.index("<thead>"):html.index("</thead>")]
+    assert 'class="th-filter" data-key="level"' in head and 'name="level" form="filters"' in head and 'name="issue" value="asked" form="filters"' in head
+    assert 'aria-label="Sort by Level"' in head and 'aria-sort="ascending"' in head and "#i-arrow-up" in head and "#i-chevrons-up-down" in head
+    assert 'th-btn is-active" aria-label="Filter by Level"' in head  # the filter that is on is marked
+    bar = html[html.index('id="filters"'):html.index("</form>")]
+    assert 'name="level"' not in bar and 'name="issue"' not in bar  # no longer in the bar above the table

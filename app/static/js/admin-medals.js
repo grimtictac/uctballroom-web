@@ -45,7 +45,7 @@ document.addEventListener("click", e => { if (e.target.id === "edit-drawer") e.t
   const load = () => { try { return { order: [], hidden: [], widths: {}, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { order: [], hidden: [], widths: {} }; } };
   const save = st => localStorage.setItem(KEY, JSON.stringify(st));
   const keysOf = t => (t.dataset.columns || "").split(",").filter(Boolean);  // the columns in the order the page was sent (the DOM may be reordered)
-  const labelOf = (t, k) => t.querySelector(`thead th[data-col="${k}"]`).textContent.trim().replace(/[▲▼]/g, "").trim();
+  const labelOf = (t, k) => { const th = t.querySelector(`thead th[data-col="${k}"]`), l = th.querySelector(".th-label"); return (l || th).textContent.trim(); };
 
   function order(t, st) {  // the stored order, minus columns that no longer exist; a column you have not placed goes after its neighbour in the default order
     const have = keysOf(t), result = st.order.filter(k => have.includes(k));
@@ -169,4 +169,29 @@ document.addEventListener("click", e => { if (e.target.id === "edit-drawer") e.t
   });
   document.addEventListener("htmx:afterSettle", e => { if (e.target.id === "entries-area" || e.target.closest("#entries-area")) apply(); });
   apply();
+})();
+
+// Filters in the column headings: their controls belong to the form above the table (form="filters"), and a change does not reach that form's own
+// listener, so submit it here. A filter menu that was open is opened again after the table is swapped; a click elsewhere closes it.
+(() => {
+  let openKey = null;
+  document.addEventListener("change", e => {
+    if (!e.target.matches || !e.target.matches('[form="filters"]')) return;
+    const form = document.getElementById("filters");
+    if (form && window.htmx) htmx.trigger(form, "submit");
+  });
+  document.addEventListener("toggle", e => {
+    if (e.target.matches && e.target.matches("details.th-filter")) {
+      if (e.target.open) { openKey = e.target.dataset.key; document.querySelectorAll("details.th-filter[open]").forEach(d => { if (d !== e.target) d.open = false; }); }
+      else if (openKey === e.target.dataset.key) openKey = null;
+    }
+  }, true);
+  document.addEventListener("click", e => {
+    if (!e.target.closest(".th-filter")) { openKey = null; document.querySelectorAll("details.th-filter[open]").forEach(d => { d.open = false; }); }
+  });
+  document.addEventListener("htmx:afterSettle", () => {
+    if (!openKey) return;
+    const d = document.querySelector(`details.th-filter[data-key="${openKey}"]`);
+    if (d) d.open = true;
+  });
 })();
