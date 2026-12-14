@@ -740,8 +740,10 @@ p { margin: 0 0 1em; }
 .entries-table tr:target td { background: rgba(255, 255, 255, .08); }
 .jump { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
 .jump:hover { color: var(--accent); }
-.partner-line + .partner-line { margin-top: .3rem; }
-.reason { margin-top: .3rem; font-size: .85rem; color: var(--muted); }
+/* One line per partner, the same height in the Partner, Event and Approval cells, so a partner's event and approval sit level with their name. */
+.line { display: flex; align-items: center; gap: .3rem; height: 2rem; white-space: nowrap; overflow: hidden; }
+.line .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.line .muted { font-size: .85rem; }
 
 /* Approve (green tick) and decline (red cross) sit right after the partner's name. */
 .icon-form { display: inline-flex; margin-left: .3rem; vertical-align: middle; }

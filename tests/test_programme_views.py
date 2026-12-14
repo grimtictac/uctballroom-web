@@ -80,9 +80,9 @@ def test_a_name_nobody_returns_is_flagged_and_naming_back_makes_the_event_by_its
     enter(admin, people["kim"])
     kim = entry_ids(app)["Kim Park"]
     html = post(admin, "/partner", entry_id=ids["Ann Lee"], target=kim).text
-    assert "has Kim Park" in html  # Jon's line says who Ann really named
+    assert "also has Kim Park" in plain(html)  # Jon's line says who Ann really named
     post(admin, "/partner", entry_id=ids["Ann Lee"], text="Zoë")
-    assert "has Kim Park, Zoë" in admin.get(URL + "/entries").text  # typed names count too, in the order they were named
+    assert "also has Kim Park, Zoë" in plain(admin.get(URL + "/entries").text)  # typed names count too, in the order they were named
     for n in query(app, "SELECT id FROM programme_namings WHERE entry_id = ?", ids["Ann Lee"]):
         post(admin, "/unname", naming_id=n["id"])
     post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
@@ -127,7 +127,7 @@ def test_the_events_page_edits_an_event_and_requests_wait_for_approval_or_declin
     post(admin, f"/entry/{ids['Ann Lee']}", do="available", available="1")  # Ann is open to requests now
     post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])
     html = admin.get(URL + "/events").text
-    assert "Requests (1)" in html and "Kim Park asked" in html and "Kim Park asked Ann Lee" in admin.get(URL + "/entries").text
+    assert "Requests (1)" in html and "Kim Park asked" in html and "Kim Park asked; Ann Lee is available to partner" in admin.get(URL + "/entries").text
     assert "Decline" in html and "asked someone who is available to partner" in html
     post(admin, "/decline", partnership_id=query(app, "SELECT id FROM programme_partnerships WHERE entry_a = ? AND entry_b = ?", *sorted((ids["Ann Lee"], ids["Kim Park"])))[0]["id"])
     assert "Requests (" not in admin.get(URL + "/events").text and "programme.partner_unnamed" in audit(app)
@@ -177,6 +177,11 @@ def test_the_exports_are_csv_and_html_in_names_cannot_inject_a_formula_or_markup
 
 
 # ---- /admin/medals/entries: search, filter, sort (htmx) --------------------------------------------------------------
+
+def plain(html):
+    """The page's text: tags gone, white space squeezed (a name that is a link still reads in a line)."""
+    return " ".join(re.sub(r"<[^>]+>", " ", html).split()).replace(" ,", ",")
+
 
 def names_in(html):
     return re.findall(r'<tr[^>]*>\s*<td data-col="name">([A-Z][a-z]+ [A-Z][a-z]+)', html)
@@ -272,7 +277,7 @@ def test_a_request_can_be_approved_or_declined_from_the_entries_table(app, admin
     post(admin, "/entry/" + str(ids["Ann Lee"]), do="available", available="1")
     post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])
     html = admin.get(URL + "/entries").text
-    assert "Kim Park asked Ann Lee, who is available to partner" in html and "Approve Ann Lee as Kim Park's partner" in html and "Decline Ann Lee as Kim Park's partner" in html
+    assert "Kim Park asked; Ann Lee is available to partner" in html and "Approve Ann Lee as Kim Park's partner" in html and "Decline Ann Lee as Kim Park's partner" in html
     html = post(admin, "/approve", partnership_id=query(app, "SELECT id FROM programme_partnerships")[0]["id"], back="/admin/medals/entries").text
     assert "Approve " not in html and "Medal Test" in html
 
@@ -286,7 +291,7 @@ def test_the_table_shows_icons_and_the_event_in_its_own_column(app, admin, peopl
     post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Ann Lee"])
     html = admin.get(URL + "/entries").text
     assert "✋" in html and "👀" in html and "✅" in html and '<th data-col="event">Event</th>' in html
-    assert html.count("Bronze Medal Test 1</td>") == 2  # in the Event column for both dancers, no longer in Detail
+    assert html.count(">Bronze Medal Test 1</span>") == 2  # in the Event column for both dancers, no longer in Detail
 
 
 def test_every_table_cell_carries_its_column_key_in_the_same_order_so_the_browser_can_reorder_them(admin, people, app):
@@ -308,4 +313,15 @@ def test_partner_names_link_to_their_rows_and_the_reason_names_both_people(app, 
     post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])
     html = admin.get(URL + "/entries").text
     assert f'id="entry-{ids["Ann Lee"]}"' in html and f'href="#entry-{ids["Ann Lee"]}"' in html and f'href="#entry-{ids["Kim Park"]}"' in html
-    assert html.count("Kim Park asked Ann Lee, who is available to partner") == 2  # the same words on both rows
+    assert html.count(">Kim Park asked; Ann Lee is available to partner</span>") == 2  # the same words on both rows
+
+
+def test_a_partner_who_also_has_someone_else_says_so_with_a_link_and_a_warning_at_the_end_of_the_line(app, admin, people):
+    for who in ("ann", "jon", "kim"):
+        enter(admin, people[who])
+    ids = entry_ids(app)
+    post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
+    post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Kim Park"])
+    html = admin.get(URL + "/entries").text
+    assert f'also has <a class="jump" href="#entry-{ids["Kim Park"]}">Kim Park</a> ⚠' in html  # on Ann's row: Jon also has Kim, a link
+    assert html.count('<div class="line">') >= 6  # a line per partner in each of the Partner, Event and Approval cells, so they sit level
