@@ -9,6 +9,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import accounts, db, security
 from .accounts import login_manager
+from .entry import bp as entry_bp
 from .importer import (
     album_photos_cmd,
     album_state_cmd,
@@ -170,6 +171,7 @@ def create_app(test_config=None):
     app.register_blueprint(members_bp)
     app.register_blueprint(pages_bp)
     app.register_blueprint(signup_bp)
+    app.register_blueprint(entry_bp)
     app.register_blueprint(stats_bp)
     app.register_blueprint(gallery_bp)
     if app.config["DEV_LOGIN"]:

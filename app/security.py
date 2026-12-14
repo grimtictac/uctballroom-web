@@ -7,7 +7,7 @@ from flask import abort, current_app, request, session
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 # Routes visitors use, who have no session and so no token: the anonymous counter (app/stats.py) and the sign-up form (app/signup.py).
-CSRF_EXEMPT = ("stats.count", "signup.medals_old")  # the sign-up form has a signed form token instead (app/signup.py)
+CSRF_EXEMPT = ("stats.count", "signup.medals_old", "entry.form")  # the sign-up form has a signed form token instead (app/signup.py)
 
 
 def csrf_token():
