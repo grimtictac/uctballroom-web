@@ -272,6 +272,18 @@ def test_a_request_can_be_approved_or_declined_from_the_entries_table(app, admin
     post(admin, "/entry/" + str(ids["Ann Lee"]), do="available", available="1")
     post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])
     html = admin.get(URL + "/entries").text
-    assert "Needs approval" in html and "asked someone who is available to partner" in html and ">Approve<" in html and ">Decline<" in html
+    assert "Approval Reason" in html and "asked someone who is available to partner" in html and ">Approve<" in html and ">Decline<" in html
     html = post(admin, "/approve", partnership_id=query(app, "SELECT id FROM programme_partnerships")[0]["id"], back="/admin/medals/entries").text
     assert ">Approve<" not in html and "Medal Test" in html
+
+
+def test_the_table_shows_icons_and_the_event_in_its_own_column(app, admin, people):
+    for who in ("ann", "jon", "kim"):
+        enter(admin, people[who])
+    ids = entry_ids(app)
+    post(admin, "/entry/" + str(ids["Kim Park"]), do="available", available="1")
+    post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
+    post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Ann Lee"])
+    html = admin.get(URL + "/entries").text
+    assert "✋" in html and "👀" in html and "✅" in html and "<th>Event</th>" in html
+    assert html.count("Bronze Medal Test 1</td>") == 2  # in the Event column for both dancers, no longer in Detail

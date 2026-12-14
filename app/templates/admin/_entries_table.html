@@ -1,19 +1,20 @@
 {% macro th(key, label) %}{% if sort_links %}<th aria-sort="{{ ('descending' if sort_dir == 'desc' else 'ascending') if sort_key == key else 'none' }}"><a class="sort-link" href="{{ sort_links[key] }}" hx-get="{{ sort_links[key] }}" hx-target="#entries-area" hx-push-url="true">{{ label }}{% if sort_key == key %} {{ '▼' if sort_dir == 'desc' else '▲' }}{% endif %}</a></th>{% else %}<th>{{ label }}</th>{% endif %}{% endmacro %}
 {% from "admin/_medal_macros.html" import csrf with context %}
 <table class="audit-table entries-table sticky-head">
-  <colgroup><col style="width:13%"><col style="width:8%"><col style="width:6%"><col style="width:11%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:11%"><col style="width:11%"><col><col style="width:5%"></colgroup>
-  <thead><tr>{{ th("name", "Name") }}{{ th("level", "Level") }}{{ th("role", "Role") }}<th>Partner</th>{{ th("available", "Available") }}{{ th("looking", "Looking") }}{{ th("confirmed", "Confirmed") }}{{ th("approval", "Needs approval") }}<th>Reason</th><th>Detail</th><th>Actions</th></tr></thead><tbody>
+  <colgroup><col style="width:11%"><col style="width:7%"><col style="width:5%"><col style="width:10%"><col style="width:5%"><col style="width:5%"><col style="width:5%"><col style="width:11%"><col style="width:12%"><col style="width:11%"><col><col style="width:5%"></colgroup>
+  <thead><tr>{{ th("name", "Name") }}{{ th("level", "Level") }}{{ th("role", "Role") }}<th>Partner</th>{{ th("available", "Available") }}{{ th("looking", "Looking") }}{{ th("confirmed", "Confirmed") }}<th>Event</th>{{ th("approval", "Approval") }}<th>Approval Reason</th><th>Detail</th><th>Actions</th></tr></thead><tbody>
   {% for r in rows %}
   <tr{% if r.entry.withdrawn %} class="muted"{% endif %}>
     <td>{{ r.name }}{% if r.entry.withdrawn %} <small>(withdrawn)</small>{% endif %}</td>
     <td>{{ r.level }}</td><td>{{ r.role }}</td>
     <td>{% for p in r.partners %}<div>{{ p.label }}</div>{% endfor %}</td>
-    <td>{{ 'Yes' if r.available }}</td><td>{{ 'Yes' if r.looking }}</td><td>{{ 'Yes' if r.confirmed }}</td>
-    <td>{% for w in r.approvals %}<div class="approve-row">Yes
-      <form method="post" action="{{ url_for('admin.medals_approve') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ w.partnership }}"><input type="hidden" name="who" value="{{ w.evaluated }}"><button class="btn btn--small" type="submit">Approve</button></form>
-      {% if w.kind == 'one-way' %}<form method="post" action="{{ url_for('admin.medals_decline') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ w.partnership }}"><button class="btn btn--small" type="submit">Decline</button></form>{% endif %}</div>{% endfor %}</td>
+    <td class="icon-cell">{{ '✋' if r.available }}</td><td class="icon-cell">{{ '👀' if r.looking }}</td><td class="icon-cell">{{ '✅' if r.confirmed }}</td>
+    <td>{{ r.events | join(', ') }}</td>
+    <td>{% for w in r.approvals %}<div class="approve-row">
+      <form method="post" action="{{ url_for('admin.medals_approve') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ w.partnership }}"><input type="hidden" name="who" value="{{ w.evaluated }}"><button class="btn btn--small btn--approve" type="submit">Approve</button></form>
+      {% if w.kind == 'one-way' %}<form method="post" action="{{ url_for('admin.medals_decline') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ w.partnership }}"><button class="btn btn--small btn--decline" type="submit">Decline</button></form>{% endif %}</div>{% endfor %}</td>
     <td>{{ r.reason }}</td>
-    <td>{% for p in r.partners %}<div>{{ p.label }}: {% if p.flag %}<span class="flag">{{ p.detail }}</span>{% else %}<strong>{{ p.detail }}</strong>{% endif %}</div>{% endfor %}</td>
+    <td>{% for p in r.partners if not p.events %}<div>{{ p.label }}: <span class="flag">{{ p.detail }}</span></div>{% endfor %}</td>
     <td><a class="btn btn--small" href="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}"{% if drawer %} hx-get="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}" hx-target="#edit-drawer-body" hx-swap="innerHTML" hx-push-url="false"{% endif %}>Edit</a></td></tr>
-  {% else %}<tr><td colspan="11" class="muted">{% if total %}No entries match.{% else %}Nobody is entered yet.{% endif %}</td></tr>{% endfor %}</tbody></table>
+  {% else %}<tr><td colspan="12" class="muted">{% if total %}No entries match.{% else %}Nobody is entered yet.{% endif %}</td></tr>{% endfor %}</tbody></table>
 <p class="muted">{% if rows | length == total %}{{ total }} entries{% else %}Showing {{ rows | length }} of {{ total }} entries{% endif %}.</p>

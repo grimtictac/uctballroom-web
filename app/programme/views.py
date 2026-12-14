@@ -107,7 +107,7 @@ def build(conn):
         rows.append({"entry": e, "name": name(e["id"]), "level": LEVEL_LABEL.get(e["level"], e["level"]),
                      "role": ROLE_LABEL.get(users[e["user_id"]]["role"], "") if e["user_id"] in users else "",
                      "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine,
-                     "available": bool(e["available"]) and not e["withdrawn"], "confirmed": confirmed,
+                     "available": bool(e["available"]) and not e["withdrawn"], "confirmed": confirmed, "events": list(dict.fromkeys(ev for m in mine for ev in m["events"])),
                      "looking": not e["withdrawn"] and not confirmed and not has_named,
                      "approvals": approvals, "reason": "; ".join(dict.fromkeys(r["why"] for r in approvals))})
 

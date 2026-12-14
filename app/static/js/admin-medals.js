@@ -24,3 +24,15 @@ document.addEventListener("htmx:afterSwap", e => {
   }
 });
 document.addEventListener("click", e => { if (e.target.id === "edit-drawer") e.target.close(); });
+
+// Sticky filters and headings: tell the CSS how tall the site header and the filter bar are (the filter bar wraps on narrow screens).
+(() => {
+  const header = document.querySelector(".site-header"), filters = document.getElementById("filters");
+  const measure = () => {
+    if (header) document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`);
+    if (filters) document.documentElement.style.setProperty("--filters-h", `${filters.offsetHeight}px`);
+  };
+  measure();
+  window.addEventListener("resize", measure);
+  if (window.ResizeObserver) [header, filters].forEach(el => el && new ResizeObserver(measure).observe(el));
+})();
