@@ -104,3 +104,50 @@ def test_the_bot_checks_apply(app, client):
 def test_a_bad_link_is_not_found(app, client):
     assert client.get(URL + "/entry/junk").status_code == 404
 
+
+
+def my_page(app, client, email="ann@example.com"):
+    """The entrant's private link, as emailed."""
+    text = [m for m in app.extensions["sent"] if m[0] == email][-1][2]
+    return text.split("http://localhost")[1].split()[0]
+
+
+def test_an_entrant_changes_and_takes_back_their_partner_and_withdraws_on_their_own_page(app, client):
+    open_signups(app)
+    client.post(URL, data=fields(client, name="Bob", email="bob@example.com"))
+    client.post(URL, data=fields(client))
+    link = my_page(app, client)
+    bob = rows(app, "SELECT id FROM programme_entries ORDER BY id")[0]["id"]
+    ann = rows(app, "SELECT id FROM programme_entries ORDER BY id")[1]["id"]
+
+    client.post(link, data={"do": "partner", "partner_entry": str(bob)})
+    assert [r["target_entry_id"] for r in rows(app, "SELECT * FROM programme_namings WHERE entry_id = ?", ann)] == [bob]
+    assert "Bob" in client.get(link).get_data(as_text=True)
+    client.post(link, data={"do": "partner", "partner_text": "Dee"})  # replaces: still one
+    assert [r["text"] for r in rows(app, "SELECT * FROM programme_namings WHERE entry_id = ?", ann)] == ["Dee"]
+    client.post(link, data={"do": "remove"})
+    assert not rows(app, "SELECT * FROM programme_namings WHERE entry_id = ?", ann)
+    client.post(link, data={"do": "available", "available": "1"})
+    assert rows(app, "SELECT available FROM programme_entries WHERE id = ?", ann)[0]["available"] == 1
+    client.post(link, data={"do": "withdraw"})
+    assert rows(app, "SELECT withdrawn FROM programme_entries WHERE id = ?", ann)[0]["withdrawn"] == 1
+    assert "not entered" in client.get(link).get_data(as_text=True)
+
+
+def test_naming_each_other_on_their_own_pages_makes_the_event(app, client):
+    open_signups(app)
+    client.post(URL, data=fields(client, name="Bob", email="bob@example.com"))
+    client.post(URL, data=fields(client))
+    bob, ann = [r["id"] for r in rows(app, "SELECT id FROM programme_entries ORDER BY id")]
+    client.post(my_page(app, client), data={"do": "partner", "partner_entry": str(bob)})
+    client.post(my_page(app, client, "bob@example.com"), data={"do": "partner", "partner_entry": str(ann)})
+    assert len(rows(app, "SELECT * FROM programme_event_entries")) == 1
+    assert "Bronze Medal Test" in client.get(my_page(app, client)).get_data(as_text=True)
+
+
+def test_a_withdrawn_entrant_can_come_back_through_the_form(app, client):
+    open_signups(app)
+    client.post(URL, data=fields(client))
+    client.post(my_page(app, client), data={"do": "withdraw"})
+    client.post(URL, data=fields(client))
+    assert len(rows(app, "SELECT * FROM programme_entries WHERE withdrawn = 0")) == 1

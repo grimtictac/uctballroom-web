@@ -172,7 +172,7 @@ def mine(token):
     if not current_app.config["SIGNUP_FORM_ENABLED"]:
         abort(404)
     conn = get_db()
-    user, _, entry = _user_entry(conn, token)
+    user, comp, entry = _user_entry(conn, token)
     if not entry:
         return render_template("signup/entry.html", state="withdrawn", user=user)
     users = queries.users_by_id(conn)
@@ -183,7 +183,48 @@ def mine(token):
         "SELECT ev.name FROM programme_event_dancers d JOIN programme_events ev ON ev.id = d.event_id WHERE d.entry_id = ? ORDER BY ev.id",
         (entry["id"],))]
     return render_template("signup/entry.html", state="mine", user=user, entry=entry, level=LEVEL_LABEL.get(entry["level"], entry["level"]),
-                           partners=partners, events=events)
+                           partners=partners, events=events, entrants=_entrants(conn, comp["id"], exclude_entry=entry["id"]),
+                           message=request.args.get("msg", ""), token=token)
+
+
+@bp.post("/test/medals/signup/entry/<token>")
+def act(token):
+    """What an entrant can do on their own page: change or take back their partner, say whether they are available, or withdraw."""
+    if not current_app.config["SIGNUP_FORM_ENABLED"]:
+        abort(404)
+    conn = get_db()
+    user, _, entry = _user_entry(conn, token)
+    if not entry:
+        abort(404)
+    what, form = request.form.get("do"), request.form
+    try:
+        if what == "partner":
+            target, text = form.get("partner_entry", type=int), form.get("partner_text", "")
+            namings = conn.execute("SELECT id FROM programme_namings WHERE entry_id = ?", (entry["id"],)).fetchall()
+            for n in namings[1:]:  # one partner here: the coordinator can add more
+                cmd.unname_partner(conn, user["id"], n["id"])
+            if namings:
+                cmd.change_partner(conn, user["id"], namings[0]["id"], text=text, target=target)
+            else:
+                cmd.name_partner(conn, user["id"], entry["id"], text=text, target=target)
+            done = "Your partner is saved."
+        elif what == "remove":
+            for n in conn.execute("SELECT id FROM programme_namings WHERE entry_id = ?", (entry["id"],)).fetchall():
+                cmd.unname_partner(conn, user["id"], n["id"])
+            done = "Your partner is taken off."
+        elif what == "available":
+            cmd.set_available(conn, user["id"], entry["id"], form.get("available") == "1")
+            done = "Saved."
+        elif what == "withdraw":
+            cmd.withdraw(conn, user["id"], entry["id"])
+            done = "You are withdrawn."
+        else:
+            abort(400)
+        conn.commit()
+    except cmd.ProgrammeError as e:
+        conn.rollback()
+        done = str(e)
+    return redirect(url_for("entry.mine", token=token, msg=done))
 
 
 def _entry_user(conn, entry_id):

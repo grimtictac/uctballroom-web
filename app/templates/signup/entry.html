@@ -14,7 +14,24 @@
 <p>Your partner{{ 's' if partners|length > 1 }}:
   {% if partners %}{% for p in partners %}<strong>{{ p.label }}</strong>{{ ', ' if not loop.last }}{% endfor %}{% else %}<span class="muted">nobody named yet</span>{% endif %}</p>
 {% if events %}<p>Entered in: <strong>{{ events | join(', ') }}</strong></p>{% endif %}
-{% if entry.available %}<p class="muted">You are available to partner.</p>{% endif %}
+{% if message %}<p class="status" role="status">{{ message }}</p>{% endif %}
+<form class="form" method="post" action="{{ url_for('entry.act', token=token) }}">
+  <input type="hidden" name="do" value="available">
+  <label><input type="checkbox" name="available" value="1"{% if entry.available %} checked{% endif %}> I'm available to partner</label>
+  <button class="btn" type="submit">Save</button>
+</form>
+<h3>{{ 'Change your partner' if partners else 'Name a partner' }}</h3>
+<form class="form" method="post" action="{{ url_for('entry.act', token=token) }}">
+  <input type="hidden" name="do" value="partner">
+  <div class="field"><label for="partner_entry">Choose from those signed up</label>
+    <select id="partner_entry" name="partner_entry"><option value="">Not listed</option>
+      {% for id, label in entrants %}<option value="{{ id }}">{{ label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="partner_text">Or type their name</label><input id="partner_text" name="partner_text" maxlength="100"></div>
+  <button class="btn btn-primary" type="submit">Save partner</button>
+</form>
+{% if partners %}<form method="post" action="{{ url_for('entry.act', token=token) }}"><input type="hidden" name="do" value="remove"><button class="btn" type="submit">Take my partner off</button></form>{% endif %}
+<h3>Withdraw</h3>
+<form method="post" action="{{ url_for('entry.act', token=token) }}"><input type="hidden" name="do" value="withdraw"><button class="btn" type="submit">Withdraw from the medal test</button></form>
 {% else %}
 <form class="form" method="post" action="{{ url_for('entry.form') }}" novalidate>
   <input type="hidden" name="form_token" value="{{ form_token }}">
