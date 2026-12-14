@@ -114,7 +114,7 @@ def test_the_events_page_edits_an_event_and_a_pair_at_two_levels_waits_for_a_dec
     assert "Bronze Medal Test 1" in page and "Waiting for a decision (1)" in page and "Kim Park" in page
     [event] = query(app, "SELECT id FROM programme_events")
     [couple] = query(app, "SELECT id FROM programme_event_entries")
-    assert "Both are tested" in admin.get(URL + f"/events/{event['id']}", headers={"HX-Request": "true"}).text
+    assert "Both are evaluated" in admin.get(URL + f"/events/{event['id']}", headers={"HX-Request": "true"}).text
     assert "<html" in admin.get(URL + f"/events/{event['id']}").text and admin.get(URL + "/events/999").status_code == 404
     post(admin, f"/couple/{couple['id']}", do="evaluated", who="a")
     assert query(app, "SELECT evaluated FROM programme_event_entries")[0]["evaluated"] == "a"

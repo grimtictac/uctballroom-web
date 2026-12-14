@@ -78,7 +78,7 @@ ACTION_TYPES = {
     "programme.event_removed": ("Removed an event that had no couples left", ("name",)),
     "programme.couple_entered": ("Entered a couple in an event", ("event", "member", "partner", "evaluated")),
     "programme.couple_moved": ("Moved a couple to another event", ("event", "was", "member", "partner")),
-    "programme.evaluated_changed": ("Changed who is being tested", ("event", "member", "partner", "evaluated")),
+    "programme.evaluated_changed": ("Changed who is evaluated", ("event", "member", "partner", "evaluated")),
     "programme.couple_removed": ("Took a couple out of an event", ("event", "member", "partner")),
 }
 

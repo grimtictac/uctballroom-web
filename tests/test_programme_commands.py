@@ -206,21 +206,20 @@ def test_the_database_itself_refuses_a_dancer_twice_in_one_event(ctx):
         conn.execute("INSERT INTO programme_event_dancers (event_id, entry_id, event_entry_id) VALUES (?, ?, ?)", (ev, ids["Ann Lee"], ee))
 
 
-def test_who_is_tested_defaults_from_the_levels_and_both_needs_one_level(ctx):
+def test_who_is_evaluated_is_both_unless_said_and_level_plays_no_part(ctx):
     conn, comp, ids = ctx
-    cmd.set_level(conn, None, ids["Cy Dunn"], "beginner")
+    cmd.set_level(conn, None, ids["Cy Dunn"], "beginner")  # Ann is bronze, Cy beginner: no matter
     ev = cmd.create_event(conn, None, comp, "Mixed")
     ac, ab = couple(conn, ids, "Ann Lee", "Cy Dunn"), couple(conn, ids, "Ann Lee", "Bea Cox")
     c = cmd.enter_event(conn, None, ev, ac)
-    assert conn.execute("SELECT evaluated FROM programme_event_entries WHERE id = ?", (c,)).fetchone()[0] == "b"  # Cy (b, the higher id) is the beginner: tested, Ann supports
-    with pytest.raises(cmd.ProgrammeError, match="same level"):
-        cmd.set_evaluated(conn, None, c, "both")
-    cmd.set_evaluated(conn, None, c, "a")
-    assert conn.execute("SELECT evaluated FROM programme_event_entries WHERE id = ?", (c,)).fetchone()[0] == "a"
+    assert conn.execute("SELECT evaluated FROM programme_event_entries WHERE id = ?", (c,)).fetchone()[0] == "both"
+    cmd.set_evaluated(conn, None, c, "b")  # only Cy is evaluated; Ann is unevaluated
+    assert conn.execute("SELECT evaluated FROM programme_event_entries WHERE id = ?", (c,)).fetchone()[0] == "b"
+    cmd.set_evaluated(conn, None, c, "both")  # different levels are fine
+    with pytest.raises(cmd.ProgrammeError, match="Choose both"):
+        cmd.set_evaluated(conn, None, c, "neither")
     ev2 = cmd.create_event(conn, None, comp, "Other")
-    with pytest.raises(cmd.ProgrammeError, match="same level"):
-        cmd.enter_event(conn, None, ev2, ac, "both")
-    assert cmd.enter_event(conn, None, ev2, ab, "both")
+    assert cmd.enter_event(conn, None, ev2, ab, "a")
 
 
 def test_a_couple_can_be_moved_and_removed_and_a_move_cannot_double_book(ctx):
@@ -274,7 +273,7 @@ def test_changing_a_level_makes_or_takes_away_the_event_and_a_pair_at_two_levels
     assert events(conn) == []
     p = partnership(conn, comp, ann, bea)
     assert p["mutual"] and p["couples"] == []
-    c = cmd.enter_couple(conn, None, p["id"])  # a person decides: Bea (bronze) is tested, Ann supports
+    c = cmd.enter_couple(conn, None, p["id"], "b")  # a person decides: Bea (bronze) is evaluated, Ann is not
     row = conn.execute("SELECT evaluated, made_by FROM programme_event_entries WHERE id = ?", (c,)).fetchone()
     assert tuple(row) == ("b", "organiser") and events(conn) == [("Bronze Medal Test 1", "bronze", 1)]
     cmd.set_level(conn, None, ann, "bronze")  # a decision is never undone by the app, even though they now qualify by themselves

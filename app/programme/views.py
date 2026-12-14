@@ -266,14 +266,14 @@ def build_events(conn):
         for p in parts:
             for c in p["couples"]:
                 if c["event_id"] == ev["id"]:
-                    tested = "both" if c["evaluated"] == "both" else name(p["a"] if c["evaluated"] == "a" else p["b"]) + " only"
+                    evaluated_label = "both" if c["evaluated"] == "both" else name(p["a"] if c["evaluated"] == "a" else p["b"]) + " only"
                     warnings = rules.check_pair(by_id[p["a"]]["level"], role(p["a"]), by_id[p["b"]]["level"], role(p["b"])).warnings
                     couples.append({"id": c["id"], "a": name(p["a"]), "b": name(p["b"]), "a_level": level(p["a"]), "b_level": level(p["b"]),
-                                    "tested": tested, "evaluated": c["evaluated"], "made_by": c["made_by"], "warnings": warnings})
+                                    "evaluated_label": evaluated_label, "evaluated": c["evaluated"], "made_by": c["made_by"], "warnings": warnings})
         events.append({"id": ev["id"], "name": ev["name"], "level_slug": ev["level"], "level": LEVEL_LABEL.get(ev["level"], ""),
                        "starts_at": ev["starts_at"], "auto": bool(ev["auto"]), "couples": couples})
     waiting = [{"id": p["id"], "a": name(p["a"]), "b": name(p["b"]), "a_level": level(p["a"]), "b_level": level(p["b"]),
-                "default": rules.default_evaluated(by_id[p["a"]]["level"], by_id[p["b"]]["level"])}
+                }
                for p in parts if p["mutual"] and not p["couples"]]
     return {"programme": comp, "events": events, "waiting": waiting, "levels": LEVELS}
 
@@ -286,7 +286,7 @@ def medals_events():
 
 @bp.get("/admin/medals/events/<int:event_id>")
 def medals_event_page(event_id):
-    """One event: who is tested, its name, level and time. htmx asks for just the editor, to show in the drawer."""
+    """One event: who is evaluated, its name, level and time. htmx asks for just the editor, to show in the drawer."""
     data = build_events(get_db())
     ev = next((e for e in data["events"] if e["id"] == event_id), None)
     if ev is None:
@@ -314,10 +314,10 @@ def medals_export():
     def w_row(cells):  # a name that starts with = + - or @ would be a formula to a spreadsheet: make it plain text
         writer.writerow([("'" + c if isinstance(c, str) and c[:1] in ("=", "+", "-", "@") else c) for c in cells])
     if what == "events":
-        w_row(["Event", "Level", "Time", "Dancer 1", "Dancer 2", "Tested"])
+        w_row(["Event", "Level", "Time", "Dancer 1", "Dancer 2", "Evaluated"])
         for e in build_events(conn)["events"]:
             for c in e["couples"] or [None]:
-                w_row([e["name"], e["level"], e["starts_at"] or ""] + ([c["a"], c["b"], c["tested"]] if c else []))
+                w_row([e["name"], e["level"], e["starts_at"] or ""] + ([c["a"], c["b"], c["evaluated_label"]] if c else []))
     else:
         w_row(["Name", "Level", "Role", "Status", "Available", "Partners"])
         for r in data["rows"]:

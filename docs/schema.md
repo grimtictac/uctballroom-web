@@ -35,5 +35,5 @@ The tables and how they join are drawn in [programme-tables.puml](programme-tabl
 - `programme_namings`: one entry saying who it wants to dance with: a typed name (with an optional identifier) or another entry.
 - `programme_link_dismissals`: a suggested match someone turned down.
 - `programme_partnerships`: a pair of entries where one named the other. Not a couple.
-- `programme_event_entries`: a couple: a partnership entered in an event, with who is being tested.
+- `programme_event_entries`: a couple: a partnership entered in an event, with who is evaluated.
 - `programme_event_dancers`: one row per dancer per event; the primary key stops a dancer being in one event with two partners.

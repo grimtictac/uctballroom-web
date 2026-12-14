@@ -12,11 +12,11 @@
 <div id="events-area">
 {% if waiting %}
 <h2>Waiting for a decision ({{ waiting | length }})</h2>
-<p class="muted">They named each other, but they are at different levels, so nothing was made for them. Choose who is tested to make their event.</p>
-<div class="audit-scroll"><table class="audit-table"><thead><tr><th>Dancer</th><th>Level</th><th>Dancer</th><th>Level</th><th>Who is tested</th></tr></thead><tbody>
+<p class="muted">They named each other, but they are at different levels, so nothing was made for them. Choose who is evaluated to make their event.</p>
+<div class="audit-scroll"><table class="audit-table"><thead><tr><th>Dancer</th><th>Level</th><th>Dancer</th><th>Level</th><th>Who is evaluated</th></tr></thead><tbody>
   {% for w in waiting %}<tr><td>{{ w.a }}</td><td>{{ w.a_level }}</td><td>{{ w.b }}</td><td>{{ w.b_level }}</td>
     <td><form method="post" action="{{ url_for('admin.medals_decide') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ w.id }}">
-      <select name="who"><option value="a"{% if w.default == 'a' %} selected{% endif %}>{{ w.a }} only</option><option value="b"{% if w.default == 'b' %} selected{% endif %}>{{ w.b }} only</option></select>
+      <select name="who"><option value="both">Both</option><option value="a">{{ w.a }} only</option><option value="b">{{ w.b }} only</option></select>
       <button class="btn btn--small" type="submit">Make the event</button></form></td></tr>{% endfor %}</tbody></table></div>
 {% endif %}
 <h2>Events ({{ events | length }})</h2>

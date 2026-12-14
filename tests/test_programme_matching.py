@@ -99,8 +99,3 @@ def test_the_rules_hook_allows_everything_for_now_and_warns_about_same_roles():
     assert rules.check_pair("bronze", "lead", "gold", "follow").ok and rules.check_pair("bronze", "lead", "gold", "follow").warnings == []
     assert rules.check_pair("bronze", "follow", "bronze", "follow").warnings == ["both are follows"]
     assert rules.check_pair("bronze", "both", "bronze", "both").warnings == [] and rules.check_pair(None, None, None, None).ok
-
-
-def test_who_is_tested_by_default_is_both_at_one_level_otherwise_the_lower_level_one():
-    assert rules.default_evaluated("bronze", "bronze") == "both"
-    assert rules.default_evaluated("beginner", "gold") == "a" and rules.default_evaluated("gold", "beginner") == "b"

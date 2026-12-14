@@ -13,7 +13,7 @@ import unicodedata
 
 from ..audit import record_action
 from ..members import LEVELS
-from . import matching, queries, rules
+from . import matching, queries
 
 LEVEL_SLUGS = [slug for slug, _ in LEVELS]
 MAX_TEXT = 100
@@ -243,17 +243,9 @@ def auto_link(conn, actor, comp_id):
 
 # ---- events ---------------------------------------------------------------------------------------------------------------------------
 
-def _evaluated_default(conn, partnership):
-    ea, eb = _entry(conn, partnership["entry_a"]), _entry(conn, partnership["entry_b"])
-    return rules.default_evaluated(ea["level"], eb["level"])
-
-
-def _check_evaluated(conn, partnership, who):
+def _check_evaluated(who):
     if who not in ("both", "a", "b"):
         raise ProgrammeError("Choose both, or one of the two.")
-    ea, eb = _entry(conn, partnership["entry_a"]), _entry(conn, partnership["entry_b"])
-    if who == "both" and ea["level"] != eb["level"]:
-        raise ProgrammeError("Two people can only be tested together at the same level.")
 
 
 def _busy(conn, event_id, entries, ignore=None):
@@ -266,8 +258,8 @@ def _busy(conn, event_id, entries, ignore=None):
 
 
 def enter_event(conn, actor, event_id, partnership_id, who=None, made_by="organiser"):
-    """Enter a couple in an event. `who` is who is tested: 'both', 'a' or 'b' (the first or second entry of the pair; the other supports);
-    by default both if they are at the same level, otherwise the lower-level one. Each dancer can be in an event with one partner only."""
+    """Enter a couple in an event. `who` is who is evaluated: 'both', 'a' or 'b' (the first or second entry of the pair; the other is
+    unevaluated); both by default. Level plays no part. Each dancer can be in an event with one partner only."""
     event = _event(conn, event_id)
     p = conn.execute("SELECT * FROM programme_partnerships WHERE id = ?", (partnership_id,)).fetchone()
     if not p:
@@ -277,8 +269,8 @@ def enter_event(conn, actor, event_id, partnership_id, who=None, made_by="organi
         raise ProgrammeError("That event is in another programme.")
     if next(x for x in queries.partnerships(conn, p["programme_id"]) if x["id"] == partnership_id)["status"] == "Ended":
         raise ProgrammeError("Nobody is naming each other any more, so they cannot be entered together.")
-    who = who or _evaluated_default(conn, p)
-    _check_evaluated(conn, p, who)
+    who = who or "both"
+    _check_evaluated(who)
     busy = _busy(conn, event_id, (a["id"], b["id"]))
     if busy:
         raise ProgrammeError(f"{busy} is already in {event['name']} with someone.")
@@ -296,7 +288,7 @@ def enter_event(conn, actor, event_id, partnership_id, who=None, made_by="organi
 
 def set_evaluated(conn, actor, couple_id, who):
     c = _couple(conn, couple_id)
-    _check_evaluated(conn, c, who)
+    _check_evaluated(who)
     conn.execute("UPDATE programme_event_entries SET evaluated = ? WHERE id = ?", (who, couple_id))
     record_action(conn, "programme.evaluated_changed", user_id=actor, target=("event", c["event_id"]), event=c["event_name"],
                   member=_name(conn, c["entry_a"]), partner=_name(conn, c["entry_b"]), evaluated=who)
@@ -368,14 +360,14 @@ def sync_events(conn, comp_id):
 
 def enter_couple(conn, actor, partnership_id, who=None):
     """An organiser's decision to enter a pair the app did not enter by itself (they named each other at different levels): a new medal-test
-    event for them, at the level of whoever is tested. `who` is 'a', 'b' or 'both'; by default the lower-level one."""
+    event for them, at the level of whoever is evaluated. `who` is 'a', 'b' or 'both' (both by default)."""
     p = conn.execute("SELECT * FROM programme_partnerships WHERE id = ?", (partnership_id,)).fetchone()
     if not p:
         raise ProgrammeError("That pair does not exist.")
     a, b = _entry(conn, p["entry_a"]), _entry(conn, p["entry_b"])
     if conn.execute("SELECT 1 FROM programme_event_entries WHERE partnership_id = ?", (partnership_id,)).fetchone():
         raise ProgrammeError("They are already entered.")
-    who = who or rules.default_evaluated(a["level"], b["level"])
-    _check_evaluated(conn, p, who)
+    who = who or "both"
+    _check_evaluated(who)
     level = (b if who == "b" else a)["level"]
     return enter_event(conn, actor, _new_medal_event(conn, p["programme_id"], level), partnership_id, who, made_by="organiser")

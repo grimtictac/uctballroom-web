@@ -715,8 +715,8 @@ edits, and every question about the whole competition needed a read model.
 **Decision.** The thing that holds a day's events is a **programme** (not "competition": the first use is medal tests, which are not one).
 Ordinary tables (migration 021), all prefixed `programme_` except the first: `programmes`, `programme_events` (what happens on the day:
 "Beginner Ballroom", "Beginner Medal Test 5"; an optional time), `programme_entries`, `programme_namings`, `programme_link_dismissals`,
-`programme_partnerships` (a pair, entry_a < entry_b), `programme_event_entries` (a couple entered in an event, with who is tested: both, or
-one while the other supports) and `programme_event_dancers` (one row per dancer per event, so the database refuses a
+`programme_partnerships` (a pair, entry_a < entry_b), `programme_event_entries` (a couple entered in an event, with who is evaluated: both, or
+one while the other is unevaluated) and `programme_event_dancers` (one row per dancer per event, so the database refuses a
 dancer in one event with two partners; a dancer can dance other events with other partners). A medal test event happens to have one couple on
 the floor; nothing enforces that.
 - Partnership status is derived, not stored: Mutual (both named each other), One-way (one did), Ended (nobody names the other, or one
@@ -727,7 +727,7 @@ the floor; nothing enforces that.
   names and near names are only suggestions a person decides.
 - Nobody confirms anything. When two entries name each other at the same level the app makes a medal-test event ("Beginner Medal Test 3", the
   next free number for the level) and enters them in it; it takes the event away again if they stop naming each other, change level or one
-  withdraws. A pair at different levels waits on the events page for a person to choose who is tested (`enter_couple`); such a decision is
+  withdraws. A pair at different levels waits on the events page for a person to choose who is evaluated (`enter_couple`); such a decision is
   never undone by the app. This is the medal-test flow: competitions will have events made first and people signing up, and may need approval.
   The word "confirmed" is not used for the time being.
 - The Google Sheet is not used for entries. The coordinator works at /admin/medals (the queue), /admin/medals/entries and /admin/medals/events
