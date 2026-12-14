@@ -9,7 +9,7 @@ from test_sheets import FakeResponse, FakeSession
 from app import signup
 from app.sheets import Sheets
 
-URL = "/test/medals/signup"
+URL = "/test/medals/signup/old"
 
 
 class FakeSheet(FakeSession):

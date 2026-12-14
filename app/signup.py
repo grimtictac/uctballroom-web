@@ -1,4 +1,4 @@
-"""The medal sign-up form (a test version at /test/medals/signup): a name and a level, appended as a row to the society's Google Sheet.
+"""The medal sign-up form (a test version at /test/medals/signup/old): a name and a level, appended as a row to the society's Google Sheet.
 
 The sheet is the only record (there is no copy in our database yet), so a submission that cannot be written is NOT thanked: the person is
 told to try again and the failure is logged without their name. Switched off unless SIGNUP_FORM_ENABLED=1; while it is off the address
@@ -101,8 +101,8 @@ def page(entry=None, errors=None, form_token=None, status=200):
                            form_token=form_token or new_form_token(), thanks=False), status
 
 
-@bp.route("/test/medals/signup", methods=["GET", "POST"])
-def medals():
+@bp.route("/test/medals/signup/old", methods=["GET", "POST"])
+def medals_old():
     if not current_app.config["SIGNUP_FORM_ENABLED"]:
         abort(404)
     if request.method == "GET":
@@ -130,4 +130,4 @@ def medals():
         log.error("Sign-up could not be written to the sheet: %s", e)
         return page(entry, {"form": "Sorry, we couldn't save that. Please try again in a minute."}, request.form.get("form_token"), 503)
     log.info("Sign-up written to the sheet (level %s)", entry["level"])
-    return redirect(url_for("signup.medals", thanks=1))  # a refresh must not submit it again
+    return redirect(url_for("signup.medals_old", thanks=1))  # a refresh must not submit it again
