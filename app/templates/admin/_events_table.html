@@ -1,4 +1,4 @@
-<div class="audit-scroll"><table class="audit-table">
+<table class="audit-table sticky-head">
   <colgroup><col style="width:8%"><col style="width:20%"><col><col style="width:12%"><col style="width:16%"><col style="width:7%"></colgroup>
   <thead><tr><th>Time</th><th>Event</th><th>Couple</th><th>Level</th><th>Evaluated</th><th>Actions</th></tr></thead><tbody>
   {% for e in events %}
@@ -6,4 +6,4 @@
     <td>{% for c in e.couples %}<div>{{ c.a }} &amp; {{ c.b }}{% for w in c.warnings %} <small class="flag">{{ w }}</small>{% endfor %}{% if c.a_level != c.b_level %} <small class="muted">({{ c.a_level }} / {{ c.b_level }})</small>{% endif %}</div>{% else %}<span class="muted">no couple</span>{% endfor %}</td>
     <td>{{ e.level }}</td><td>{% for c in e.couples %}<div>{{ c.evaluated_label }}</div>{% endfor %}</td>
     <td><a class="btn btn--small" href="{{ url_for('admin.medals_event_page', event_id=e.id) }}"{% if drawer %} hx-get="{{ url_for('admin.medals_event_page', event_id=e.id) }}" hx-target="#edit-drawer-body" hx-swap="innerHTML" hx-push-url="false"{% endif %}>Edit</a></td></tr>
-  {% else %}<tr><td colspan="6" class="muted">No events yet. They appear when two people name each other at the same level.</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<tr><td colspan="6" class="muted">No events yet. They appear when two people name each other at the same level.</td></tr>{% endfor %}</tbody></table>
