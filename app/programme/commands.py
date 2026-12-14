@@ -281,8 +281,12 @@ def enter_event(conn, actor, event_id, partnership_id, who=None, made_by="organi
             conn.execute("INSERT INTO programme_event_dancers (event_id, entry_id, event_entry_id) VALUES (?, ?, ?)", (event_id, e, couple_id))
         except sqlite3.IntegrityError:  # the database's own rule, behind the check above
             raise ProgrammeError(f"{_name(conn, e)} is already in {event['name']} with someone.") from None
-    record_action(conn, "programme.couple_entered", user_id=actor, target=("event", event_id), event=event["name"], member=_name(conn, a["id"]),
-                  partner=_name(conn, b["id"]), evaluated=who)
+    if made_by == "system":  # the app did it: they named each other
+        record_action(conn, "programme.couple_confirmed", user_id=actor, target=("event", event_id), event=event["name"], member=_name(conn, a["id"]),
+                      partner=_name(conn, b["id"]), evaluated=who)
+    else:  # a person did it: an approval
+        record_action(conn, "programme.couple_approved", user_id=actor, target=("event", event_id), event=event["name"], member=_name(conn, a["id"]),
+                      partner=_name(conn, b["id"]), evaluated=who)
     return couple_id
 
 

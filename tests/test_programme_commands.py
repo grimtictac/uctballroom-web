@@ -62,7 +62,7 @@ def test_naming_an_entry_is_one_way_and_naming_back_at_the_same_level_makes_the_
     p = partnership(conn, comp, ann, bea)
     assert p["status"] == "Mutual" and events(conn) == [("Bronze Medal Test 1", "bronze", 1)]
     assert [(c["event_name"], c["evaluated"], c["made_by"]) for c in p["couples"]] == [("Bronze Medal Test 1", "both", "system")]
-    made = [(t, d) for t, d in audit(conn) if t in ("programme.event_created", "programme.couple_entered")]
+    made = [(t, d) for t, d in audit(conn) if t in ("programme.event_created", "programme.couple_confirmed")]
     assert made[0] == ("programme.event_created", {"name": "Bronze Medal Test 1", "level": "bronze", "starts_at": None})
     assert conn.execute("SELECT user_id FROM actions WHERE type = 'programme.event_created'").fetchone()[0] is None  # the app made it, nobody confirmed
     with pytest.raises(cmd.ProgrammeError, match="already named"):
@@ -218,7 +218,7 @@ def test_a_dancer_is_in_an_event_with_one_partner_only_but_may_dance_another_eve
     with pytest.raises(cmd.ProgrammeError, match="Cy Dunn is already in Bronze Medal Test 2"):
         cmd.enter_event(conn, None, ev2, cd)
     assert conn.execute("SELECT COUNT(*) FROM programme_event_dancers").fetchone()[0] == 6
-    assert ("programme.couple_entered", {"event": "Bronze Medal Test 1", "member": "Ann Lee", "partner": "Bea Cox", "evaluated": "both"}) in audit(conn)
+    assert ("programme.couple_approved", {"event": "Bronze Medal Test 1", "member": "Ann Lee", "partner": "Bea Cox", "evaluated": "both"}) in audit(conn)
 
 
 def test_the_database_itself_refuses_a_dancer_twice_in_one_event(ctx):

@@ -134,7 +134,7 @@ def test_the_events_page_edits_an_event_and_requests_wait_for_approval_or_declin
     [mine] = query(app, "SELECT id FROM programme_event_entries WHERE made_by = 'organiser'")
     post(admin, f"/couple/{mine['id']}", do="remove")
     assert len(query(app, "SELECT id FROM programme_events")) == 1  # the event the person made goes with its only couple
-    assert {"programme.event_created", "programme.couple_entered", "programme.evaluated_changed", "programme.event_changed", "programme.couple_removed",
+    assert {"programme.event_created", "programme.couple_confirmed", "programme.couple_approved", "programme.evaluated_changed", "programme.event_changed", "programme.couple_removed",
             "programme.event_removed"} <= set(audit(app))
 
 
