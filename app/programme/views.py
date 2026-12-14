@@ -139,9 +139,13 @@ def medals():
 LEVEL_ORDER = {slug: i for i, (slug, _) in enumerate(LEVELS)}
 YES_NO = ("available", "looking", "confirmed", "approval")  # the yes/no columns, each a filter too
 _flag = lambda r, k: bool(r["approvals"]) if k == "approval" else r[k]
+def _yes_first(k):
+    return lambda r: (not _flag(r, k), r["name"].casefold())
+
+
 SORT_KEYS = {"name": lambda r: r["name"].casefold(), "level": lambda r: (LEVEL_ORDER.get(r["entry"]["level"], 99), r["name"].casefold()),
              "role": lambda r: (r["role"], r["name"].casefold()),
-             **{k: (lambda k: lambda r: (not _flag(r, k), r["name"].casefold()))(k) for k in YES_NO}}  # "yes" first
+             **{k: _yes_first(k) for k in YES_NO}}
 
 
 @bp.get("/admin/medals/entries")
