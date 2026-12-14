@@ -13,7 +13,7 @@
   <input type="search" name="q" value="{{ f.q }}" placeholder="Search names" autocomplete="off" aria-label="Search names">
   <select name="level" aria-label="Level"><option value="">Any level</option>{% for slug, label in levels %}<option value="{{ slug }}"{% if f.level == slug %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
   <select name="role" aria-label="Role"><option value="">Any role</option>{% for slug, label in roles %}<option value="{{ slug }}"{% if f.role == slug %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-  {% for k, label in (("available", "Available"), ("looking", "Looking"), ("confirmed", "Confirmed"), ("approval", "Approval")) %}
+  {% for k, label in (("available", "Available"), ("looking", "Looking"), ("confirmed", "Confirmed"), ("approval", "Approval"), ("partner", "Lists someone"), ("listedby", "Listed by someone")) %}
   <select name="{{ k }}" aria-label="{{ label }}"><option value="">{{ label }}: any</option><option value="1"{% if f[k] == "1" %} selected{% endif %}>{{ label }}: yes</option><option value="0"{% if f[k] == "0" %} selected{% endif %}>{{ label }}: no</option></select>
   {% endfor %}
   <label><input type="checkbox" name="withdrawn" value="1"{% if f.withdrawn %} checked{% endif %}> Show withdrawn</label>

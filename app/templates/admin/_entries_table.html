@@ -10,26 +10,29 @@
         {% elif p.inbound %}<span class="info cut" title="{% for label, id in p.also %}{{ label }}{{ ', ' if not loop.last }}{% endfor %}">{{ p.detail }} ⓘ</span>
         {% else %}<span class="info cut">{% if p.also %}also has {% for label, id in p.also %}{% if id %}<a class="jump" href="#entry-{{ id }}">{{ label }}</a>{% else %}{{ label }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}{% else %}{{ p.detail }}{% endif %} ⓘ</span>{% endif %}</li>{% endmacro %}
 <table class="audit-table entries-table sticky-head">
-  <colgroup><col data-col="name" style="width:17%"><col data-col="level" style="width:9%"><col data-col="role" style="width:7%"><col data-col="partner" style="width:28%"><col data-col="available" style="width:7%"><col data-col="looking" style="width:7%"><col data-col="confirmed" style="width:8%"><col data-col="approval" style="width:8%"><col data-col="actions" style="width:9%"></colgroup>
-  <thead><tr>{{ th("name", "Name") }}{{ th("level", "Level") }}{{ th("role", "Role") }}<th data-col="partner">Partner</th>{{ th("available", "Available") }}{{ th("looking", "Looking") }}{{ th("confirmed", "Confirmed") }}{{ th("approval", "Approval") }}<th data-col="actions">Actions</th></tr></thead><tbody>
+  <colgroup><col data-col="name" style="width:14%"><col data-col="level" style="width:8%"><col data-col="role" style="width:6%"><col data-col="partner" style="width:19%"><col data-col="listedby" style="width:16%"><col data-col="available" style="width:7%"><col data-col="looking" style="width:7%"><col data-col="confirmed" style="width:8%"><col data-col="approval" style="width:7%"><col data-col="actions" style="width:8%"></colgroup>
+  <thead><tr>{{ th("name", "Name") }}{{ th("level", "Level") }}{{ th("role", "Role") }}{{ th("partner", "Lists") }}{{ th("listedby", "Listed by") }}{{ th("available", "Available") }}{{ th("looking", "Looking") }}{{ th("confirmed", "Confirmed") }}{{ th("approval", "Approval") }}<th data-col="actions">Actions</th></tr></thead><tbody>
   {% for r in rows %}
   <tr id="entry-{{ r.entry.id }}"{% if r.entry.withdrawn %} class="muted"{% endif %}>
     <td data-col="name"><button type="button" class="row-toggle" aria-expanded="{{ 'true' if r.approvals else 'false' }}" aria-controls="panel-{{ r.entry.id }}" data-open-by-default="{{ 1 if r.approvals else 0 }}" aria-label="Show the details of {{ r.name }}">{{ '▾' if r.approvals else '▸' }}</button> {{ r.name }}{% if r.entry.withdrawn %} <small>(withdrawn)</small>{% endif %}</td>
     <td data-col="level">{{ r.level }}</td><td data-col="role">{{ r.role }}</td>
-    <td data-col="partner"><div class="line"><span class="cut">{% set own = r.partners | rejectattr('inbound') | list %}{% for p in own %}<span class="dot dot--{{ p.state }}" title="{{ states[p.state] }}"></span>{% if p.other %}<a class="jump" href="#entry-{{ p.other }}">{{ p.label }}</a>{% else %}{{ p.label }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}{% set n = (r.partners | selectattr('inbound') | list | length) %}{% if n %}<span class="muted"> +{{ n }} also listed</span>{% endif %}</span></div></td>
+    <td data-col="partner"><div class="line"><span class="cut">{% for p in r.own %}<span class="dot dot--{{ p.state }}" title="{{ states[p.state] }}"></span>{% if p.other %}<a class="jump" href="#entry-{{ p.other }}">{{ p.label }}</a>{% else %}{{ p.label }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}</span></div></td>
+    <td data-col="listedby"><div class="line"><span class="cut">{% for p in r.inbound %}<span class="dot dot--{{ p.state }}" title="{{ states[p.state] }}"></span><a class="jump" href="#entry-{{ p.other }}">{{ p.label }}</a>{{ ', ' if not loop.last }}{% endfor %}</span></div></td>
+
 
 
     <td data-col="available" class="icon-cell">{{ '✋' if r.available }}</td><td data-col="looking" class="icon-cell">{{ '👀' if r.looking }}</td><td data-col="confirmed" class="icon-cell">{{ '✅' if r.confirmed }}</td>
     <td data-col="approval" class="icon-cell">{% if r.approvals %}<span class="badge" title="{{ r.approvals | length }} waiting for approval">{{ r.approvals | length }}</span>{% endif %}</td>
     <td data-col="actions"><a class="btn btn--small" href="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}"{% if drawer %} hx-get="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}" hx-target="#edit-drawer-body" hx-swap="innerHTML" hx-push-url="false"{% endif %}>Edit</a></td></tr>
-  <tr class="detail-row" id="panel-{{ r.entry.id }}"{% if not r.approvals %} hidden{% endif %}><td colspan="9">
-    {% set own = r.partners | rejectattr('inbound') | list %}{% set others = r.partners | selectattr('inbound') | list %}
-    {% if r.partners %}{% if own %}<h4 class="panel-head">{{ r.name }}'s partners</h4><ul class="panel-list">{% for p in own %}
-      {{ item(p, r, states) }}{% endfor %}</ul>{% endif %}
-    {% if others %}<h4 class="panel-head">Also listed {{ r.name }}</h4><ul class="panel-list">{% for p in others %}
-      {{ item(p, r, states) }}{% endfor %}</ul>{% endif %}
+  <tr class="detail-row" id="panel-{{ r.entry.id }}"{% if not r.approvals %} hidden{% endif %}><td colspan="10">
+    {% if r.partners %}<div class="panel-cols">
+      <section><h4 class="panel-head">{{ r.name }}'s partners</h4>{% if r.own %}<ul class="panel-list">{% for p in r.own %}
+        {{ item(p, r, states) }}{% endfor %}</ul>{% else %}<p class="muted">Nobody listed.</p>{% endif %}</section>
+      <section><h4 class="panel-head">Also listed {{ r.name }}</h4>{% if r.inbound %}<ul class="panel-list">{% for p in r.inbound %}
+        {{ item(p, r, states) }}{% endfor %}</ul>{% else %}<p class="muted">Nobody else.</p>{% endif %}</section>
+    </div>
     {% else %}<p class="muted">{% if r.entry.withdrawn %}Withdrawn.{% else %}No partner named yet.{% endif %}</p>{% endif %}
     {% if r.available %}<p>✋ Available to partner.</p>{% endif %}
   </td></tr>
-  {% else %}<tr><td colspan="9" class="muted">{% if total %}No entries match.{% else %}Nobody is entered yet.{% endif %}</td></tr>{% endfor %}</tbody></table>
+  {% else %}<tr><td colspan="10" class="muted">{% if total %}No entries match.{% else %}Nobody is entered yet.{% endif %}</td></tr>{% endfor %}</tbody></table>
 <p class="muted">{% if rows | length == total %}{{ total }} entries{% else %}Showing {{ rows | length }} of {{ total }} entries{% endif %}.</p>

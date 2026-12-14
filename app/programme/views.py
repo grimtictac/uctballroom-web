@@ -147,7 +147,7 @@ def build(conn):
                           else "unmatched" if not m["linked"] else "info")
         rows.append({"entry": e, "name": name(e["id"]), "level": LEVEL_LABEL.get(e["level"], e["level"]),
                      "role": ROLE_LABEL.get(users[e["user_id"]]["role"], "") if e["user_id"] in users else "",
-                     "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine,
+                     "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine, "own": [m for m in mine if not m["inbound"]], "inbound": [m for m in mine if m["inbound"]],
                      "available": bool(e["available"]) and not e["withdrawn"], "confirmed": confirmed, "events": list(dict.fromkeys(ev for m in mine for ev in m["events"])),
                      "looking": not e["withdrawn"] and not confirmed and not has_named,
                      "approvals": approvals, "reason": "; ".join(dict.fromkeys(_reason(r, name) for r in approvals))})
@@ -178,8 +178,8 @@ def medals():
 
 
 LEVEL_ORDER = {slug: i for i, (slug, _) in enumerate(LEVELS)}
-YES_NO = ("available", "looking", "confirmed", "approval")  # the yes/no columns, each a filter too
-_flag = lambda r, k: bool(r["approvals"]) if k == "approval" else r[k]
+YES_NO = ("available", "looking", "confirmed", "approval", "partner", "listedby")  # the yes/no columns, each a filter too
+_flag = lambda r, k: {"approval": bool(r["approvals"]), "partner": bool(r["own"]), "listedby": bool(r["inbound"])}.get(k) if k in ("approval", "partner", "listedby") else r[k]
 def _yes_first(k):
     return lambda r: (not _flag(r, k), r["name"].casefold())
 

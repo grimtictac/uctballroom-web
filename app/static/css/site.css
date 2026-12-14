@@ -776,3 +776,6 @@ p { margin: 0 0 1em; }
 .info { color: var(--muted); }
 .unmatched { color: #e8757d; font-weight: 600; }
 .panel-head { margin: .5rem 0 .25rem; font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.panel-cols { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 2rem; }
+.panel-cols .panel-head:first-child { margin-top: 0; }
+@media (max-width: 800px) { .panel-cols { grid-template-columns: 1fr; } }

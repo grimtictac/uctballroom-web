@@ -301,7 +301,7 @@ def test_every_table_cell_carries_its_column_key_in_the_same_order_so_the_browse
     head = html[html.index("<thead>"):html.index("</thead>")]
     body = html[html.index("<tbody>"):html.index("</tbody>")]
     cols = html[html.index("<colgroup>"):html.index("</colgroup>")]
-    assert len(keys(head)) == 9 and keys(head) == keys(body) == keys(cols)
+    assert len(keys(head)) == 10 and keys(head) == keys(body) == keys(cols)
     assert 'id="columns-list"' in html
 
 
@@ -375,8 +375,12 @@ def test_the_details_split_the_partners_a_person_listed_from_the_people_who_list
     post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Kim Park"])
     html = admin.get(URL + "/entries").text
     ann = html.split(f'id="panel-{ids["Ann Lee"]}"')[1].split("</tr>")[0]
-    assert "Also listed Ann Lee" in ann and "Ann Lee's partners" not in ann  # she listed nobody, so there is no group of her own
+    assert "Also listed Ann Lee" in ann and "Nobody listed." in ann  # she listed nobody: her own side says so
     assert "has Ann Lee, +1 other" in plain(ann)  # Jon has her and one other
     jon = html.split(f'id="panel-{ids["Jon Smith"]}"')[1].split("</tr>")[0]
-    assert "Jon Smith's partners" in jon and "Also listed" not in jon
-    assert "+1 also listed" in plain(html.split(f'id="entry-{ids["Ann Lee"]}"')[1].split("</tr>")[0])
+    assert "Jon Smith's partners" in jon and "Nobody else." in jon
+    ann_row = html.split(f'id="entry-{ids["Ann Lee"]}"')[1].split("</tr>")[0]
+    assert 'data-col="listedby"' in ann_row and "Jon Smith" in ann_row.split('data-col="listedby"')[1].split("</td>")[0]  # the Listed by column
+    assert names_in(admin.get(URL + "/entries?listedby=1").text) == ["Ann Lee", "Kim Park"] and names_in(admin.get(URL + "/entries?listedby=0").text) == ["Jon Smith"]
+    assert names_in(admin.get(URL + "/entries?partner=1").text) == ["Jon Smith"]
+    assert names_in(admin.get(URL + "/entries?sort=listedby").text)[:2] == ["Ann Lee", "Kim Park"]  # those listed by someone first
