@@ -20,6 +20,8 @@ from . import commands as cmd
 from . import matching, queries, rules
 
 LEVEL_LABEL, ROLE_LABEL = dict(LEVELS), dict(ROLES)
+PARTNER_STATES = {"confirmed": "In an event together", "approval": "Waiting for approval", "unmatched": "A typed name nobody has matched yet",
+                  "info": "One-way, nothing to approve", "withdrawn": "Withdrawn"}
 SHOWN_ACTIONS = 150
 
 
@@ -137,12 +139,16 @@ def build(conn):
         for m in mine:  # a partner who is waiting for approval carries the request, so the table can put the buttons next to their name
             m["approval"] = next((r for r in approvals if m["other"] in (r["a"], r["b"])), None)
             m["reason"] = _line_reason(m["approval"], e["id"], m["other"], name, doing, level) if m["approval"] else ""
+            # What kind of partner this is: confirmed (in an event together), approval (waiting for a person), unmatched (a typed name nobody
+            # has matched), withdrawn, or info (one-way and nothing to approve: nothing to do).
+            m["state"] = ("confirmed" if m["events"] else "withdrawn" if m["detail"] == "withdrawn" else "approval" if m["approval"]
+                          else "unmatched" if not m["linked"] else "info")
         rows.append({"entry": e, "name": name(e["id"]), "level": LEVEL_LABEL.get(e["level"], e["level"]),
                      "role": ROLE_LABEL.get(users[e["user_id"]]["role"], "") if e["user_id"] in users else "",
                      "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine,
                      "available": bool(e["available"]) and not e["withdrawn"], "confirmed": confirmed, "events": list(dict.fromkeys(ev for m in mine for ev in m["events"])),
                      "looking": not e["withdrawn"] and not confirmed and not has_named,
-                     "approvals": approvals, "attention": sum(1 for m in mine if m["flag"] and not m["events"] and m["detail"] != "needs approval"), "reason": "; ".join(dict.fromkeys(_reason(r, name) for r in approvals))})
+                     "approvals": approvals, "reason": "; ".join(dict.fromkeys(_reason(r, name) for r in approvals))})
 
     queue = []
     dismissed = queries.dismissed(conn, cid)
@@ -160,7 +166,7 @@ def build(conn):
                       "text": describe(json.loads(r["detail"]) if r["detail"] else None)})
     entered = {e["user_id"] for e in live}
     return {"programme": comp, "rows": rows, "queue": queue, "audit": audit, "live": live,
-            "names": {e["id"]: name(e["id"]) for e in entry_rows}, "levels": LEVELS,
+            "names": {e["id"]: name(e["id"]) for e in entry_rows}, "levels": LEVELS, "states": PARTNER_STATES,
             "not_entered": sorted(((u["id"], u["full_name"]) for u in users.values() if u["id"] not in entered and u["full_name"]), key=lambda x: x[1].casefold())}
 
 

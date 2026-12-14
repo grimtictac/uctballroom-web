@@ -14,7 +14,7 @@
   <p>Sign-ups are <strong>{{ 'open' if signup_open else 'closed' }}</strong> at <code>/test/medals/signup</code>.
     <button class="btn" type="submit" name="open" value="{{ '0' if signup_open else '1' }}">{{ 'Close sign-ups' if signup_open else 'Open sign-ups' }}</button></p></form>
 
-<h2>Partner names waiting to be matched ({{ queue | length }})</h2>
+<h2 id="queue">Partner names waiting to be matched ({{ queue | length }})</h2>
 {% if queue %}
 <div class="audit-scroll"><table class="audit-table">
   <thead><tr><th>Named by</th><th>They typed</th><th>Waiting since</th><th>Could be</th></tr></thead><tbody>

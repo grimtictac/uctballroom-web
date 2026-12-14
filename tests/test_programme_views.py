@@ -323,7 +323,7 @@ def test_a_partner_who_also_has_someone_else_says_so_with_a_link_and_a_warning_a
     post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
     post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Kim Park"])
     html = admin.get(URL + "/entries").text
-    assert f'also has <a class="jump" href="#entry-{ids["Kim Park"]}">Kim Park</a> ⚠' in html  # on Ann's row: Jon also has Kim, a link
+    assert f'also has <a class="jump" href="#entry-{ids["Kim Park"]}">Kim Park</a> ⓘ' in html  # on Ann's row: Jon also has Kim, a link
     assert html.count('class="panel-item"') >= 4  # a line per partner in each person's details panel
 
 
@@ -335,7 +335,7 @@ def test_the_reason_names_who_is_already_in_which_event_and_with_whom(app, admin
         post(admin, "/partner", entry_id=ids[a], target=ids[b])
     text = plain(admin.get(URL + "/entries").text)
     assert "Jon Smith is already doing Bronze Medal Test 1 with Ann Lee" in text and "Jon Smith (Bronze) and Kim Park (Silver) are at different levels" in text
-    assert "⚠ ⚠" not in text and "⚠ also" not in text  # the warning is at the end of the line only
+    assert "⚠" not in text
 
 
 def test_a_details_row_starts_closed_unless_something_waits_for_approval_and_the_row_counts_what_needs_a_look(app, admin, people):
@@ -351,4 +351,17 @@ def test_a_details_row_starts_closed_unless_something_waits_for_approval_and_the
     assert f'id="panel-{ids["Jon Smith"]}" hidden>' in html  # nothing to approve: closed
     assert f'id="panel-{ids["Ann Lee"]}">' in html and f'id="panel-{ids["Kim Park"]}">' in html  # a request waits: open
     assert '<span class="badge"' in html and "✋ Available to partner." in html
-    assert 'class="flag flag--end attention"' in html and "⚠ 1" in plain(html)  # Jon's typed name is unmatched
+    assert 'dot dot--unmatched' in html and 'dot dot--approval' in html and 'dot dot--info' not in html.split(f'id="entry-{ids["Jon Smith"]}"')[1].split("</tr>")[0]
+    assert "⚠" not in plain(html)  # warnings are gone: each partner has a status dot instead
+
+
+def test_each_partner_has_a_status_dot_and_only_things_to_act_on_are_not_grey(app, admin, people):
+    for who in ("ann", "jon", "kim"):
+        enter(admin, people[who])
+    ids = entry_ids(app)
+    post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])  # one-way, Jon is not available: nothing to do
+    post(admin, "/partner", entry_id=ids["Kim Park"], text="Zed")  # unmatched
+    html = admin.get(URL + "/entries").text
+    ann_row = html.split(f'id="entry-{ids["Ann Lee"]}"')[1].split("</tr>")[0]
+    assert "dot--info" in ann_row and "dot--approval" not in ann_row and "also has" not in ann_row.replace("has nobody", "")  # Jon has nobody: just information
+    assert "dot--unmatched" in html and "match it" in html and 'id="queue"' in admin.get(URL).text
