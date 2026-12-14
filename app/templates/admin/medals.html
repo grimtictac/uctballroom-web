@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Medal tests · UCT Ballroom{% endblock %}
+{% block page_class %} page--wide{% endblock %}
+{% from "admin/_medal_macros.html" import csrf, level_select, partner_fields with context %}
+{% block scripts %}<script src="{{ asset('js/admin-medals.js') }}" defer></script>{% endblock %}
+{% block content %}
+<h1>Medal tests</h1>
+<p class="muted">Programme <strong>{{ programme.name }}</strong>. Every change here is recorded in the <a href="{{ url_for('admin.audit', type='group:programmes') }}">audit</a>.
+  Export for the organisers: <a href="{{ url_for('admin.medals_export', what='entries') }}">entries</a> · <a href="{{ url_for('admin.medals_export', what='events') }}">events</a> (CSV).</p>
+{% if message %}<p class="{{ 'status' if ok else 'form-error' }}" role="status">{{ message }}</p>{% endif %}
+
+<h2>Entrants' sign-up form</h2>
+<form method="post" action="{{ url_for('admin.medals_signup') }}" class="period-form">{{ csrf() }}
+  <p>Sign-ups are <strong>{{ 'open' if signup_open else 'closed' }}</strong> at <code>/test/medals/signup</code>.
+    <button class="btn" type="submit" name="open" value="{{ '0' if signup_open else '1' }}">{{ 'Close sign-ups' if signup_open else 'Open sign-ups' }}</button></p></form>
+
+<h2 id="queue">Partner names waiting to be matched ({{ queue | length }})</h2>
+{% if queue %}
+<div class="audit-scroll"><table class="audit-table">
+  <thead><tr><th>Named by</th><th>They typed</th><th>Waiting since</th><th>Could be</th></tr></thead><tbody>
+  {% for q in queue %}
+  <tr><td>{{ q.namer }}</td><td>{{ q.naming.text or '—' }}{% if q.naming.identifier %}<br><small>{{ q.naming.identifier }}</small>{% endif %}</td>
+    <td>{{ q.since }}</td>
+    <td>{% for c in q.candidates %}
+      <form method="post" action="{{ url_for('admin.medals_link') }}" class="inline-form">{{ csrf() }}
+        <input type="hidden" name="naming_id" value="{{ q.naming.id }}"><input type="hidden" name="entry_id" value="{{ c.entry_id }}"><input type="hidden" name="evidence" value="{{ c.evidence }}">
+        <strong>{{ c.name }}</strong> ({{ c.level }}) · {{ c.evidence }}, {{ c.score }}%{% if c.warnings %} · <em>{{ c.warnings | join(', ') }}</em>{% endif %}
+        <button class="btn btn--small" type="submit" name="do" value="link">That is them</button>
+        <button class="btn btn--small" type="submit" name="do" value="dismiss">Not them</button></form>
+      {% else %}<span class="muted">Nobody entered matches yet.</span>{% endfor %}</td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}<p class="muted">Every named partner is matched to an entry.</p>{% endif %}
+
+<h2>Entries ({{ live | length }})</h2>
+<p class="muted"><a href="{{ url_for('admin.medals_entries') }}">Search, filter and sort the entries</a> · <a href="{{ url_for('admin.medals_events') }}">The events</a></p>
+{% include "admin/_entries_table.html" %}
+
+<h3>Enter a member</h3>
+{% if not_entered %}
+<form method="post" action="{{ url_for('admin.medals_add_entry') }}" class="period-form">{{ csrf() }}
+  <label>Member <select name="user_id">{% for id, name in not_entered %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>
+  <label>Level {{ level_select('', blank=True) }}</label><button class="btn" type="submit">Enter</button></form>
+<p class="muted">Leave the level on "Any level" to use the one on their account.</p>
+{% else %}<p class="muted">Every member with a name is entered.</p>{% endif %}
+
+<h2>What happened</h2>
+<p class="muted">The {{ audit | length }} most recent changes, newest first, South African time. The full record is in the <a href="{{ url_for('admin.audit', type='group:programmes') }}">audit</a>.</p>
+<div class="audit-scroll"><table class="audit-table">
+  <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
+  {% for a in audit %}<tr><td>{{ a.ts | sast }}</td><td>{{ a.who }}</td><td>{{ a.label }}{% if a.text %} <span class="muted">· {{ a.text }}</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="3" class="muted">Nothing yet.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

@@ -64,6 +64,24 @@ ACTION_TYPES = {
     "admin.group_named": ("Named the dancers of a group", ("group_id", "names")),
     "admin.group_removed": ("Removed a group", ("group_id",)),
     "admin.photos_deleted": ("Deleted photos", ("ids",)),
+    # medal tests and competitions (app/programme); `member` and `partner` are names, `programme` a slug
+    "programme.signup_set": ("Opened or closed the entrants' sign-up form", ("open",)),
+    "programme.entry_created": ("Entered a member in the programme", ("member", "level")),
+    "programme.entry_level_changed": ("Changed an entry's level", ("member", "level", "was")),
+    "programme.entry_available_set": ("Changed whether an entry is open to more partners", ("member", "available")),
+    "programme.entry_withdrawn": ("Withdrew an entry", ("member", "left_events")),
+    "programme.partner_named": ("Named a partner", ("member", "partner", "text", "identifier")),
+    "programme.partner_unnamed": ("Took back a named partner", ("member", "partner", "text")),
+    "programme.partner_linked": ("Linked a typed name to an entry", ("member", "partner", "by", "evidence")),
+    "programme.link_dismissed": ("Turned down a suggested match", ("member", "partner")),
+    "programme.event_created": ("Created an event", ("name", "level", "starts_at")),
+    "programme.event_changed": ("Changed an event", ("name", "level", "starts_at")),
+    "programme.event_removed": ("Removed an event that had no couples left", ("name",)),
+    "programme.couple_confirmed": ("Confirmed a couple: they named each other", ("event", "member", "partner", "evaluated")),
+    "programme.couple_approved": ("Approved a couple for an event", ("event", "member", "partner", "evaluated")),
+    "programme.couple_moved": ("Moved a couple to another event", ("event", "was", "member", "partner")),
+    "programme.evaluated_changed": ("Changed who is evaluated", ("event", "member", "partner", "evaluated")),
+    "programme.couple_removed": ("Took a couple out of an event", ("event", "member", "partner")),
 }
 
 # How the audit screen's action filter groups the actions: key -> (label, the action codes in it). Every action is in one group.
@@ -73,6 +91,7 @@ GROUPS = {
                                          "member.proof_viewed", "reminders.dismissed")),
     "likes": ("Likes", ("photo.liked", "photo.unliked")),
     "browsing": ("Browsing", tuple(a for a in ACTION_TYPES if a.startswith(USAGE_PREFIXES))),
+    "programmes": ("Programmes", tuple(a for a in ACTION_TYPES if a.startswith("programme."))),
     "admin": ("Admin actions", tuple(a for a in ACTION_TYPES if a.startswith("admin."))),
 }
 

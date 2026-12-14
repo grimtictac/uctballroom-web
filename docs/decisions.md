@@ -704,3 +704,40 @@ Medal Test 5").
 `ACTION_TYPES` (was `ACTIONS`). `record_event` is `record_action`. The audit screen's filter is `?type=`, and the journal line's key is
 `"type"` (so `journalctl -u uctballroom | grep '"type"'`). Migration 020 renames in place and keeps every row. Unchanged: the screen is
 still called Audit, and the logger name `app.audit.event`.
+
+## 2026-12-13 · Programmes (medal tests now, competitions later): ordinary tables and an audit
+
+**Context.** The medal test needs entries (members signed up at a level), partners named by the entrants (a name or an entry, several for a
+lead), partnerships between entries that name each other, and a way to place couples in the events of the day. The same shape serves competitions and intervarsity later. An event-sourced version (an append-only log, state calculated by replaying it,
+a Google Sheet written from it) was built and parked on the branch `parked-medal-event-sourcing`: most of its code served the sheet and hand
+edits, and every question about the whole competition needed a read model.
+
+**Decision.** The thing that holds a day's events is a **programme** (not "competition": the first use is medal tests, which are not one).
+Ordinary tables (migration 021), all prefixed `programme_` except the first: `programmes`, `programme_events` (what happens on the day:
+"Beginner Ballroom", "Beginner Medal Test 5"; an optional time), `programme_entries`, `programme_namings`, `programme_link_dismissals`,
+`programme_partnerships` (a pair, entry_a < entry_b), `programme_event_entries` (a couple entered in an event, with who is evaluated: both, or
+one while the other is unevaluated) and `programme_event_dancers` (one row per dancer per event, so the database refuses a
+dancer in one event with two partners; a dancer can dance other events with other partners). A medal test event happens to have one couple on
+the floor; nothing enforces that.
+- Partnership status is derived, not stored: Mutual (both named each other), One-way (one did), Ended (nobody names the other, or one
+  withdrew). A partnership is not a couple: a couple is only ever a pair entered in an event.
+- Every command (app/programme/commands.py) changes the rows and records an audit action (`programme.*`, in `actions`, never deleted) in the same
+  transaction, so the two cannot disagree; a refused command rolls back. Hand edits to the tables in a database browser are not audited.
+- Matching is unchanged from the parked version: an identifier (student number, email, phone) that matches exactly one entry links alone;
+  names and near names are only suggestions a person decides.
+- Confirmed is a state and Approve the only action; nobody ever "confirms". A couple is **Confirmed** when it is in an event, which happens
+  one of two ways. **Automatic**: two entries name each other at the same level and neither is in an event yet, so the app makes a medal-test
+  event ("Beginner Medal Test 3", the next free number for the level) with both evaluated; it takes that event away again if they stop naming
+  each other, change level or one withdraws. **Approved**: anything else a person has to decide is a **request**: a pair who named each other
+  at different levels or when one is already in an event (both evaluated by default), or someone naming a person who is open to requests
+  (`available`) and has not named back (the one who asked is evaluated). A coordinator approves it, choosing who is evaluated, or declines a
+  one-way request, which takes the asker's name back. The app never undoes an approval. Level plays no part in who is evaluated: the person
+  who enters and asks for a partner is evaluated, the other is unevaluated. The audit says which way a couple was made (`couple_confirmed` by
+  the app, `couple_approved` by a person). Entry statuses: Looking (nobody named), Pending (named, nothing settled), Confirmed (in an event),
+  Withdrawn. Competitions will have events made first and people signing up, and may need approval; medal tests may too, because of levels.
+  The flow is drawn in docs/programme-flow.puml.
+- The Google Sheet is not used for entries. The coordinator works at /admin/medals (the queue), /admin/medals/entries and /admin/medals/events
+  (an Edit drawer for each) and can download CSV of entries and events.
+  The earlier public test form (/test/medals/signup) still writes to its sheet and is unrelated.
+- Not built (later): entrants entering themselves, role logins for the chair and the coordinator, level filtering and the intervarsity rules
+  (the rules hook is `app/programme/rules.py`), and any scheduling logic on top of the optional time.

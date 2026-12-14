@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Medal test sign-up · UCT Ballroom{% endblock %}
+{% block content %}
+<h1>Medal test sign-up</h1>
+{% if state == "closed" %}
+<p>Sign-ups are closed at the moment.</p>
+{% elif state == "sent" %}
+<p class="status" role="status">Thanks! We've emailed you a link to your own entry page. Check your inbox (and your spam folder).</p>
+{% elif state == "withdrawn" %}
+<p>{{ user.full_name }}, you are not entered. <a href="{{ url_for('entry.form') }}">Sign up again</a></p>
+{% elif state == "mine" %}
+<h2>{{ user.full_name }}</h2>
+<p>Level: <strong>{{ level }}</strong></p>
+<p>Your partner{{ 's' if partners|length > 1 }}:
+  {% if partners %}{% for p in partners %}<strong>{{ p.label }}</strong>{{ ', ' if not loop.last }}{% endfor %}{% else %}<span class="muted">nobody named yet</span>{% endif %}</p>
+{% if events %}<p>Entered in: <strong>{{ events | join(', ') }}</strong></p>{% endif %}
+{% if message %}<p class="status" role="status">{{ message }}</p>{% endif %}
+<form class="form" method="post" action="{{ url_for('entry.act', token=token) }}">
+  <input type="hidden" name="do" value="available">
+  <label><input type="checkbox" name="available" value="1"{% if entry.available %} checked{% endif %}> I'm available to partner</label>
+  <button class="btn" type="submit">Save</button>
+</form>
+<h3>{{ 'Change your partner' if partners else 'Name a partner' }}</h3>
+<form class="form" method="post" action="{{ url_for('entry.act', token=token) }}">
+  <input type="hidden" name="do" value="partner">
+  <div class="field"><label for="partner_entry">Choose from those signed up</label>
+    <select id="partner_entry" name="partner_entry"><option value="">Not listed</option>
+      {% for id, label in entrants %}<option value="{{ id }}">{{ label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="partner_text">Or type their name</label><input id="partner_text" name="partner_text" maxlength="100"></div>
+  <button class="btn btn-primary" type="submit">Save partner</button>
+</form>
+{% if partners %}<form method="post" action="{{ url_for('entry.act', token=token) }}"><input type="hidden" name="do" value="remove"><button class="btn" type="submit">Take my partner off</button></form>{% endif %}
+<h3>Withdraw</h3>
+<form method="post" action="{{ url_for('entry.act', token=token) }}"><input type="hidden" name="do" value="withdraw"><button class="btn" type="submit">Withdraw from the medal test</button></form>
+{% else %}
+<form class="form" method="post" action="{{ url_for('entry.form') }}" novalidate>
+  <input type="hidden" name="form_token" value="{{ form_token }}">
+  <div class="hp" aria-hidden="true">
+    <label for="website">Leave this empty</label>
+    <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+  </div>
+  {% if errors.get('form') %}<p class="form-error" role="alert">{{ errors['form'] }}</p>{% endif %}
+  {% macro err(name) %}{% if errors.get(name) %}<p class="form-error" role="alert">{{ errors[name] }}</p>{% endif %}{% endmacro %}
+  <div class="field"><label for="name">Name</label>
+    <input id="name" name="name" value="{{ v.get('name', '') }}" autocomplete="name" maxlength="100" required>{{ err('name') }}</div>
+  <div class="field"><label for="email">Email</label>
+    <input id="email" name="email" type="email" value="{{ v.get('email', '') }}" autocomplete="email" required>{{ err('email') }}</div>
+  <div class="field"><label for="phone">Phone</label>
+    <input id="phone" name="phone" type="tel" value="{{ v.get('phone', '') }}" autocomplete="tel" required>{{ err('phone') }}</div>
+  <div class="field"><label for="level">Level</label>
+    <select id="level" name="level" required><option value="">Choose your level</option>
+      {% for slug, label in levels %}<option value="{{ slug }}"{% if v.get('level') == slug %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{{ err('level') }}</div>
+  <div class="field"><label for="role">Role</label>
+    <select id="role" name="role" required><option value="">Lead, follow or both</option>
+      {% for slug, label in roles %}<option value="{{ slug }}"{% if v.get('role') == slug %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{{ err('role') }}</div>
+  <div class="field"><label for="partner_entry">Your partner</label>
+    <select id="partner_entry" name="partner_entry"><option value="">Not decided / not listed</option>
+      {% for id, label in entrants %}<option value="{{ id }}"{% if v.get('partner_entry') == id %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="partner_text">Or type their name</label>
+    <input id="partner_text" name="partner_text" value="{{ v.get('partner_text', '') }}" maxlength="100"></div>
+  <div class="field"><label><input type="checkbox" name="available" value="1"{% if v.get('available') %} checked{% endif %}> I'm available to partner (others may ask to dance with me)</label></div>
+  <button class="btn btn-primary" type="submit">Sign up</button>
+</form>
+{% endif %}
+{% endblock %}

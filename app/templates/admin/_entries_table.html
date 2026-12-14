@@ -1,0 +1,57 @@
+{% from "admin/_medal_macros.html" import csrf, icon with context %}
+{# A column heading: its label, a sort button and (on the entries page) a filter button that opens a small menu. The filter controls belong to the
+   form #filters above the table (form="filters"), and admin-medals.js submits it when one changes. #}
+{% macro sort_button(key, label) %}<a class="th-btn{{ ' is-active' if sort_key == key }}" href="{{ sort_links[key] }}" hx-get="{{ sort_links[key] }}" hx-target="#entries-area" hx-push-url="true" aria-label="Sort by {{ label }}" title="Sort by {{ label }}">{{ icon('chevrons-up-down' if sort_key != key else ('arrow-down' if sort_dir == 'desc' else 'arrow-up')) }}</a>{% endmacro %}
+{% macro filter_button(key, label) %}{% set active = (f[key] if key in f else false) or (key == 'partner' and issues) %}{% if key in ('level', 'role', 'available', 'looking', 'confirmed', 'approval', 'partner', 'listedby') %}
+  <details class="th-filter" data-key="{{ key }}"><summary class="th-btn{{ ' is-active' if active }}" aria-label="Filter by {{ label }}" title="Filter by {{ label }}">{{ icon('funnel') }}</summary><div class="panel">
+    {% if key == 'level' %}<select name="level" form="filters" aria-label="Level"><option value="">Any level</option>{% for slug, text in levels %}<option value="{{ slug }}"{% if f.level == slug %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+    {% elif key == 'role' %}<select name="role" form="filters" aria-label="Role"><option value="">Any role</option>{% for slug, text in roles %}<option value="{{ slug }}"{% if f.role == slug %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+    {% else %}<select name="{{ key }}" form="filters" aria-label="{{ label }}"><option value="">Any</option><option value="1"{% if f[key] == "1" %} selected{% endif %}>Yes</option><option value="0"{% if f[key] == "0" %} selected{% endif %}>No</option></select>{% endif %}
+    {% if key == 'partner' %}<fieldset class="th-issues"><legend>Has a partner with this issue</legend>{% for k, text in issue_choices.items() %}<label><input type="checkbox" name="issue" value="{{ k }}" form="filters"{% if k in issues %} checked{% endif %}> {{ text }}</label>{% endfor %}</fieldset>{% endif %}
+  </div></details>{% endif %}{% endmacro %}
+{% macro th(key, label) %}<th data-col="{{ key }}"{% if sort_links %} aria-sort="{{ ('descending' if sort_dir == 'desc' else 'ascending') if sort_key == key else 'none' }}"{% endif %}><div class="th-wrap"><span class="th-label">{{ label }}</span>{% if sort_links %}{{ sort_button(key, label) }}{{ filter_button(key, label) }}{% endif %}</div></th>{% endmacro %}
+{% set reason_icon = {'asked': 'user-plus', 'levels': 'arrow-up-down', 'busy': 'lock', 'mutual': 'info'} %}
+{# The icons that say what is going on with a partner, for the table row (each has its sentence as a tooltip). #}
+{% macro marks(p, r) %}{% if p.state == 'confirmed' %}{{ icon('circle-check', 'In ' ~ (p.events | join(', '))) }}
+  {%- elif p.state == 'approval' %}{% for code, text in p.reasons %}{{ icon(reason_icon[code], text) }}{% endfor %}
+  {%- elif p.state == 'unmatched' %}<a href="{{ url_for('admin.medals') }}#queue" class="ic-link">{{ icon('circle-help', 'A typed name nobody has matched yet: open the matching queue') }}</a>
+  {%- elif p.state == 'withdrawn' %}{{ icon('ban', 'Withdrawn') }}
+  {%- elif p.inbound %}{{ icon('arrow-left', p.detail ~ ' (they listed ' ~ r.name ~ ', who did not list them back)') }}{% if p.also %}<span class="info">+{{ p.also | length }}</span>{% endif %}
+  {%- elif p.also %}{{ icon('split', 'Also has ' ~ (p.also | map(attribute=0) | join(', '))) }}
+  {%- else %}{{ icon('info', p.detail) }}{% endif %}{% endmacro %}
+{# One partner in the details under a row: the name, the approve and decline buttons, and the whole explanation in words. #}
+{% macro item(p, r) %}<li class="panel-item">{% if p.other %}<a class="jump" href="#entry-{{ p.other }}">{{ p.label }}</a>{% else %}<strong>{{ p.label }}</strong>{% endif %}{% if p.approval %}
+        <form method="post" action="{{ url_for('admin.medals_approve') }}" class="inline-form icon-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ p.approval.partnership }}"><input type="hidden" name="who" value="{{ p.approval.evaluated }}"><button class="icon-btn icon-btn--approve" type="submit" title="Approve {{ p.label }} as {{ r.name }}'s partner" aria-label="Approve {{ p.label }} as {{ r.name }}'s partner">{{ icon('check') }}</button></form>
+        {% if p.approval.kind == 'one-way' %}<form method="post" action="{{ url_for('admin.medals_decline') }}" class="inline-form icon-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ p.approval.partnership }}"><button class="icon-btn icon-btn--decline" type="submit" title="Decline {{ p.label }}: take the request back" aria-label="Decline {{ p.label }} as {{ r.name }}'s partner">{{ icon('x') }}</button></form>{% endif %}{% endif %}
+
+        <span class="txt">{% if p.state == 'confirmed' %}{{ icon('circle-check') }} <strong>{{ p.events | join(', ') }}</strong>
+        {% elif p.state == 'approval' %}{% for code, text in p.reasons %}<span class="why">{{ icon(reason_icon[code]) }} {{ text }}</span>{% endfor %}
+        {% elif p.state == 'unmatched' %}{{ icon('circle-help') }} Typed name not matched yet · <a href="{{ url_for('admin.medals') }}#queue">match it</a>
+        {% elif p.state == 'withdrawn' %}{{ icon('ban') }} Withdrawn
+        {% elif p.inbound %}{{ icon('arrow-left') }} {{ p.detail }}{% if p.also %} ({% for label, id in p.also %}{% if id %}<a class="jump" href="#entry-{{ id }}">{{ label }}</a>{% else %}{{ label }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}){% endif %}
+        {% elif p.also %}{{ icon('split') }} also has {% for label, id in p.also %}{% if id %}<a class="jump" href="#entry-{{ id }}">{{ label }}</a>{% else %}{{ label }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}
+        {% else %}{{ icon('info') }} {{ p.detail }}{% endif %}</span></li>{% endmacro %}
+<table class="audit-table entries-table sticky-head" data-columns="name,level,role,partner,listedby,available,looking,confirmed,approval,actions">
+  <colgroup><col data-col="name" style="width:14%"><col data-col="level" style="width:8%"><col data-col="role" style="width:6%"><col data-col="partner" style="width:19%"><col data-col="listedby" style="width:16%"><col data-col="available" style="width:7%"><col data-col="looking" style="width:7%"><col data-col="confirmed" style="width:8%"><col data-col="approval" style="width:7%"><col data-col="actions" style="width:8%"></colgroup>
+  <thead><tr>{{ th("name", "Name") }}{{ th("level", "Level") }}{{ th("role", "Role") }}{{ th("partner", "Lists") }}{{ th("listedby", "Listed by") }}{{ th("available", "Available") }}{{ th("looking", "Looking") }}{{ th("confirmed", "Confirmed") }}{{ th("approval", "Approval") }}<th data-col="actions"><div class="th-wrap"><span class="th-label">Actions</span></div></th></tr></thead><tbody>
+  {% for r in rows %}
+  <tr id="entry-{{ r.entry.id }}"{% if r.entry.withdrawn %} class="muted"{% endif %}>
+    <td data-col="name"><button type="button" class="row-toggle" aria-expanded="{{ 'true' if r.approvals else 'false' }}" aria-controls="panel-{{ r.entry.id }}" data-open-by-default="{{ 1 if r.approvals else 0 }}" aria-label="Show the details of {{ r.name }}">{{ '▾' if r.approvals else '▸' }}</button> {{ r.name }}{% if r.entry.withdrawn %} <small>(withdrawn)</small>{% endif %}</td>
+    <td data-col="level">{{ r.level }}</td><td data-col="role">{{ r.role }}</td>
+    <td data-col="partner"><div class="line"><span class="cut">{% for p in r.own %}{% if p.other %}<a class="jump" href="#entry-{{ p.other }}">{{ p.label }}</a>{% else %}{{ p.label }}{% endif %}{{ marks(p, r) }}{{ ', ' if not loop.last }}{% endfor %}</span></div></td>
+    <td data-col="listedby"><div class="line"><span class="cut">{% for p in r.inbound %}<a class="jump" href="#entry-{{ p.other }}">{{ p.label }}</a>{{ marks(p, r) }}{{ ', ' if not loop.last }}{% endfor %}</span></div></td>
+
+
+
+    <td data-col="available" class="icon-cell">{% if r.available %}{{ icon('hand', 'Available to partner') }}{% endif %}</td><td data-col="looking" class="icon-cell">{% if r.looking %}{{ icon('eye', 'Looking for a partner') }}{% endif %}</td><td data-col="confirmed" class="icon-cell">{% if r.confirmed %}{{ icon('circle-check', 'In an event') }}{% endif %}</td>
+    <td data-col="approval" class="icon-cell">{% if r.approvals %}<span class="badge" title="{{ r.approvals | length }} waiting for approval">{{ r.approvals | length }}</span>{% endif %}</td>
+    <td data-col="actions"><a class="btn btn--small" href="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}"{% if drawer %} hx-get="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}" hx-target="#edit-drawer-body" hx-swap="innerHTML" hx-push-url="false"{% endif %}>Edit</a></td></tr>
+  <tr class="detail-row" id="panel-{{ r.entry.id }}"{% if not r.approvals %} hidden{% endif %}>
+    <td data-col="name"></td><td data-col="level"></td><td data-col="role"></td>
+    <td data-col="partner">{% if r.own %}<ul class="panel-list">{% for p in r.own %}
+      {{ item(p, r) }}{% endfor %}</ul>{% else %}<span class="muted">{% if r.entry.withdrawn %}Withdrawn.{% else %}Nobody listed.{% endif %}</span>{% endif %}</td>
+    <td data-col="listedby">{% if r.inbound %}<ul class="panel-list">{% for p in r.inbound %}
+      {{ item(p, r) }}{% endfor %}</ul>{% else %}<span class="muted">Nobody else.</span>{% endif %}</td>
+    <td data-col="available"></td><td data-col="looking"></td><td data-col="confirmed"></td><td data-col="approval"></td><td data-col="actions"></td></tr>
+  {% else %}<tr><td colspan="10" class="muted">{% if total %}No entries match.{% else %}Nobody is entered yet.{% endif %}</td></tr>{% endfor %}</tbody></table>
+<p class="muted">{% if rows | length == total %}{{ total }} entries{% else %}Showing {{ rows | length }} of {{ total }} entries{% endif %}.</p>

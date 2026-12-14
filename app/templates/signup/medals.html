@@ -4,9 +4,9 @@
 <h1>Medal Test Signup Test</h1>
 {% if thanks %}
 <p class="status" role="status">Thanks, you're signed up.</p>
-<p><a href="{{ url_for('signup.medals') }}">Sign up someone else</a></p>
+<p><a href="{{ url_for('signup.medals_old') }}">Sign up someone else</a></p>
 {% else %}
-<form class="form" method="post" action="{{ url_for('signup.medals') }}" novalidate>
+<form class="form" method="post" action="{{ url_for('signup.medals_old') }}" novalidate>
   <input type="hidden" name="form_token" value="{{ form_token }}">
   <div class="hp" aria-hidden="true">
     <label for="website">Leave this empty</label>

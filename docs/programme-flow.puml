@@ -1,0 +1,91 @@
+@startuml programme-flow
+' How an entry becomes a confirmed couple in a medal-test event (app/programme/commands.py: sync_events, enter_couple, decline_request;
+' queries.requests). Words match the screens: Looking, Pending, Confirmed, Request, Approve, Decline.
+title From entry to a confirmed couple
+
+|Entrant|
+start
+:Enters at a level;
+:Names a partner\nan entry, or a typed name\nwith an optional identifier;
+
+|The app|
+if (Does a student number, email or phone\nmatch exactly one entry?) then (yes)
+  :Links the name to that entry;
+else (no)
+  :Keeps the typed name in the queue\nwith suggestions, never linked by itself;
+  |Coordinator|
+  :Chooses That is them, or Not them;
+  note right
+    Several people can fit a first name,
+    such as two Sarahs, so a person decides.
+  end note
+endif
+
+|The app|
+if (Did the two name each other?) then (yes)
+  if (Same level, and neither is\nin an event already?) then (yes)
+    :Makes an event for them\nboth evaluated;
+    #palegreen:Confirmed;
+    stop
+  else (no)
+    #gold:Request, mutual\nwhy: different levels, or one is already in an event;
+    |Coordinator|
+    :Chooses who is evaluated\nboth, or one of them;
+    :Approves;
+    |The app|
+    :Makes an event for them;
+    #palegreen:Confirmed;
+    stop
+  endif
+else (no, one named the other)
+  if (Is the named person\nopen to requests?) then (yes)
+    #gold:Request, one-way\nthe one who asked is evaluated by default;
+    |Coordinator|
+    if (Approve or decline?) then (Approve)
+      :Chooses who is evaluated;
+      |The app|
+      :Makes an event for them;
+      #palegreen:Confirmed;
+      stop
+    else (Decline)
+      |The app|
+      :Takes the asker's name back;
+      #lightgray:Looking, or Pending if they named others;
+      stop
+    endif
+  else (no)
+    #lightgray:Pending\nnothing is made until they name back\nor a coordinator opens them to requests;
+    stop
+  endif
+endif
+@enduml
+
+@startuml programme-falling-apart
+' What happens to a confirmed couple when things change (commands.sync_events).
+title When a confirmed couple stops qualifying
+
+start
+:A name is taken back, a level changes,\nor someone withdraws;
+if (Do they still name each other\nat the same level, both still in?) then (yes)
+  :Nothing changes;
+  stop
+else (no)
+  if (Was the couple made by the app?) then (yes)
+    :The couple is taken out of the event;
+    if (Is anyone left in the event?) then (no)
+      :The event is removed too;
+    else (yes)
+      :The event stays;
+    endif
+    #lightgray:Pending or Looking;
+    stop
+  else (no, a person approved it)
+    :Left alone\nthe app never undoes an approval;
+    note right
+      Only a withdrawal takes an approved couple out,
+      and a coordinator can always edit the event.
+    end note
+    stop
+  endif
+endif
+@enduml

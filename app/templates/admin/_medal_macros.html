@@ -1,0 +1,9 @@
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}{% endmacro %}
+{% macro level_select(current, name='level', blank=False) %}<select name="{{ name }}">{% if blank %}<option value="">Any level</option>{% endif %}{% for slug, label in levels %}<option value="{{ slug }}"{% if slug == current %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endmacro %}
+{% macro partner_fields() %}
+  <select name="target"><option value="">Not entered yet (type a name)</option>
+    {% for e in live %}<option value="{{ e.id }}">{{ names[e.id] }}</option>{% endfor %}</select>
+  <input name="text" placeholder="Their name" maxlength="100" autocomplete="off">
+  <input name="identifier" placeholder="Student no., email or phone (optional)" maxlength="100" autocomplete="off">
+{% endmacro %}
+{% macro icon(name, label='') %}<span class="ic ic--{{ name }}"{% if label %} title="{{ label }}" role="img" aria-label="{{ label }}"{% endif %}><svg class="icon" aria-hidden="true" focusable="false"><use href="{{ asset('icons.svg') }}#i-{{ name }}"/></svg></span>{% endmacro %}

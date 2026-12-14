@@ -1,0 +1,115 @@
+@startuml programme-tables
+' The programme tables (migrations/021_programmes.sql). A programme is a day of medal tests now; competitions and intervarsity later.
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+
+entity "users" as users {
+  * id : integer <<PK>>
+  --
+  full_name, level, role, ...
+}
+
+entity "programmes" as programmes {
+  * id : integer <<PK>>
+  --
+  * slug : text <<unique>>
+  * name : text
+  * kind : text
+}
+
+entity "programme_events" as events {
+  * id : integer <<PK>>
+  --
+  * programme_id : integer <<FK>>
+  * name : text <<unique per programme>>
+  level : text
+  starts_at : text
+  * position : integer
+  * auto : integer
+}
+
+entity "programme_entries" as entries {
+  * id : integer <<PK>>
+  --
+  * programme_id : integer <<FK>>
+  * user_id : integer <<FK>>
+  * level : text
+  * available : integer
+  * withdrawn : integer
+}
+
+entity "programme_namings" as namings {
+  * id : integer <<PK>>
+  --
+  * entry_id : integer <<FK>>
+  text : text
+  identifier : text
+  target_entry_id : integer <<FK, null until matched>>
+  linked_by : text
+  evidence : text
+}
+
+entity "programme_link_dismissals" as dismissals {
+  * naming_id : integer <<PK, FK>>
+  * entry_id : integer <<PK, FK>>
+}
+
+entity "programme_partnerships" as partnerships {
+  * id : integer <<PK>>
+  --
+  * programme_id : integer <<FK>>
+  * entry_a : integer <<FK>>
+  * entry_b : integer <<FK>>
+  check entry_a < entry_b
+}
+
+entity "programme_event_entries" as couples {
+  * id : integer <<PK>>
+  --
+  * event_id : integer <<FK>>
+  * partnership_id : integer <<FK>>
+  * evaluated : both | a | b
+  * made_by : system | organiser
+}
+
+entity "programme_event_dancers" as dancers {
+  * event_id : integer <<PK, FK>>
+  * entry_id : integer <<PK, FK>>
+  --
+  * event_entry_id : integer <<FK>>
+}
+
+programmes ||--o{ events
+programmes ||--o{ entries
+programmes ||--o{ partnerships
+users ||--o{ entries
+entries ||--o{ namings : "names a partner"
+namings |o--o| entries : "target, once matched"
+namings ||--o{ dismissals : "turned down"
+entries ||--o{ dismissals
+entries ||--o{ partnerships : "entry_a, entry_b"
+partnerships ||--o{ couples : "entered in"
+events ||--o{ couples
+couples ||--|{ dancers : "two rows"
+events ||--o{ dancers
+entries ||--o{ dancers
+
+note right of partnerships
+  A pair where at least one named the other.
+  Not a couple: a couple is only ever
+  a partnership entered in an event.
+end note
+
+note right of dancers
+  The primary key (event_id, entry_id) is what stops
+  a dancer being in one event with two partners.
+  A dancer can still dance other events with other partners.
+end note
+
+note bottom of couples
+  Made by the app when two entries name each other at
+  the same level (made_by = system), or by a person for
+  a pair at different levels (made_by = organiser).
+end note
+@enduml
