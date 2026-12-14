@@ -272,7 +272,7 @@ def test_a_request_can_be_approved_or_declined_from_the_entries_table(app, admin
     post(admin, "/entry/" + str(ids["Ann Lee"]), do="available", available="1")
     post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])
     html = admin.get(URL + "/entries").text
-    assert "Approval Reason" in html and "asked someone who is available to partner" in html and ">Approve<" in html and ">Decline<" in html
+    assert "Approval Reason" in html and "Kim Park asked Ann Lee, who is available to partner" in html and ">Approve<" in html and ">Decline<" in html
     html = post(admin, "/approve", partnership_id=query(app, "SELECT id FROM programme_partnerships")[0]["id"], back="/admin/medals/entries").text
     assert ">Approve<" not in html and "Medal Test" in html
 
@@ -298,3 +298,14 @@ def test_every_table_cell_carries_its_column_key_in_the_same_order_so_the_browse
     cols = html[html.index("<colgroup>"):html.index("</colgroup>")]
     assert len(keys(head)) == 12 and keys(head) == keys(body) == keys(cols)
     assert 'id="columns-list"' in html
+
+
+def test_partner_names_link_to_their_rows_and_the_reason_names_both_people(app, admin, people):
+    for who in ("ann", "kim"):
+        enter(admin, people[who])
+    ids = entry_ids(app)
+    post(admin, "/entry/" + str(ids["Ann Lee"]), do="available", available="1")
+    post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])
+    html = admin.get(URL + "/entries").text
+    assert f'id="entry-{ids["Ann Lee"]}"' in html and f'href="#entry-{ids["Ann Lee"]}"' in html and f'href="#entry-{ids["Kim Park"]}"' in html
+    assert html.count("Kim Park asked Ann Lee, who is available to partner") == 2  # the same words on both rows

@@ -734,3 +734,9 @@ p { margin: 0 0 1em; }
 .entries-table th[data-col] { position: sticky; cursor: grab; }
 .col-resize { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: col-resize; }
 .col-resize:hover { background: var(--accent); }
+
+/* A partner's name jumps to their row: it stops below the sticky headings and is highlighted while it is the target. */
+.entries-table tr[id] { scroll-margin-top: calc(var(--header-h, 5.5rem) + var(--filters-h, 0px) + 3rem); }
+.entries-table tr:target td { background: rgba(255, 255, 255, .08); }
+.jump { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.jump:hover { color: var(--accent); }

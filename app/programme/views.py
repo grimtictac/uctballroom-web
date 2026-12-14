@@ -54,6 +54,15 @@ def _do(action, done="Done."):
     return _back(done)
 
 
+def _reason(request, name):
+    """Why a pair waits for approval, naming the people (so the same words read right on either dancer's row)."""
+    if request["kind"] == "one-way":
+        asker = request["asker"]
+        target = request["b"] if asker == request["a"] else request["a"]
+        return f"{name(asker)} asked {name(target)}, who is available to partner"
+    return f"{name(request['a'])} and {name(request['b'])} named each other: {request['why']}"
+
+
 def build(conn):
     comp = queries.programme(conn)
     cid = comp["id"]
@@ -109,7 +118,7 @@ def build(conn):
                      "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine,
                      "available": bool(e["available"]) and not e["withdrawn"], "confirmed": confirmed, "events": list(dict.fromkeys(ev for m in mine for ev in m["events"])),
                      "looking": not e["withdrawn"] and not confirmed and not has_named,
-                     "approvals": approvals, "reason": "; ".join(dict.fromkeys(r["why"] for r in approvals))})
+                     "approvals": approvals, "reason": "; ".join(dict.fromkeys(_reason(r, name) for r in approvals))})
 
     queue = []
     dismissed = queries.dismissed(conn, cid)
