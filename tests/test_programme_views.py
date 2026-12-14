@@ -338,13 +338,17 @@ def test_the_reason_names_who_is_already_in_which_event_and_with_whom(app, admin
     assert "⚠ ⚠" not in text and "⚠ also" not in text  # the warning is at the end of the line only
 
 
-def test_each_entry_has_a_closed_details_row_under_it_and_the_row_shows_a_badge_for_approvals(app, admin, people):
-    for who in ("ann", "kim"):
+def test_a_details_row_starts_closed_unless_something_waits_for_approval_and_the_row_counts_what_needs_a_look(app, admin, people):
+    for who in ("ann", "jon", "kim"):
         enter(admin, people[who])
     ids = entry_ids(app)
     post(admin, "/entry/" + str(ids["Ann Lee"]), do="available", available="1")
     post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])
+    post(admin, "/partner", entry_id=ids["Jon Smith"], text="Somebody Else")
     html = admin.get(URL + "/entries").text
     for eid in ids.values():
-        assert f'aria-controls="panel-{eid}"' in html and f'<tr class="detail-row" id="panel-{eid}" hidden>' in html
+        assert f'aria-controls="panel-{eid}"' in html
+    assert f'id="panel-{ids["Jon Smith"]}" hidden>' in html  # nothing to approve: closed
+    assert f'id="panel-{ids["Ann Lee"]}">' in html and f'id="panel-{ids["Kim Park"]}">' in html  # a request waits: open
     assert '<span class="badge"' in html and "✋ Available to partner." in html
+    assert 'class="flag flag--end attention"' in html and "⚠ 1" in plain(html)  # Jon's typed name is unmatched

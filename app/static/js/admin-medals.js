@@ -135,12 +135,12 @@ document.addEventListener("click", e => { if (e.target.id === "edit-drawer") e.t
   apply();
 })();
 
-// The details panel under each entry: the ▸ in the Name cell opens it. Which are open is kept for the visit (sessionStorage) and applied again
-// after every htmx swap of the table; "Expand all" / "Collapse all" in the filter bar open or close every one on show.
+// The details panel under each entry: the ▸ in the Name cell opens it. A row with something to approve starts open. What you open or close is kept for
+// the visit (sessionStorage) and applied again after every htmx swap of the table; "Expand all" / "Collapse all" in the filter bar set every one.
 (() => {
-  const KEY = "medals-open-panels";
-  const open = () => { try { return new Set(JSON.parse(sessionStorage.getItem(KEY) || "[]")); } catch { return new Set(); } };
-  const store = set => sessionStorage.setItem(KEY, JSON.stringify([...set]));
+  const KEY = "medals-panels";
+  const state = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || "{}"); } catch { return {}; } };
+  const store = st => sessionStorage.setItem(KEY, JSON.stringify(st));
   const show = (btn, on) => {
     const panel = document.getElementById(btn.getAttribute("aria-controls"));
     if (!panel) return;
@@ -148,19 +148,22 @@ document.addEventListener("click", e => { if (e.target.id === "edit-drawer") e.t
     btn.setAttribute("aria-expanded", on ? "true" : "false");
     btn.textContent = on ? "▾" : "▸";
   };
-  const apply = () => { const set = open(); document.querySelectorAll(".row-toggle").forEach(b => show(b, set.has(b.getAttribute("aria-controls")))); };
+  const apply = () => {
+    const st = state();
+    document.querySelectorAll(".row-toggle").forEach(b => { const id = b.getAttribute("aria-controls"); show(b, id in st ? st[id] : b.dataset.openByDefault === "1"); });
+  };
   document.addEventListener("click", e => {
     const btn = e.target.closest(".row-toggle");
     if (btn) {
-      const set = open(), id = btn.getAttribute("aria-controls"), on = btn.getAttribute("aria-expanded") !== "true";
-      on ? set.add(id) : set.delete(id);
-      store(set); show(btn, on);
+      const st = state(), on = btn.getAttribute("aria-expanded") !== "true";
+      st[btn.getAttribute("aria-controls")] = on;
+      store(st); show(btn, on);
     }
     const all = e.target.closest("[data-panels]");
     if (all) {
-      const on = all.dataset.panels === "open", set = open();
-      document.querySelectorAll(".row-toggle").forEach(b => { on ? set.add(b.getAttribute("aria-controls")) : set.delete(b.getAttribute("aria-controls")); show(b, on); });
-      store(set);
+      const on = all.dataset.panels === "open", st = state();
+      document.querySelectorAll(".row-toggle").forEach(b => { st[b.getAttribute("aria-controls")] = on; show(b, on); });
+      store(st);
     }
   });
   document.addEventListener("htmx:afterSettle", e => { if (e.target.id === "entries-area" || e.target.closest("#entries-area")) apply(); });
