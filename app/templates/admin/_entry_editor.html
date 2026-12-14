@@ -8,7 +8,7 @@
 <h2>Partner</h2>
 {% for p in r.partners %}
 <div class="entry-card">
-  <p><strong>{{ p.label }}</strong>{% if not p.linked and p.identifier %} <small>({{ p.identifier }})</small>{% endif %}{% for ev in p.events %} <small>· <strong>{{ ev }}</strong></small>{% endfor %}{% if p.note %} <small class="flag">{{ p.note }}</small>{% endif %}</p>
+  <p><strong>{{ p.label }}</strong>{% if not p.linked and p.identifier %} <small>({{ p.identifier }})</small>{% endif %}{% if p.flag %} <small class="flag">{{ p.detail }}</small>{% else %}<small>· <strong>{{ p.detail }}</strong></small>{% endif %}</p>
   {% if p.naming and not r.entry.withdrawn %}
   <details class="inline-details"><summary>Replace or remove</summary><div class="panel">
     <form method="post" action="{{ url_for('admin.medals_partner') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="naming_id" value="{{ p.naming }}">{{ partner_fields() }}<button class="btn btn--small" type="submit">Replace</button></form>

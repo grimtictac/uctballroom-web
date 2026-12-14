@@ -64,6 +64,10 @@ def build(conn):
     parts = queries.partnerships(conn, cid)
     namings = conn.execute("SELECT n.* FROM programme_namings n JOIN programme_entries e ON e.id = n.entry_id WHERE e.programme_id = ? ORDER BY n.id", (cid,)).fetchall()
 
+    def said(eid):
+        """What an entry named, as short labels: the entry's name when it was matched, else what was typed."""
+        return [name(n["target_entry_id"]) if n["target_entry_id"] else (n["text"] or "(identifier only)") for n in namings if n["entry_id"] == eid]
+
     rows = []
     for e in sorted(entry_rows, key=lambda e: (e["withdrawn"], name(e["id"]).casefold())):
         mine = []
@@ -71,18 +75,27 @@ def build(conn):
             if n["target_entry_id"]:
                 other = by_id.get(n["target_entry_id"])
                 p = next((p for p in parts if {p["a"], p["b"]} == {e["id"], n["target_entry_id"]}), None)
-                note = "" if p and p["mutual"] else ("withdrawn" if other and other["withdrawn"] else "not named back")
-                mine.append({"naming": n["id"], "label": name(n["target_entry_id"]), "other": n["target_entry_id"], "linked": True, "note": note,
-                             "identifier": n["identifier"], "events": [c["event_name"] for c in p["couples"]] if p else []})
+                events = [c["event_name"] for c in p["couples"]] if p else []
+                if events:
+                    detail, flag = ", ".join(events), False
+                elif other and other["withdrawn"]:
+                    detail, flag = "withdrawn", True
+                elif p and p["mutual"]:
+                    detail, flag = "named each other", False
+                else:
+                    detail, flag = "named " + (", ".join(said(n["target_entry_id"])) or "nobody"), True
+                mine.append({"naming": n["id"], "label": name(n["target_entry_id"]), "other": n["target_entry_id"], "linked": True, "detail": detail,
+                             "flag": flag, "identifier": n["identifier"], "events": events})
             else:
-                mine.append({"naming": n["id"], "label": n["text"] or "(identifier only)", "other": None, "linked": False, "note": "not matched",
-                             "identifier": n["identifier"], "events": []})
+                mine.append({"naming": n["id"], "label": n["text"] or "(identifier only)", "other": None, "linked": False, "detail": "unmatched",
+                             "flag": True, "identifier": n["identifier"], "events": []})
         for p in parts:  # someone who named this entry when this entry did not name them back
             if e["id"] in (p["a"], p["b"]) and p["named_by"] and e["id"] not in p["named_by"]:
                 other = p["a"] if p["b"] == e["id"] else p["b"]
-                mine.append({"naming": None, "label": name(other), "other": other, "linked": True, "note": "named them", "identifier": "",
-                             "events": [c["event_name"] for c in p["couples"]]})
-        status = ("Withdrawn" if e["withdrawn"] else "Entered" if any(m["events"] for m in mine) else "Waiting" if mine else "Looking")
+                events = [c["event_name"] for c in p["couples"]]
+                mine.append({"naming": None, "label": name(other), "other": other, "linked": True, "detail": ", ".join(events) or "named them",
+                             "flag": not events, "identifier": "", "events": events})
+        status = ("Withdrawn" if e["withdrawn"] else "Entered" if any(m["events"] for m in mine) else "Pending" if mine else "Looking")
         rows.append({"entry": e, "name": name(e["id"]), "level": LEVEL_LABEL.get(e["level"], e["level"]),
                      "role": ROLE_LABEL.get(users[e["user_id"]]["role"], "") if e["user_id"] in users else "",
                      "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine})
@@ -112,10 +125,11 @@ def medals():
     return render_template("admin/medals.html", message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1", sast=sast, **build(get_db()))
 
 
-STATUSES = ("Looking", "Waiting", "Entered", "Withdrawn")
+STATUSES = ("Looking", "Pending", "Entered", "Withdrawn")
 LEVEL_ORDER = {slug: i for i, (slug, _) in enumerate(LEVELS)}
 SORT_KEYS = {"name": lambda r: r["name"].casefold(), "level": lambda r: (LEVEL_ORDER.get(r["entry"]["level"], 99), r["name"].casefold()),
-             "role": lambda r: (r["role"], r["name"].casefold())}
+             "role": lambda r: (r["role"], r["name"].casefold()),
+             "status": lambda r: (STATUSES.index(r["status"]), r["name"].casefold())}
 
 
 @bp.get("/admin/medals/entries")
@@ -308,5 +322,5 @@ def medals_export():
         w_row(["Name", "Level", "Role", "Status", "Available", "Partners"])
         for r in data["rows"]:
             w_row([r["name"], r["level"], r["role"], r["status"], "yes" if r["entry"]["available"] else "", "; ".join(
-                p["label"] + (f" ({p['note']})" if p["note"] else "") for p in r["partners"])])
+                f"{p['label']} ({p['detail']})" for p in r["partners"])])
     return Response("﻿" + out.getvalue(), mimetype="text/csv", headers={"Content-Disposition": f"attachment; filename=medals-{what}.csv"})

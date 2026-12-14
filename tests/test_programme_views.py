@@ -76,9 +76,17 @@ def test_a_name_nobody_returns_is_flagged_and_naming_back_makes_the_event_by_its
     enter(admin, people["ann"]), enter(admin, people["jon"])
     ids = entry_ids(app)
     html = post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Ann Lee"]).text
-    assert "not named back" in html and "named them" in html and "Bronze Medal Test" not in html
-    html = post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"]).text
-    assert "not named back" not in html and "named them" not in html  # both named each other: nothing is flagged
+    assert "named nobody" in html and "named them" in html and "Bronze Medal Test" not in html  # Ann said nobody; Jon said Ann
+    enter(admin, people["kim"])
+    kim = entry_ids(app)["Kim Park"]
+    html = post(admin, "/partner", entry_id=ids["Ann Lee"], target=kim).text
+    assert "named Kim Park" in html  # Jon's line says who Ann really named
+    post(admin, "/partner", entry_id=ids["Ann Lee"], text="Zoë")
+    assert "named Kim Park, Zoë" in admin.get(URL + "/entries").text  # typed names count too, in the order they were named
+    for n in query(app, "SELECT id FROM programme_namings WHERE entry_id = ?", ids["Ann Lee"]):
+        post(admin, "/unname", naming_id=n["id"])
+    post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
+    assert "named them" not in admin.get(URL + "/entries").text  # both named each other: nothing is flagged
     assert [r["name"] for r in query(app, "SELECT name FROM programme_events")] == ["Bronze Medal Test 1"]  # and nobody confirmed anything
     assert "Bronze Medal Test 1" in admin.get(URL + "/entries").text and "Bronze Medal Test 1" in admin.get(URL + "/events").text
 
@@ -149,7 +157,7 @@ def test_the_exports_are_csv_and_html_in_names_cannot_inject_a_formula_or_markup
     post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
     r = admin.get(URL + "/export.csv?what=entries")
     assert r.status_code == 200 and r.mimetype == "text/csv" and "attachment" in r.headers["Content-Disposition"]
-    assert "Ann Lee,Bronze" in r.text and "Jon Smith (not named back)" in r.text
+    assert "Ann Lee,Bronze" in r.text and "Jon Smith (named nobody)" in r.text
     assert "Event,Level,Time" in admin.get(URL + "/export.csv?what=events").text
     with connection(app) as c:
         c.execute("UPDATE users SET full_name = '=HYPERLINK(1)' WHERE id = ?", (people["jon"],))
@@ -209,7 +217,7 @@ def test_the_entry_page_has_everything_for_one_entry_and_the_table_has_no_forms(
     assert f'href="{URL}/entries/{ids["Ann Lee"]}"' in table and "<form" not in table.split('id="entries-area"')[1]
     page = admin.get(URL + f"/entries/{ids['Ann Lee']}").text
     assert "Jon Smith" in page and "Add a partner" in page and "Set level" in page and "Withdraw" in page
-    assert "not named back" in page  # Ann named Jon and Jon has not named her back
+    assert "named nobody" in page  # Ann named Jon and Jon has named nobody
     assert admin.get(URL + "/entries/999").status_code == 404
 
 
