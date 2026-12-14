@@ -721,3 +721,16 @@ p { margin: 0 0 1em; }
 @media (max-width: 40rem) { .edit-drawer { width: 100vw; } }
 .flag { color: #f5b942; font-weight: 600; }
 .flag::before { content: "⚠ "; }
+
+/* The Columns menu on the entries page, and the grip at the right edge of a heading that resizes its column. */
+.columns-menu { position: relative; margin-left: auto; }
+.columns-menu > summary { cursor: pointer; list-style: none; }
+.columns-menu .panel { position: absolute; right: 0; top: calc(100% + .3rem); z-index: 70; min-width: 15rem; padding: .6rem .8rem; background: var(--bg-elev);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
+.columns-menu ul { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; gap: .25rem; }
+.columns-menu li { display: flex; align-items: center; gap: .3rem; }
+.columns-menu li label { flex: 1; }
+.columns-menu .btn--small { padding: .1rem .5rem; }
+.entries-table th[data-col] { position: sticky; cursor: grab; }
+.col-resize { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: col-resize; }
+.col-resize:hover { background: var(--accent); }

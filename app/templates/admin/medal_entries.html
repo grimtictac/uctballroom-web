@@ -19,6 +19,8 @@
   <label><input type="checkbox" name="withdrawn" value="1"{% if f.withdrawn %} checked{% endif %}> Show withdrawn</label>
   <span id="sort-state"><input type="hidden" name="sort" value="{{ sort_key }}"><input type="hidden" name="dir" value="{{ sort_dir }}"></span>
   <a href="{{ url_for('admin.medals_entries') }}">Clear</a>
+  <details class="columns-menu"><summary class="btn btn--small">Columns</summary>
+    <div class="panel"><ul id="columns-list"></ul><button type="button" id="columns-reset" class="btn btn--small">Reset columns</button></div></details>
 </form>
 <dialog id="edit-drawer" class="edit-drawer" aria-label="Edit an entry"><div id="edit-drawer-body" class="edit-drawer-body"></div></dialog>
 <div id="entries-area">{% include "admin/_entries_results.html" %}</div>

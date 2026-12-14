@@ -179,7 +179,7 @@ def test_the_exports_are_csv_and_html_in_names_cannot_inject_a_formula_or_markup
 # ---- /admin/medals/entries: search, filter, sort (htmx) --------------------------------------------------------------
 
 def names_in(html):
-    return re.findall(r"<tr[^>]*>\s*<td>([A-Z][a-z]+ [A-Z][a-z]+)", html)
+    return re.findall(r'<tr[^>]*>\s*<td data-col="name">([A-Z][a-z]+ [A-Z][a-z]+)', html)
 
 
 def test_the_entries_page_filters_sorts_and_swaps_just_the_table(app, admin, people):
@@ -285,5 +285,16 @@ def test_the_table_shows_icons_and_the_event_in_its_own_column(app, admin, peopl
     post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
     post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Ann Lee"])
     html = admin.get(URL + "/entries").text
-    assert "✋" in html and "👀" in html and "✅" in html and "<th>Event</th>" in html
+    assert "✋" in html and "👀" in html and "✅" in html and '<th data-col="event">Event</th>' in html
     assert html.count("Bronze Medal Test 1</td>") == 2  # in the Event column for both dancers, no longer in Detail
+
+
+def test_every_table_cell_carries_its_column_key_in_the_same_order_so_the_browser_can_reorder_them(admin, people, app):
+    enter(admin, people["ann"])
+    html = admin.get(URL + "/entries").text
+    keys = lambda part: re.findall(r'data-col="(\w+)"', part)
+    head = html[html.index("<thead>"):html.index("</thead>")]
+    body = html[html.index("<tbody>"):html.index("</tbody>")]
+    cols = html[html.index("<colgroup>"):html.index("</colgroup>")]
+    assert len(keys(head)) == 12 and keys(head) == keys(body) == keys(cols)
+    assert 'id="columns-list"' in html

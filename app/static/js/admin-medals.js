@@ -36,3 +36,101 @@ document.addEventListener("click", e => { if (e.target.id === "edit-drawer") e.t
   window.addEventListener("resize", measure);
   if (window.ResizeObserver) [header, filters].forEach(el => el && new ResizeObserver(measure).observe(el));
 })();
+
+// Entries table columns: hide, reorder (the Columns menu or drag a heading) and resize (drag a heading's edge). Kept in this browser (localStorage) and
+// applied again after every htmx swap of the table. Name and Actions always show. The cells carry data-col keys, so only their order changes.
+(() => {
+  const KEY = "medals-entries-columns", ALWAYS = ["name", "actions"];
+  const area = () => document.querySelector("#entries-area .entries-table");
+  const load = () => { try { return { order: [], hidden: [], widths: {}, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { order: [], hidden: [], widths: {} }; } };
+  const save = st => localStorage.setItem(KEY, JSON.stringify(st));
+  const keysOf = t => [...t.querySelectorAll("thead th[data-col]")].map(th => th.dataset.col);
+  const labelOf = (t, k) => t.querySelector(`thead th[data-col="${k}"]`).textContent.trim().replace(/[▲▼]/g, "").trim();
+
+  function order(t, st) {  // the stored order, minus columns that no longer exist, plus new ones at the end
+    const have = keysOf(t), seen = st.order.filter(k => have.includes(k));
+    return [...seen, ...have.filter(k => !seen.includes(k))];
+  }
+  function apply() {
+    const t = area();
+    if (!t) return;
+    const st = load(), ord = order(t, st);
+    const sorter = el => ord.indexOf(el.dataset.col);
+    t.querySelectorAll("colgroup, tr").forEach(group => {
+      const cells = [...group.children];
+      if (cells.length !== ord.length) return;  // the "no entries" row has one wide cell
+      cells.sort((a, b) => sorter(a) - sorter(b)).forEach(c => group.appendChild(c));
+    });
+    let style = document.getElementById("column-style");
+    if (!style) { style = document.createElement("style"); style.id = "column-style"; document.head.appendChild(style); }
+    style.textContent = st.hidden.filter(k => !ALWAYS.includes(k)).map(k => `.entries-table [data-col="${k}"] { display: none; }`).join("\n");
+    t.querySelectorAll("col[data-col]").forEach(c => { if (st.widths[c.dataset.col]) c.style.width = st.widths[c.dataset.col] + "px"; });
+    t.querySelectorAll("thead th[data-col]").forEach(th => {
+      th.draggable = true;
+      th.querySelectorAll("a").forEach(a => { a.draggable = false; });
+      if (!th.querySelector(".col-resize")) th.insertAdjacentHTML("beforeend", '<span class="col-resize" aria-hidden="true"></span>');
+    });
+    menu(t, st, ord);
+  }
+  function menu(t, st, ord) {
+    const box = document.getElementById("columns-list");
+    if (!box) return;
+    box.innerHTML = ord.map((k, i) => `<li><label><input type="checkbox" data-show="${k}"${st.hidden.includes(k) ? "" : " checked"}${ALWAYS.includes(k) ? " disabled" : ""}> ${labelOf(t, k)}</label>
+      <button type="button" class="btn btn--small" data-move="${k}" data-by="-1"${i === 0 ? " disabled" : ""} aria-label="Move ${labelOf(t, k)} left">◀</button>
+      <button type="button" class="btn btn--small" data-move="${k}" data-by="1"${i === ord.length - 1 ? " disabled" : ""} aria-label="Move ${labelOf(t, k)} right">▶</button></li>`).join("");
+  }
+  function move(key, to, after) {  // put `key` next to `to`
+    const t = area(), st = load(), ord = order(t, st).filter(k => k !== key);
+    ord.splice(ord.indexOf(to) + (after ? 1 : 0), 0, key);
+    save({ ...st, order: ord });
+    apply();
+  }
+
+  document.addEventListener("change", e => {
+    if (!e.target.matches("[data-show]")) return;
+    e.stopPropagation();  // not a filter: keep it from refreshing the table
+    const st = load(), k = e.target.dataset.show;
+    st.hidden = e.target.checked ? st.hidden.filter(h => h !== k) : [...new Set([...st.hidden, k])];
+    save(st); apply();
+  }, true);
+  document.addEventListener("click", e => {
+    const mv = e.target.closest("[data-move]");
+    if (mv) {
+      const t = area(), ord = order(t, load()), i = ord.indexOf(mv.dataset.move), by = Number(mv.dataset.by);
+      if (ord[i + by]) move(mv.dataset.move, ord[i + by], by > 0);
+    }
+    if (e.target.id === "columns-reset") { localStorage.removeItem(KEY); document.querySelectorAll(".entries-table col").forEach(c => { c.style.width = ""; }); location.reload(); }
+  });
+
+  // Drag a heading onto another to move it there.
+  let dragging = null;
+  document.addEventListener("dragstart", e => { const th = e.target.closest && e.target.closest(".entries-table th[data-col]"); if (th) { dragging = th.dataset.col; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragging); } });
+  document.addEventListener("dragover", e => { if (dragging && e.target.closest && e.target.closest(".entries-table th[data-col]")) e.preventDefault(); });
+  document.addEventListener("drop", e => {
+    const th = dragging && e.target.closest && e.target.closest(".entries-table th[data-col]");
+    if (!th || th.dataset.col === dragging) { dragging = null; return; }
+    e.preventDefault();
+    const ord = order(area(), load());
+    move(dragging, th.dataset.col, ord.indexOf(dragging) < ord.indexOf(th.dataset.col));
+    dragging = null;
+  });
+  document.addEventListener("dragend", () => { dragging = null; });
+
+  // Drag a heading's right edge to resize. Every column is first fixed at its current width so the others stay where they are.
+  document.addEventListener("mousedown", e => {
+    const grip = e.target.closest && e.target.closest(".col-resize");
+    if (!grip) return;
+    e.preventDefault();
+    const t = area(), th = grip.parentElement, st = load(), startX = e.clientX, widths = {};
+    t.querySelectorAll("thead th[data-col]").forEach(h => { if (h.offsetWidth) widths[h.dataset.col] = h.offsetWidth; });
+    const startW = widths[th.dataset.col];
+    const set = () => t.querySelectorAll("col[data-col]").forEach(c => { if (widths[c.dataset.col]) c.style.width = widths[c.dataset.col] + "px"; });
+    const onMove = ev => { widths[th.dataset.col] = Math.max(40, startW + ev.clientX - startX); set(); };
+    const onUp = () => { document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); save({ ...st, widths }); };
+    set();
+    document.addEventListener("mousemove", onMove); document.addEventListener("mouseup", onUp);
+  });
+
+  document.addEventListener("htmx:afterSettle", e => { if (e.target.id === "entries-area" || e.target.closest("#entries-area")) apply(); });
+  apply();
+})();
