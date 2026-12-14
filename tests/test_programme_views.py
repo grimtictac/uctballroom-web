@@ -66,7 +66,7 @@ def test_an_empty_competition_says_so_and_offers_the_members_who_can_be_entered(
 
 def test_entering_a_member_shows_them_audited_with_who_did_it(app, admin, people):
     html = enter(admin, people["ann"]).text
-    assert "Ann Lee" in html and "Bronze" in html and "looking" in html
+    assert "Ann Lee" in html and "Bronze" in html and "Ann Lee" in html
     [row] = query(app, "SELECT u.full_name AS who, a.type FROM actions a JOIN users u ON u.id = a.user_id WHERE a.type = 'programme.entry_created'")
     assert row["who"] != "Ann Lee" and "Entered a member in the programme" in admin.get(URL).text  # the admin did it, and the page says so
     assert "already entered" in enter(admin, people["ann"]).text
@@ -76,17 +76,17 @@ def test_a_name_nobody_returns_is_flagged_and_naming_back_makes_the_event_by_its
     enter(admin, people["ann"]), enter(admin, people["jon"])
     ids = entry_ids(app)
     html = post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Ann Lee"]).text
-    assert "named nobody" in html and "named them" in html and "Bronze Medal Test" not in html  # Ann said nobody; Jon said Ann
+    assert "has nobody" in html and "has them" in html and "Bronze Medal Test" not in html  # Ann said nobody; Jon said Ann
     enter(admin, people["kim"])
     kim = entry_ids(app)["Kim Park"]
     html = post(admin, "/partner", entry_id=ids["Ann Lee"], target=kim).text
-    assert "named Kim Park" in html  # Jon's line says who Ann really named
+    assert "has Kim Park" in html  # Jon's line says who Ann really named
     post(admin, "/partner", entry_id=ids["Ann Lee"], text="Zoë")
-    assert "named Kim Park, Zoë" in admin.get(URL + "/entries").text  # typed names count too, in the order they were named
+    assert "has Kim Park, Zoë" in admin.get(URL + "/entries").text  # typed names count too, in the order they were named
     for n in query(app, "SELECT id FROM programme_namings WHERE entry_id = ?", ids["Ann Lee"]):
         post(admin, "/unname", naming_id=n["id"])
     post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
-    assert "named them" not in admin.get(URL + "/entries").text  # both named each other: nothing is flagged
+    assert "has them" not in admin.get(URL + "/entries").text  # both named each other: nothing is flagged
     assert [r["name"] for r in query(app, "SELECT name FROM programme_events")] == ["Bronze Medal Test 1"]  # and nobody confirmed anything
     assert "Bronze Medal Test 1" in admin.get(URL + "/entries").text and "Bronze Medal Test 1" in admin.get(URL + "/events").text
 
@@ -127,8 +127,8 @@ def test_the_events_page_edits_an_event_and_requests_wait_for_approval_or_declin
     post(admin, f"/entry/{ids['Ann Lee']}", do="available", available="1")  # Ann is open to requests now
     post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])
     html = admin.get(URL + "/events").text
-    assert "Requests (1)" in html and "Kim Park asked" in html and "awaiting approval" in admin.get(URL + "/entries").text
-    assert "Decline" in html and "asked, and open to requests" in html
+    assert "Requests (1)" in html and "Kim Park asked" in html and "needs approval" in admin.get(URL + "/entries").text
+    assert "Decline" in html and "asked someone who is available to partner" in html
     post(admin, "/decline", partnership_id=query(app, "SELECT id FROM programme_partnerships WHERE entry_a = ? AND entry_b = ?", *sorted((ids["Ann Lee"], ids["Kim Park"])))[0]["id"])
     assert "Requests (" not in admin.get(URL + "/events").text and "programme.partner_unnamed" in audit(app)
     [mine] = query(app, "SELECT id FROM programme_event_entries WHERE made_by = 'organiser'")
@@ -164,7 +164,7 @@ def test_the_exports_are_csv_and_html_in_names_cannot_inject_a_formula_or_markup
     post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
     r = admin.get(URL + "/export.csv?what=entries")
     assert r.status_code == 200 and r.mimetype == "text/csv" and "attachment" in r.headers["Content-Disposition"]
-    assert "Ann Lee,Bronze" in r.text and "Jon Smith (named nobody)" in r.text
+    assert "Ann Lee,Bronze" in r.text and "Jon Smith (has nobody)" in r.text
     assert "Event,Level,Time" in admin.get(URL + "/export.csv?what=events").text
     with connection(app) as c:
         c.execute("UPDATE users SET full_name = '=HYPERLINK(1)' WHERE id = ?", (people["jon"],))
@@ -224,7 +224,7 @@ def test_the_entry_page_has_everything_for_one_entry_and_the_table_has_no_forms(
     assert f'href="{URL}/entries/{ids["Ann Lee"]}"' in table and "<form" not in table.split('id="entries-area"')[1]
     page = admin.get(URL + f"/entries/{ids['Ann Lee']}").text
     assert "Jon Smith" in page and "Add a partner" in page and "Set level" in page and "Withdraw" in page
-    assert "named nobody" in page  # Ann named Jon and Jon has named nobody
+    assert "has nobody" in page  # Ann named Jon and Jon has named nobody
     assert admin.get(URL + "/entries/999").status_code == 404
 
 

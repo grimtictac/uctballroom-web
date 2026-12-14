@@ -142,6 +142,6 @@ def test_the_people_seed_makes_each_kind_of_request_without_naming_anyone(app, t
     with connection(app) as c:
         found = q.requests(c, q.programme(c)["id"])
         assert sorted((x["kind"], x["why"]) for x in found) == [
-            ("mutual", "different levels"), ("mutual", "one is already in an event"), ("one-way", "asked, and open to requests"),
-            ("one-way", "asked, and open to requests")]
+            ("mutual", "different levels"), ("mutual", "one is already in an event"), ("one-way", "asked someone who is available to partner"),
+            ("one-way", "asked someone who is available to partner")]
         assert c.execute("SELECT COUNT(*) FROM programme_entries WHERE available = 1").fetchone()[0] == 1

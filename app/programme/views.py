@@ -83,11 +83,11 @@ def build(conn):
                 elif other and other["withdrawn"]:
                     detail, flag = "withdrawn", True
                 elif p and p["id"] in asking:
-                    detail, flag = "awaiting approval", True
+                    detail, flag = "needs approval", True
                 elif p and p["mutual"]:
-                    detail, flag = "named each other", False
+                    detail, flag = "have each other", False
                 else:
-                    detail, flag = "named " + (", ".join(said(n["target_entry_id"])) or "nobody"), True
+                    detail, flag = "has " + (", ".join(said(n["target_entry_id"])) or "nobody"), True
                 mine.append({"naming": n["id"], "label": name(n["target_entry_id"]), "other": n["target_entry_id"], "linked": True, "detail": detail,
                              "flag": flag, "identifier": n["identifier"], "events": events})
             else:
@@ -97,7 +97,7 @@ def build(conn):
             if e["id"] in (p["a"], p["b"]) and p["named_by"] and e["id"] not in p["named_by"]:
                 other = p["a"] if p["b"] == e["id"] else p["b"]
                 events = [c["event_name"] for c in p["couples"]]
-                mine.append({"naming": None, "label": name(other), "other": other, "linked": True, "detail": ", ".join(events) or ("awaiting approval" if p["id"] in asking else "named them"),
+                mine.append({"naming": None, "label": name(other), "other": other, "linked": True, "detail": ", ".join(events) or ("needs approval" if p["id"] in asking else "has them"),
                              "flag": not events, "identifier": "", "events": events})
         status = ("Withdrawn" if e["withdrawn"] else "Confirmed" if any(m["events"] for m in mine) else "Pending" if mine else "Looking")
         rows.append({"entry": e, "name": name(e["id"]), "level": LEVEL_LABEL.get(e["level"], e["level"]),

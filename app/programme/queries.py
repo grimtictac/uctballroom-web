@@ -90,7 +90,7 @@ def requests(conn, comp_id):
             asker = p["named_by"][0]
             target = b if asker == p["a"] else a
             if target["available"]:
-                out.append({"partnership": p["id"], "a": p["a"], "b": p["b"], "kind": "one-way", "why": "asked, and open to requests",
+                out.append({"partnership": p["id"], "a": p["a"], "b": p["b"], "kind": "one-way", "why": "asked someone who is available to partner",
                             "evaluated": "a" if asker == p["a"] else "b", "asker": asker})
     return out
 

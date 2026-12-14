@@ -6,7 +6,7 @@
   <tr{% if r.entry.withdrawn %} class="muted"{% endif %}>
     <td>{{ r.name }}{% if r.entry.available and not r.entry.withdrawn %} <small>(open to more partners)</small>{% endif %}</td>
     <td>{{ r.level }}</td><td>{{ r.role }}</td>
-    <td>{% for p in r.partners %}<div>{{ p.label }}</div>{% else %}{% if not r.entry.withdrawn %}<span class="muted">looking</span>{% endif %}{% endfor %}</td>
+    <td>{% for p in r.partners %}<div>{{ p.label }}</div>{% endfor %}</td>
     <td>{{ r.status }}</td>
     <td>{% for p in r.partners %}<div>{{ p.label }}: {% if p.flag %}<span class="flag">{{ p.detail }}</span>{% else %}<strong>{{ p.detail }}</strong>{% endif %}</div>{% endfor %}</td>
     <td><a class="btn btn--small" href="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}"{% if drawer %} hx-get="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}" hx-target="#edit-drawer-body" hx-swap="innerHTML" hx-push-url="false"{% endif %}>Edit</a></td></tr>

@@ -2,7 +2,7 @@
 <div id="editor"{% if drawer %} hx-boost="true" hx-target="#edit-drawer-body" hx-swap="innerHTML" hx-push-url="false"{% endif %}>
 {% if drawer %}<p class="edit-drawer-close"><button type="button" class="btn btn--small" onclick="this.closest('dialog').close()">Close</button></p>{% else %}<p><a href="{{ url_for('admin.medals_entries') }}">&larr; All entries</a></p>{% endif %}
 <h1>{{ r.name }}</h1>
-<p class="muted">{{ r.level }} · {{ r.role }} · {{ r.status | lower }}{% if r.entry.available and not r.entry.withdrawn %} · open to more partners{% endif %}</p>
+<p class="muted">{{ r.level }} · {{ r.role }} · {{ r.status | lower }}{% if r.entry.available and not r.entry.withdrawn %} · available to partner{% endif %}</p>
 {% if message %}<p class="{{ 'status' if ok else 'form-error' }}" role="status">{{ message }}</p>{% endif %}
 
 <h2>Partner</h2>
@@ -23,7 +23,7 @@
 
 <h2>This entry</h2>
 <form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="level">{{ level_select(r.entry.level) }}<button class="btn btn--small" type="submit">Set level</button></form>
-<form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="available"><input type="hidden" name="available" value="{{ 0 if r.entry.available else 1 }}"><button class="btn btn--small" type="submit">{{ 'Not open to more partners' if r.entry.available else 'Open to more partners' }}</button></form>
+<form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="do" value="available"><input type="hidden" name="available" value="{{ 0 if r.entry.available else 1 }}"><button class="btn btn--small" type="submit">{{ 'Not available to partner' if r.entry.available else 'Available to partner' }}</button></form>
 <form method="post" action="{{ url_for('admin.medals_entry', entry_id=r.entry.id) }}" class="inline-form" {% if drawer %}hx-confirm="Withdraw {{ r.name }}?"{% else %}onsubmit="return confirm('Withdraw {{ r.name }}?')"{% endif %}>{{ csrf() }}<input type="hidden" name="do" value="withdraw"><button class="btn btn--small" type="submit">Withdraw</button></form>
 {% endif %}
 </div>
