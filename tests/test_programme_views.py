@@ -190,7 +190,7 @@ def test_the_entries_page_filters_sorts_and_swaps_just_the_table(app, admin, peo
     assert names_in(admin.get(URL + "/entries?q=smi").text) == ["Jon Smith"]
     assert names_in(admin.get(URL + "/entries?role=follow").text) == ["Ann Lee", "Kim Park"]
     assert names_in(admin.get(URL + "/entries?level=silver").text) == ["Kim Park"]
-    assert names_in(admin.get(URL + "/entries?status=Entered").text) == []
+    assert names_in(admin.get(URL + "/entries?status=Confirmed").text) == []
     assert names_in(admin.get(URL + "/entries?status=Looking").text) == ["Ann Lee", "Jon Smith", "Kim Park"]
     assert names_in(admin.get(URL + "/entries?sort=name&dir=desc").text) == ["Kim Park", "Jon Smith", "Ann Lee"]
     assert names_in(admin.get(URL + "/entries?sort=nonsense&q=%25").text) == []  # no wildcard surprises, a bad sort is ignored

@@ -98,7 +98,7 @@ def build(conn):
                 events = [c["event_name"] for c in p["couples"]]
                 mine.append({"naming": None, "label": name(other), "other": other, "linked": True, "detail": ", ".join(events) or ("awaiting approval" if p["id"] in asking else "named them"),
                              "flag": not events, "identifier": "", "events": events})
-        status = ("Withdrawn" if e["withdrawn"] else "Entered" if any(m["events"] for m in mine) else "Pending" if mine else "Looking")
+        status = ("Withdrawn" if e["withdrawn"] else "Confirmed" if any(m["events"] for m in mine) else "Pending" if mine else "Looking")
         rows.append({"entry": e, "name": name(e["id"]), "level": LEVEL_LABEL.get(e["level"], e["level"]),
                      "role": ROLE_LABEL.get(users[e["user_id"]]["role"], "") if e["user_id"] in users else "",
                      "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine})
@@ -128,7 +128,7 @@ def medals():
     return render_template("admin/medals.html", message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1", sast=sast, **build(get_db()))
 
 
-STATUSES = ("Looking", "Pending", "Entered", "Withdrawn")
+STATUSES = ("Looking", "Pending", "Confirmed", "Withdrawn")
 LEVEL_ORDER = {slug: i for i, (slug, _) in enumerate(LEVELS)}
 SORT_KEYS = {"name": lambda r: r["name"].casefold(), "level": lambda r: (LEVEL_ORDER.get(r["entry"]["level"], 99), r["name"].casefold()),
              "role": lambda r: (r["role"], r["name"].casefold()),
