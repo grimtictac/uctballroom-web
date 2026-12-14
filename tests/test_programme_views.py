@@ -127,7 +127,7 @@ def test_the_events_page_edits_an_event_and_requests_wait_for_approval_or_declin
     post(admin, f"/entry/{ids['Ann Lee']}", do="available", available="1")  # Ann is open to requests now
     post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])
     html = admin.get(URL + "/events").text
-    assert "Requests (1)" in html and "Kim Park asked" in html and "needs approval" in admin.get(URL + "/entries").text
+    assert "Requests (1)" in html and "Kim Park asked" in html and "Kim Park asked Ann Lee" in admin.get(URL + "/entries").text
     assert "Decline" in html and "asked someone who is available to partner" in html
     post(admin, "/decline", partnership_id=query(app, "SELECT id FROM programme_partnerships WHERE entry_a = ? AND entry_b = ?", *sorted((ids["Ann Lee"], ids["Kim Park"])))[0]["id"])
     assert "Requests (" not in admin.get(URL + "/events").text and "programme.partner_unnamed" in audit(app)
@@ -272,7 +272,7 @@ def test_a_request_can_be_approved_or_declined_from_the_entries_table(app, admin
     post(admin, "/entry/" + str(ids["Ann Lee"]), do="available", available="1")
     post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])
     html = admin.get(URL + "/entries").text
-    assert "Approval Reason" in html and "Kim Park asked Ann Lee, who is available to partner" in html and ">Approve<" in html and ">Decline<" in html
+    assert "Kim Park asked Ann Lee, who is available to partner" in html and ">Approve<" in html and ">Decline<" in html
     html = post(admin, "/approve", partnership_id=query(app, "SELECT id FROM programme_partnerships")[0]["id"], back="/admin/medals/entries").text
     assert ">Approve<" not in html and "Medal Test" in html
 
@@ -296,7 +296,7 @@ def test_every_table_cell_carries_its_column_key_in_the_same_order_so_the_browse
     head = html[html.index("<thead>"):html.index("</thead>")]
     body = html[html.index("<tbody>"):html.index("</tbody>")]
     cols = html[html.index("<colgroup>"):html.index("</colgroup>")]
-    assert len(keys(head)) == 12 and keys(head) == keys(body) == keys(cols)
+    assert len(keys(head)) == 10 and keys(head) == keys(body) == keys(cols)
     assert 'id="columns-list"' in html
 
 

@@ -740,3 +740,5 @@ p { margin: 0 0 1em; }
 .entries-table tr:target td { background: rgba(255, 255, 255, .08); }
 .jump { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
 .jump:hover { color: var(--accent); }
+.partner-line + .partner-line { margin-top: .3rem; }
+.reason { margin-top: .3rem; font-size: .85rem; color: var(--muted); }
