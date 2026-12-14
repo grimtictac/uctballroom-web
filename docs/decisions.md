@@ -725,11 +725,17 @@ the floor; nothing enforces that.
   transaction, so the two cannot disagree; a refused command rolls back. Hand edits to the tables in a database browser are not audited.
 - Matching is unchanged from the parked version: an identifier (student number, email, phone) that matches exactly one entry links alone;
   names and near names are only suggestions a person decides.
-- Nobody confirms anything. When two entries name each other at the same level the app makes a medal-test event ("Beginner Medal Test 3", the
-  next free number for the level) and enters them in it; it takes the event away again if they stop naming each other, change level or one
-  withdraws. A pair at different levels waits on the events page for a person to choose who is evaluated (`enter_couple`); such a decision is
-  never undone by the app. This is the medal-test flow: competitions will have events made first and people signing up, and may need approval.
-  The word "confirmed" is not used for the time being.
+- Confirmed is a state and Approve the only action; nobody ever "confirms". A couple is **Confirmed** when it is in an event, which happens
+  one of two ways. **Automatic**: two entries name each other at the same level and neither is in an event yet, so the app makes a medal-test
+  event ("Beginner Medal Test 3", the next free number for the level) with both evaluated; it takes that event away again if they stop naming
+  each other, change level or one withdraws. **Approved**: anything else a person has to decide is a **request**: a pair who named each other
+  at different levels or when one is already in an event (both evaluated by default), or someone naming a person who is open to requests
+  (`available`) and has not named back (the one who asked is evaluated). A coordinator approves it, choosing who is evaluated, or declines a
+  one-way request, which takes the asker's name back. The app never undoes an approval. Level plays no part in who is evaluated: the person
+  who enters and asks for a partner is evaluated, the other is unevaluated. The audit says which way a couple was made (`couple_confirmed` by
+  the app, `couple_approved` by a person). Entry statuses: Looking (nobody named), Pending (named, nothing settled), Confirmed (in an event),
+  Withdrawn. Competitions will have events made first and people signing up, and may need approval; medal tests may too, because of levels.
+  The flow is drawn in docs/programme-flow.puml.
 - The Google Sheet is not used for entries. The coordinator works at /admin/medals (the queue), /admin/medals/entries and /admin/medals/events
   (an Edit drawer for each) and can download CSV of entries and events.
   The earlier public test form (/test/medals/signup) still writes to its sheet and is unrelated.
