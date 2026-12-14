@@ -408,3 +408,15 @@ def test_the_issue_filter_finds_the_entries_with_that_kind_of_issue(app, admin, 
     assert names_in(admin.get(URL + "/entries?issue=asked&issue=unmatched").text) == ["Ann Lee", "Jon Smith", "Kim Park"]  # any of them
     assert names_in(admin.get(URL + "/entries?issue=nonsense").text) == ["Ann Lee", "Jon Smith", "Kim Park"]  # an unknown issue is ignored
     assert names_in(admin.get(URL + "/entries?issue=asked&level=silver").text) == ["Kim Park"]  # and it combines with the other filters
+
+
+def test_the_yes_no_filters_can_match_all_or_any(app, admin, people):
+    for who in ("ann", "jon", "kim"):
+        enter(admin, people[who])
+    ids = entry_ids(app)
+    post(admin, "/entry/" + str(ids["Kim Park"]), do="available", available="1")
+    post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])  # Ann has named someone: not looking
+    assert names_in(admin.get(URL + "/entries?looking=1&available=1").text) == ["Jon Smith", "Kim Park"][1:]  # both: only Kim is looking and available
+    assert names_in(admin.get(URL + "/entries?looking=1&available=1&match=any").text) == ["Jon Smith", "Kim Park"]  # looking, or available
+    assert names_in(admin.get(URL + "/entries?looking=1&available=1&match=all").text) == names_in(admin.get(URL + "/entries?looking=1&available=1").text)
+    assert names_in(admin.get(URL + "/entries?match=any").text) == ["Ann Lee", "Jon Smith", "Kim Park"]  # nothing chosen: nothing to match

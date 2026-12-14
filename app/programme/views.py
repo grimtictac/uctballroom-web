@@ -213,7 +213,7 @@ SORT_KEYS = {"name": lambda r: r["name"].casefold(), "level": lambda r: (LEVEL_O
 def medals_entries():
     """The entries table on its own, to search, filter and sort (htmx swaps just the table; the URL keeps the choices)."""
     data = build(get_db())
-    f = {k: request.args.get(k, "").strip() for k in ("q", "level", "role", "withdrawn", *YES_NO)}
+    f = {k: request.args.get(k, "").strip() for k in ("q", "level", "role", "withdrawn", "match", *YES_NO)}
     key = request.args.get("sort") if request.args.get("sort") in SORT_KEYS else ""
     direction = "desc" if request.args.get("dir") == "desc" else "asc"
     rows = data["rows"] if f["withdrawn"] else [r for r in data["rows"] if not r["entry"]["withdrawn"]]
@@ -222,9 +222,10 @@ def medals_entries():
         rows = [r for r in rows if needle in r["name"].casefold() or any(needle in p["label"].casefold() for p in r["partners"])]
     if f["level"]:
         rows = [r for r in rows if r["entry"]["level"] == f["level"]]
-    for k in YES_NO:
-        if f[k]:
-            rows = [r for r in rows if _flag(r, k) == (f[k] == "1")]
+    wanted = [(k, f[k] == "1") for k in YES_NO if f[k]]
+    if wanted:  # the yes/no columns: all of them must hold, or (match=any) at least one
+        combine = any if f["match"] == "any" else all
+        rows = [r for r in rows if combine(_flag(r, k) == want for k, want in wanted)]
     if f["role"]:
         rows = [r for r in rows if r["role_slug"] == f["role"]]
     issues = [i for i in request.args.getlist("issue") if i in ISSUES]
