@@ -76,13 +76,15 @@ def requests(conn, comp_id):
       one-way    one named the other, who is open to requests (`available`) and did not name back: the one who asked is evaluated
     Rows are dicts: partnership (id), a, b (entry ids), kind, why, evaluated ('both', 'a' or 'b'), asker (entry id for a one-way request)."""
     by_id = {e["id"]: e for e in entries(conn, comp_id)}
+    parts = partnerships(conn, comp_id)
+    busy = {e for p in parts if p["couples"] for e in (p["a"], p["b"])}  # already in an event, with anyone
     out = []
-    for p in partnerships(conn, comp_id):
+    for p in parts:
         a, b = by_id.get(p["a"]), by_id.get(p["b"])
         if p["couples"] or not a or not b or a["withdrawn"] or b["withdrawn"]:
             continue
         if p["mutual"]:
-            why = "different levels" if a["level"] != b["level"] else "one is already in an event"
+            why = " and ".join(w for w in ("different levels" if a["level"] != b["level"] else "", "one is already in an event" if {p["a"], p["b"]} & busy else "") if w)
             out.append({"partnership": p["id"], "a": p["a"], "b": p["b"], "kind": "mutual", "why": why, "evaluated": "both", "asker": None})
         elif p["status"] == "One-way":
             asker = p["named_by"][0]

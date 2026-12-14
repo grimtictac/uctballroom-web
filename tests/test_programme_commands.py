@@ -82,7 +82,7 @@ def test_a_lead_can_name_several_partners_but_only_the_first_who_names_him_back_
     assert [e[0] for e in events(conn)] == ["Bronze Medal Test 1"]  # Cy's: Ann is in an event now, so Dee's pair waits for approval
     assert partnership(conn, comp, ann, ids["Cy Dunn"])["couples"] and partnership(conn, comp, ann, ids["Dee Fox"])["couples"] == []
     [request] = q.requests(conn, comp)
-    assert (request["kind"], request["why"], request["evaluated"]) == ("mutual", "one is already in an event", "both")
+    assert (request["kind"], request["why"], request["evaluated"]) == ("mutual", "one is already in an event", "both")  # same level, so only that
     assert {request["a"], request["b"]} == {ann, ids["Dee Fox"]}
     cmd.enter_couple(conn, None, request["partnership"])  # a person approves it: a second event, Ann with a different partner
     assert [e[0] for e in events(conn)] == ["Bronze Medal Test 1", "Bronze Medal Test 2"] and q.requests(conn, comp) == []

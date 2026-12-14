@@ -128,3 +128,20 @@ def test_admin_makes_a_local_super_admin_once_and_is_refused_in_production(app, 
     monkeypatch.setenv("APP_ENV", "production")
     r = invoke(app, "seed-medal-test", "--admin")
     assert r.exit_code != 0 and "refused when APP_ENV=production" in r.output
+
+
+def test_the_people_seed_makes_each_kind_of_request_without_naming_anyone(app, tmp_path):
+    people = []
+    for lead, follow in (("Albert", "Zinnia"), ("Gordon", "Yolanda"), ("Marcus", "Xenia"), ("Tobias", "Willa")):  # couples who name each other: four events
+        people += [f"{lead}\tBronze\tLead\t{follow}", f"{follow}\tBronze\tFollow\t{lead}"]
+    people += ["Priya\tBronze\tFollow", "Quentin\tBronze\tLead", "Rosalind\tBeginner\tFollow", "Sebastian\tAdvanced\tLead", "Ulrika\tBronze\tFollow"]
+    f = tmp_path / "people.txt"
+    f.write_text("\n".join(people) + "\n", encoding="utf-8")
+    r = invoke(app, "seed-medal-test", "--people", str(f))
+    assert r.exit_code == 0 and "and 4 requests" in r.output, r.output
+    with connection(app) as c:
+        found = q.requests(c, q.programme(c)["id"])
+        assert sorted((x["kind"], x["why"]) for x in found) == [
+            ("mutual", "different levels"), ("mutual", "one is already in an event"), ("one-way", "asked, and open to requests"),
+            ("one-way", "asked, and open to requests")]
+        assert c.execute("SELECT COUNT(*) FROM programme_entries WHERE available = 1").fetchone()[0] == 1

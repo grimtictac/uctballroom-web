@@ -109,6 +109,35 @@ def seed_people(conn, cid, people):
     return emails
 
 
+def seed_requests(conn, cid):
+    """Make a few requests, so the Requests list has something in it. People are chosen by what they are (nobody is named here): someone already
+    in an event is opened to requests and asked for by two people who were looking; two more who were looking and are at different levels name
+    each other; and one who was looking names someone already in an event, who names them back. Returns how many requests there are."""
+    parts = queries.partnerships(conn, cid)
+    in_event = [e for p in parts if p["couples"] for e in (p["a"], p["b"])]
+    entries = queries.entries(conn, cid, live_only=True)
+    involved = {p["a"] for p in parts} | {p["b"] for p in parts}
+    asking = {r[0] for r in conn.execute("SELECT entry_id FROM programme_namings")}
+    looking = [e for e in entries if e["id"] not in involved and e["id"] not in asking and e["id"] not in in_event]
+    if len(in_event) < 4 or len(looking) < 5:
+        return 0
+    opener, other = in_event[0], in_event[2]  # in_event lists couples pair by pair: [0] and [1] are one couple, [2] is someone else
+    cmd.set_available(conn, None, opener, True)
+    for asker in looking[:2]:  # two people asking for the same person: one-way requests, the asker is evaluated
+        cmd.name_partner(conn, None, asker["id"], target=opener)
+    rest = looking[2:]
+    first = rest[0]
+    second = next((e for e in rest[1:] if e["level"] != first["level"]), None)
+    if second:  # different levels, named each other
+        cmd.name_partner(conn, None, first["id"], target=second["id"])
+        cmd.name_partner(conn, None, second["id"], target=first["id"])
+        rest = [e for e in rest if e["id"] not in (first["id"], second["id"])]
+    if rest:  # one is already in an event
+        cmd.name_partner(conn, None, rest[0]["id"], target=other)
+        cmd.name_partner(conn, None, other, target=rest[0]["id"])
+    return len(queries.requests(conn, cid))
+
+
 @click.command("seed-medal-test")
 @click.option("--people", "people_file", type=click.Path(dir_okay=False), help="A list of people to seed instead of the fake ones (default: data/seed-people.txt, if it exists).")
 @click.option("--admin", "dev_admin", is_flag=True, help="Also make admin@example.com the super admin (made if missing). Local testing only: refused when APP_ENV=production.")
@@ -146,10 +175,11 @@ def seed_medal_test_cmd(reset, people_file, dev_admin):
     cid = comp["id"]
     if people:
         seed_people(conn, cid, people)
+        requests = seed_requests(conn, cid)
         conn.commit()
         typed = sum(1 for p in people if p[3])
-        linked = conn.execute("SELECT COUNT(*) FROM programme_namings WHERE target_entry_id IS NOT NULL").fetchone()[0]
-        click.echo(f"Seeded {len(people)} members and entries from {path} ({typed} with a partner, {linked} linked, the rest waiting in the queue). Open /admin/medals/entries.")
+        linked = conn.execute("SELECT COUNT(*) FROM programme_namings WHERE target_entry_id IS NOT NULL AND linked_by = 'seed'").fetchone()[0]
+        click.echo(f"Seeded {len(people)} members and entries from {path} ({typed} with a partner, {linked} linked, the rest waiting in the queue) and {requests} requests. Open /admin/medals/entries.")
         return
     users = seed_users(conn, 24)
     ident = {i: conn.execute("SELECT student_number, phone FROM users WHERE id = ?", (uid,)).fetchone() for i, uid in enumerate(users)}
