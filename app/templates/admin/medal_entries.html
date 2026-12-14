@@ -17,6 +17,7 @@
   {% for k, label in (("available", "Available"), ("looking", "Looking"), ("confirmed", "Confirmed"), ("approval", "Approval"), ("partner", "Lists someone"), ("listedby", "Listed by someone")) %}
   <select name="{{ k }}" aria-label="{{ label }}"><option value="">{{ label }}: any</option><option value="1"{% if f[k] == "1" %} selected{% endif %}>{{ label }}: yes</option><option value="0"{% if f[k] == "0" %} selected{% endif %}>{{ label }}: no</option></select>
   {% endfor %}
+  <select name="issue" aria-label="Issue"><option value="">Issue: any</option>{% for k, label in issue_choices.items() %}<option value="{{ k }}"{% if k in issues %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
   <label><input type="checkbox" name="withdrawn" value="1"{% if f.withdrawn %} checked{% endif %}> Show withdrawn</label>
   <span id="sort-state"><input type="hidden" name="sort" value="{{ sort_key }}"><input type="hidden" name="dir" value="{{ sort_dir }}"></span>
   <a href="{{ url_for('admin.medals_entries') }}">Clear</a>

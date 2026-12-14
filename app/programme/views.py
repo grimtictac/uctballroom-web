@@ -54,6 +54,26 @@ def _do(action, done="Done."):
     return _back(done)
 
 
+ISSUES = {"asked": "Asked", "levels": "Different levels", "busy": "Already in another event", "unmatched": "Unmatched name",
+          "also": "Also has someone else", "listedyou": "Listed by someone, not listed back", "withdrawn": "Withdrawn partner"}
+
+
+def _issues(partners):
+    """The kinds of issue among one entry's partners, as a set of ISSUES keys (what the Issue filter looks for)."""
+    found = set()
+    for m in partners:
+        if m["state"] == "approval":
+            found |= {code for code, _ in m["reasons"] if code in ISSUES}
+        elif m["state"] == "unmatched":
+            found.add("unmatched")
+        elif m["state"] == "withdrawn":
+            found.add("withdrawn")
+        elif m["state"] == "info":
+            found.add("listedyou" if m["inbound"] else "also" if m["also"] else "")
+    found.discard("")
+    return found
+
+
 def _reason_parts(request, mine, other, name, doing, level):
     """Why one partner waits for approval, as [(code, sentence)]: `asked`, `levels` or `busy` (or `mutual` when none applies). The screen shows
     an icon for each code and the sentence as its tooltip. `doing` says who is already in an event (entry id -> (event name, who with)); `level` is
@@ -147,7 +167,7 @@ def build(conn):
                           else "unmatched" if not m["linked"] else "info")
         rows.append({"entry": e, "name": name(e["id"]), "level": LEVEL_LABEL.get(e["level"], e["level"]),
                      "role": ROLE_LABEL.get(users[e["user_id"]]["role"], "") if e["user_id"] in users else "",
-                     "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine, "own": [m for m in mine if not m["inbound"]], "inbound": [m for m in mine if m["inbound"]],
+                     "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine, "own": [m for m in mine if not m["inbound"]], "inbound": [m for m in mine if m["inbound"]], "issues": _issues(mine),
                      "available": bool(e["available"]) and not e["withdrawn"], "confirmed": confirmed, "events": list(dict.fromkeys(ev for m in mine for ev in m["events"])),
                      "looking": not e["withdrawn"] and not confirmed and not has_named,
                      "approvals": approvals, "reason": "; ".join(dict.fromkeys(_reason(r, name) for r in approvals))})
@@ -207,12 +227,15 @@ def medals_entries():
             rows = [r for r in rows if _flag(r, k) == (f[k] == "1")]
     if f["role"]:
         rows = [r for r in rows if r["role_slug"] == f["role"]]
+    issues = [i for i in request.args.getlist("issue") if i in ISSUES]
+    if issues:  # any of the chosen issues
+        rows = [r for r in rows if r["issues"] & set(issues)]
     if key:
         rows = sorted(rows, key=SORT_KEYS[key], reverse=direction == "desc")
-    keep = {k: v for k, v in f.items() if v}
+    keep = {k: v for k, v in f.items() if v} | ({"issue": issues} if issues else {})
     links = {k: url_for("admin.medals_entries", **keep, sort=k, dir="desc" if key == k and direction == "asc" else "asc") for k in SORT_KEYS}
     back = request.full_path.rstrip("?")
-    data.update(rows=rows, total=len(data["rows"]), f=f, yes_no=YES_NO, roles=ROLES, sort_links=links, sort_key=key, sort_dir=direction,
+    data.update(rows=rows, total=len(data["rows"]), f=f, issues=issues, issue_choices=ISSUES, yes_no=YES_NO, roles=ROLES, sort_links=links, sort_key=key, sort_dir=direction,
                 back=back, drawer=True, message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1")
     if request.headers.get("HX-Request"):
         return render_template("admin/_entries_results.html", oob=True, **data)

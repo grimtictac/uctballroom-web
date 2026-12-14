@@ -394,3 +394,17 @@ def test_the_key_explains_every_icon_the_lines_use(app, admin, people):
     key = html[html.index('class="key-menu"'):html.index('class="columns-menu"')]
     for icon in ("hand", "eye", "circle-check", "user-plus", "arrow-up-down", "lock", "circle-help", "split", "arrow-left", "ban", "check", "x"):
         assert f"#i-{icon}" in key
+
+
+def test_the_issue_filter_finds_the_entries_with_that_kind_of_issue(app, admin, people):
+    for who in ("ann", "jon", "kim"):
+        enter(admin, people[who])
+    ids = entry_ids(app)
+    post(admin, "/entry/" + str(ids["Ann Lee"]), do="available", available="1")
+    post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])  # a request: asked
+    post(admin, "/partner", entry_id=ids["Jon Smith"], text="Somebody Else")  # unmatched
+    assert names_in(admin.get(URL + "/entries?issue=asked").text) == ["Ann Lee", "Kim Park"]
+    assert names_in(admin.get(URL + "/entries?issue=unmatched").text) == ["Jon Smith"]
+    assert names_in(admin.get(URL + "/entries?issue=asked&issue=unmatched").text) == ["Ann Lee", "Jon Smith", "Kim Park"]  # any of them
+    assert names_in(admin.get(URL + "/entries?issue=nonsense").text) == ["Ann Lee", "Jon Smith", "Kim Park"]  # an unknown issue is ignored
+    assert names_in(admin.get(URL + "/entries?issue=asked&level=silver").text) == ["Kim Park"]  # and it combines with the other filters
