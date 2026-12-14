@@ -113,6 +113,8 @@ def build(conn):
         status = ("Withdrawn" if e["withdrawn"] else "Confirmed" if confirmed else "Pending" if mine else "Looking")
         approvals = [r for r in requests if e["id"] in (r["a"], r["b"])] if not e["withdrawn"] else []
         has_named = any(n["entry_id"] == e["id"] for n in namings)
+        for m in mine:  # a partner who is waiting for approval carries the request, so the table can put the buttons next to their name
+            m["approval"] = next((r for r in approvals if m["other"] in (r["a"], r["b"])), None)
         rows.append({"entry": e, "name": name(e["id"]), "level": LEVEL_LABEL.get(e["level"], e["level"]),
                      "role": ROLE_LABEL.get(users[e["user_id"]]["role"], "") if e["user_id"] in users else "",
                      "role_slug": users[e["user_id"]]["role"] if e["user_id"] in users else "", "status": status, "partners": mine,

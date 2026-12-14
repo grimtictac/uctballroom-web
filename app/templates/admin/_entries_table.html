@@ -7,12 +7,14 @@
   <tr id="entry-{{ r.entry.id }}"{% if r.entry.withdrawn %} class="muted"{% endif %}>
     <td data-col="name">{{ r.name }}{% if r.entry.withdrawn %} <small>(withdrawn)</small>{% endif %}</td>
     <td data-col="level">{{ r.level }}</td><td data-col="role">{{ r.role }}</td>
-    <td data-col="partner">{% for p in r.partners %}<div class="partner-line">{% if p.other %}<a class="jump" href="#entry-{{ p.other }}">{{ p.label }}</a>{% else %}{{ p.label }}{% endif %}{% if not p.events and p.detail != 'needs approval' %}<br><span class="flag">{{ p.detail }}</span>{% endif %}</div>{% endfor %}</td>
+    <td data-col="partner">{% for p in r.partners %}<div class="partner-line">{% if p.other %}<a class="jump" href="#entry-{{ p.other }}">{{ p.label }}</a>{% else %}{{ p.label }}{% endif %}{% if p.approval %}
+      <form method="post" action="{{ url_for('admin.medals_approve') }}" class="inline-form icon-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ p.approval.partnership }}"><input type="hidden" name="who" value="{{ p.approval.evaluated }}"><button class="icon-btn icon-btn--approve" type="submit" title="Approve {{ p.label }} as {{ r.name }}'s partner" aria-label="Approve {{ p.label }} as {{ r.name }}'s partner">✔</button></form>
+      {% if p.approval.kind == 'one-way' %}<form method="post" action="{{ url_for('admin.medals_decline') }}" class="inline-form icon-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ p.approval.partnership }}"><button class="icon-btn icon-btn--decline" type="submit" title="Decline {{ p.label }}: take the request back" aria-label="Decline {{ p.label }} as {{ r.name }}'s partner">✖</button></form>{% endif %}{% endif %}{% if not p.events and p.detail != 'needs approval' %}<br><span class="flag">{{ p.detail }}</span>{% endif %}</div>{% endfor %}</td>
+
     <td data-col="available" class="icon-cell">{{ '✋' if r.available }}</td><td data-col="looking" class="icon-cell">{{ '👀' if r.looking }}</td><td data-col="confirmed" class="icon-cell">{{ '✅' if r.confirmed }}</td>
     <td data-col="event">{{ r.events | join(', ') }}</td>
-    <td data-col="approval">{% for w in r.approvals %}<div class="approve-row">
-      <form method="post" action="{{ url_for('admin.medals_approve') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ w.partnership }}"><input type="hidden" name="who" value="{{ w.evaluated }}"><button class="btn btn--small btn--approve" type="submit">Approve</button></form>
-      {% if w.kind == 'one-way' %}<form method="post" action="{{ url_for('admin.medals_decline') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ w.partnership }}"><button class="btn btn--small btn--decline" type="submit">Decline</button></form>{% endif %}</div>{% endfor %}{% if r.reason %}<div class="reason">{{ r.reason }}</div>{% endif %}</td>
+    <td data-col="approval">{% if r.reason %}<div class="reason">{{ r.reason }}</div>{% endif %}</td>
+
     <td data-col="actions"><a class="btn btn--small" href="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}"{% if drawer %} hx-get="{{ url_for('admin.medals_entry_page', entry_id=r.entry.id) }}" hx-target="#edit-drawer-body" hx-swap="innerHTML" hx-push-url="false"{% endif %}>Edit</a></td></tr>
   {% else %}<tr><td colspan="10" class="muted">{% if total %}No entries match.{% else %}Nobody is entered yet.{% endif %}</td></tr>{% endfor %}</tbody></table>
 <p class="muted">{% if rows | length == total %}{{ total }} entries{% else %}Showing {{ rows | length }} of {{ total }} entries{% endif %}.</p>

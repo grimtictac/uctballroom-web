@@ -742,3 +742,11 @@ p { margin: 0 0 1em; }
 .jump:hover { color: var(--accent); }
 .partner-line + .partner-line { margin-top: .3rem; }
 .reason { margin-top: .3rem; font-size: .85rem; color: var(--muted); }
+
+/* Approve (green tick) and decline (red cross) sit right after the partner's name. */
+.icon-form { display: inline-flex; margin-left: .3rem; vertical-align: middle; }
+.icon-btn { width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: 50%; font: inherit; font-size: .8rem; line-height: 1; color: #fff; cursor: pointer; }
+.icon-btn--approve { background: #1f6f43; }
+.icon-btn--approve:hover { background: #26844f; }
+.icon-btn--decline { background: #a4262c; }
+.icon-btn--decline:hover { background: #bd2f36; }
