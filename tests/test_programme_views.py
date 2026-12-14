@@ -290,7 +290,7 @@ def test_the_table_shows_icons_and_the_event_in_its_own_column(app, admin, peopl
     post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
     post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Ann Lee"])
     html = admin.get(URL + "/entries").text
-    assert "✋" in html and "👀" in html and "✅" in html
+    assert 'aria-label="Available to partner"' in html and 'aria-label="Looking for a partner"' in html and 'aria-label="In an event"' in html
     assert html.count(">Bronze Medal Test 1</span>") == 2  # in the Event column for both dancers, no longer in Detail
 
 
@@ -324,7 +324,7 @@ def test_a_partner_who_also_has_someone_else_says_so_with_a_link_and_a_warning_a
     post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
     post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Kim Park"])
     html = admin.get(URL + "/entries").text
-    assert f'also has <a class="jump" href="#entry-{ids["Kim Park"]}">Kim Park</a> ⓘ' in html  # on Ann's row: Jon also has Kim, a link
+    assert f'also has <a class="jump" href="#entry-{ids["Kim Park"]}">Kim Park</a> <span class="ic ic--info"' in html  # on Ann's row: Jon also has Kim, a link
     assert html.count('class="panel-item"') >= 4  # a line per partner in each person's details panel
 
 

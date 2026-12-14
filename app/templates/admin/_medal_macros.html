@@ -6,3 +6,4 @@
   <input name="text" placeholder="Their name" maxlength="100" autocomplete="off">
   <input name="identifier" placeholder="Student no., email or phone (optional)" maxlength="100" autocomplete="off">
 {% endmacro %}
+{% macro icon(name, label='') %}<span class="ic ic--{{ name }}"{% if label %} title="{{ label }}" role="img" aria-label="{{ label }}"{% endif %}><svg class="icon" aria-hidden="true" focusable="false"><use href="{{ asset('icons.svg') }}#i-{{ name }}"/></svg></span>{% endmacro %}
