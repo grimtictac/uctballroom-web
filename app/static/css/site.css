@@ -724,7 +724,14 @@ p { margin: 0 0 1em; }
 .flag--end::before { content: none; }  /* in the entries table the warning is written at the end of the line */
 
 /* The Columns menu on the entries page, and the grip at the right edge of a heading that resizes its column. */
-.columns-menu { position: relative; margin-left: auto; }
+.columns-menu, .key-menu { position: relative; }
+.key-menu { margin-left: auto; }
+.key-menu > summary { cursor: pointer; list-style: none; }
+.key-menu .panel { position: absolute; right: 0; top: calc(100% + .3rem); z-index: 70; min-width: 24rem; padding: .6rem .9rem; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
+.key-list { display: grid; grid-template-columns: 2.2rem 1fr; gap: .35rem .5rem; align-items: center; margin: 0; }
+.key-list dt { display: flex; justify-content: center; }
+.key-list dd { margin: 0; }
+.ic-link { display: inline-flex; color: #e8757d; }
 .columns-menu > summary { cursor: pointer; list-style: none; }
 .columns-menu .panel { position: absolute; right: 0; top: calc(100% + .3rem); z-index: 70; min-width: 15rem; padding: .6rem .8rem; background: var(--bg-elev);
   border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }

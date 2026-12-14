@@ -56,16 +56,17 @@ def _do(action, done="Done."):
     return _back(done)
 
 
-def _line_reason(request, mine, other, name, doing, level):
-    """Why one partner waits for approval, short, for the line that sits beside that partner's name. `doing` says who is already in an event
-    (entry id -> (event name, who with)); `level` is an entry's level as a label."""
+def _reason_parts(request, mine, other, name, doing, level):
+    """Why one partner waits for approval, as [(code, sentence)]: `asked`, `levels` or `busy` (or `mutual` when none applies). The screen shows
+    an icon for each code and the sentence as its tooltip. `doing` says who is already in an event (entry id -> (event name, who with)); `level` is
+    an entry's level as a label."""
     if request["kind"] == "one-way":
         asker = request["asker"]
-        return f"{name(asker)} asked; {name(other if asker == mine else mine)} is available to partner"
+        return [("asked", f"{name(asker)} asked; {name(other if asker == mine else mine)} is available to partner")]
     a, b = request["a"], request["b"]
-    reasons = [f"{name(a)} ({level(a)}) and {name(b)} ({level(b)}) are at different levels"] if level(a) != level(b) else []
-    reasons += [f"{name(x)} is already doing {doing[x][0]} with {doing[x][1]}" for x in (a, b) if x in doing]
-    return "; ".join(reasons) or "named each other"
+    parts = [("levels", f"{name(a)} ({level(a)}) and {name(b)} ({level(b)}) are at different levels")] if level(a) != level(b) else []
+    parts += [("busy", f"{name(x)} is already doing {doing[x][0]} with {doing[x][1]}") for x in (a, b) if x in doing]
+    return parts or [("mutual", "They named each other")]
 
 
 def _reason(request, name):
@@ -140,11 +141,8 @@ def build(conn):
         has_named = any(n["entry_id"] == e["id"] for n in namings)
         for m in mine:  # a partner who is waiting for approval carries the request, so the table can put the buttons next to their name
             m["approval"] = next((r for r in approvals if m["other"] in (r["a"], r["b"])), None)
-            m["reason"] = _line_reason(m["approval"], e["id"], m["other"], name, doing, level) if m["approval"] else ""
-            ap = m["approval"]
-            m["reason_short"] = ("" if not ap else "asked" if ap["kind"] == "one-way" else " · ".join(
-                x for x in ("different levels" if level(ap["a"]) != level(ap["b"]) else "", "already in an event" if {ap["a"], ap["b"]} & doing.keys() else "") if x)
-                or "named each other")
+            m["reasons"] = _reason_parts(m["approval"], e["id"], m["other"], name, doing, level) if m["approval"] else []
+            m["reason"] = "; ".join(text for _, text in m["reasons"])
             # What kind of partner this is: confirmed (in an event together), approval (waiting for a person), unmatched (a typed name nobody
             # has matched), withdrawn, or info (one-way and nothing to approve: nothing to do).
             m["state"] = ("confirmed" if m["events"] else "withdrawn" if m["detail"] == "withdrawn" else "approval" if m["approval"]

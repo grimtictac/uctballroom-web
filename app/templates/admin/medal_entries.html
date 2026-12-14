@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Medal entries · UCT Ballroom{% endblock %}
 {% block page_class %} page--wide{% endblock %}
+{% from "admin/_medal_macros.html" import icon with context %}
 {% block scripts %}<script src="{{ asset('js/admin-medals.js') }}" defer></script>{% endblock %}
 {% block content %}
 <h1>Medal entries</h1>
@@ -20,6 +21,19 @@
   <span id="sort-state"><input type="hidden" name="sort" value="{{ sort_key }}"><input type="hidden" name="dir" value="{{ sort_dir }}"></span>
   <a href="{{ url_for('admin.medals_entries') }}">Clear</a>
   <button type="button" class="btn btn--small" data-panels="open">Expand all</button><button type="button" class="btn btn--small" data-panels="close">Collapse all</button>
+  <details class="key-menu"><summary class="btn btn--small">Key</summary>
+    <div class="panel">
+      <h4 class="panel-head">Dots</h4>
+      <dl class="key-list">{% for k, text in states.items() %}<dt><span class="dot dot--{{ k }}"></span></dt><dd>{{ text }}</dd>{% endfor %}</dl>
+      <h4 class="panel-head">Icons</h4>
+      <dl class="key-list">
+        <dt>{{ icon('hand') }}</dt><dd>Available to partner</dd><dt>{{ icon('eye') }}</dt><dd>Looking: has named nobody and is not in an event</dd>
+        <dt>{{ icon('circle-check') }}</dt><dd>In an event</dd><dt>{{ icon('user-plus') }}</dt><dd>Asked, and the other is available to partner</dd>
+        <dt>{{ icon('arrow-up-down') }}</dt><dd>They named each other at different levels</dd><dt>{{ icon('lock') }}</dt><dd>Already doing another event with someone</dd>
+        <dt>{{ icon('circle-help') }}</dt><dd>A typed name nobody has matched (opens the queue)</dd><dt>{{ icon('split') }}</dt><dd>Also has someone else</dd>
+        <dt>{{ icon('arrow-left') }}</dt><dd>Listed them, and they did not list back (+n: others that person has)</dd><dt>{{ icon('ban') }}</dt><dd>Withdrawn</dd>
+        <dt><span class="icon-btn icon-btn--approve">{{ icon('check') }}</span></dt><dd>Approve the couple</dd><dt><span class="icon-btn icon-btn--decline">{{ icon('x') }}</span></dt><dd>Decline: take the request back</dd>
+      </dl></div></details>
   <details class="columns-menu"><summary class="btn btn--small">Columns</summary>
     <div class="panel"><ul id="columns-list"></ul><button type="button" id="columns-reset" class="btn btn--small">Reset columns</button></div></details>
 </form>
