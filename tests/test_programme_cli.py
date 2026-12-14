@@ -134,7 +134,7 @@ def test_the_people_seed_makes_each_kind_of_request_without_naming_anyone(app, t
     people = []
     for lead, follow in (("Albert", "Zinnia"), ("Gordon", "Yolanda"), ("Marcus", "Xenia"), ("Tobias", "Willa")):  # couples who name each other: four events
         people += [f"{lead}\tBronze\tLead\t{follow}", f"{follow}\tBronze\tFollow\t{lead}"]
-    people += ["Priya\tBronze\tFollow", "Quentin\tBronze\tLead", "Rosalind\tBeginner\tFollow", "Sebastian\tAdvanced\tLead", "Ulrika\tBronze\tFollow"]
+    people += ["Priya\tBronze\tFollow", "Quentin\tBronze\tLead", "Rosalind\tBeginner\tFollow", "Sebastian\tAdvanced\tLead", "Ulrika\tBronze\tFollow", "Valeria\tBronze\tFollow"]
     f = tmp_path / "people.txt"
     f.write_text("\n".join(people) + "\n", encoding="utf-8")
     r = invoke(app, "seed-medal-test", "--people", str(f))
@@ -145,3 +145,38 @@ def test_the_people_seed_makes_each_kind_of_request_without_naming_anyone(app, t
             ("mutual", "different levels"), ("mutual", "one is already in an event"), ("one-way", "asked someone who is available to partner"),
             ("one-way", "asked someone who is available to partner")]
         assert c.execute("SELECT COUNT(*) FROM programme_entries WHERE available = 1").fetchone()[0] == 1
+
+
+def test_marked_partners_make_the_tested_couple_and_the_approvals_in_the_right_order(app, tmp_path):
+    f = tmp_path / "people.txt"
+    people = [
+        "Ben\tBeginner\tLead\tOlivia, Juliana*, Hannah",   # three beginner followers, but only Juliana was tested
+        "Olivia\tBeginner\tFollow\tBen", "Juliana\tBeginner\tFollow", "Hannah\tBeginner\tFollow\tRandall", "Randall\tBeginner\tLead\tHannah",
+        "Gage\tAdvanced\tLead\tAmy, Buyisiwe!",           # an advanced couple, and a beginner follower tested alone
+        "Amy\tAdvanced\tFollow\tGage", "Buyisiwe\tBeginner\tFollow",
+    ]
+    f.write_text("\n".join(people) + "\n", encoding="utf-8")
+    r = invoke(app, "seed-medal-test", "--people", str(f))
+    assert r.exit_code == 0, r.output
+    with connection(app) as c:
+        couples = {(x["a"], x["b"], x["evaluated"], x["made_by"]) for x in c.execute(
+            "SELECT ua.full_name AS a, ub.full_name AS b, ee.evaluated, ee.made_by FROM programme_event_entries ee "
+            "JOIN programme_partnerships p ON p.id = ee.partnership_id JOIN programme_entries ea ON ea.id = p.entry_a JOIN programme_entries eb ON eb.id = p.entry_b "
+            "JOIN users ua ON ua.id = ea.user_id JOIN users ub ON ub.id = eb.user_id")}
+        by = {frozenset((a, b)): (ev, mb) for a, b, ev, mb in couples}
+        assert by[frozenset(("Ben", "Juliana"))] == ("both", "system")  # the tested couple, not Ben with Olivia
+        assert frozenset(("Ben", "Olivia")) not in by
+        assert by[frozenset(("Gage", "Amy"))] == ("both", "system")
+        gage_buyisiwe = by[frozenset(("Gage", "Buyisiwe"))]
+        assert gage_buyisiwe[1] == "organiser" and gage_buyisiwe[0] in ("a", "b")
+        evaluated = c.execute("SELECT u.full_name FROM programme_event_entries ee JOIN programme_partnerships p ON p.id = ee.partnership_id "
+                              "JOIN programme_entries e ON e.id = CASE ee.evaluated WHEN 'a' THEN p.entry_a ELSE p.entry_b END JOIN users u ON u.id = e.user_id "
+                              "WHERE ee.made_by = 'organiser'").fetchall()
+        assert [x[0] for x in evaluated] == ["Buyisiwe"]  # only she is tested; Gage supports
+
+
+def test_a_marked_partner_must_be_one_person_in_the_list(app, tmp_path):
+    f = tmp_path / "people.txt"
+    f.write_text("Ben\tBeginner\tLead\tNobody*\n", encoding="utf-8")
+    r = invoke(app, "seed-medal-test", "--people", str(f))
+    assert r.exit_code != 0 and "exact name of one person" in r.output

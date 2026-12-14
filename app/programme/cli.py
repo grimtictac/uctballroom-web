@@ -60,7 +60,7 @@ def default_people_file():
 
 def read_people(path):
     """The people in a local list (not in the repository): one per line, `name`, `level`, `role` and optionally the `partner` as that person typed it,
-    separated by a tab or two or more spaces. Returns [(name, level slug, role slug, partner text)]."""
+    separated by a tab or two or more spaces. The partner may be several, separated by commas (see `parse_partners`). Returns [(name, level slug, role slug, partner text)]."""
     levels = {label.lower(): slug for slug, label in LEVELS} | {slug: slug for slug, _ in LEVELS}
     roles = {label.lower(): slug for slug, label in ROLES}
     people = []
@@ -85,56 +85,102 @@ def example_email(name, taken):
     return email
 
 
+def parse_partners(raw):
+    """The partners in a list's last column: names separated by commas, each with an optional mark. Returns [(name, mark)].
+      Name    typed as that person's partner, left for the app to match (an event if they name each other at one level)
+      Name*   the couple that was tested: both name each other first, so it is the event even if others also named them
+      Name!   approved afterwards by an organiser with only Name evaluated (the other supports), whatever the levels"""
+    out = []
+    for item in (x.strip() for x in raw.split(",")):
+        if item:
+            out.append((item.rstrip("*!").strip(), item[-1] if item[-1] in "*!" else ""))
+    return out
+
+
 def seed_people(conn, cid, people):
     """Make a member for each person, enter them at their level, and record each partner as typed. This is test data, so a typed name that
     fits exactly one entered person is linked straight away (linked_by 'seed'); one that fits several (two Sarahs) waits in the queue for
-    someone to decide. Returns the member emails."""
-    taken, emails = set(), []
+    someone to decide. Marked partners (`*`, `!`: see parse_partners) are made through the same commands, in this order: the `*` couples
+    first, then everyone's typed partners, then the `!` approvals. Returns the member emails."""
+    taken, emails, entry_ids = set(), [], []
     for i, (name, level, role, partner) in enumerate(people):
         email = example_email(name, taken)
         emails.append(email)
         uid = conn.execute("INSERT INTO users (email, full_name, phone, student_number, level, role) VALUES (?, ?, ?, ?, ?, ?)",
                            (email, name, f"082 555 {1000 + i:04d}", f"SEED{chr(65 + i % 26)}{chr(65 + i // 26)}{i:03d}", level, role)).lastrowid
-        cmd.create_entry(conn, None, cid, uid, level)
-    for (name, _, _, partner), email in zip(people, emails):
-        if partner:
-            entry = conn.execute("SELECT e.id FROM programme_entries e JOIN users u ON u.id = e.user_id WHERE u.email = ?", (email,)).fetchone()["id"]
-            cmd.name_partner(conn, None, entry, text=partner)
+        entry_ids.append(cmd.create_entry(conn, None, cid, uid, level))
+    parsed = [parse_partners(p[3]) for p in people]
+    by_name = {}
+    for p, eid in zip(people, entry_ids):
+        by_name.setdefault(p[0].casefold(), []).append(eid)
+
+    def marked(text):  # a marked partner is found by their exact name, and must be one person
+        ids = by_name.get(text.casefold(), [])
+        if len(ids) != 1:
+            raise click.ClickException(f"A marked partner must be the exact name of one person in the list, got {text!r}.")
+        return ids[0]
+
+    def name_both(a, b):
+        for x, y in ((a, b), (b, a)):
+            if not conn.execute("SELECT 1 FROM programme_namings WHERE entry_id = ? AND target_entry_id = ?", (x, y)).fetchone():
+                cmd.name_partner(conn, None, x, target=y)
+
+    for eid, items in zip(entry_ids, parsed):  # the tested couples first, so they are the events
+        for text, mark in items:
+            if mark == "*":
+                name_both(eid, marked(text))
+    for eid, items in zip(entry_ids, parsed):
+        for text, mark in items:
+            if not mark:
+                cmd.name_partner(conn, None, eid, text=text)
     users, live = queries.users_by_id(conn), queries.entries(conn, cid, live_only=True)
     by_id, dismissed = {e["id"]: e for e in live}, queries.dismissed(conn, cid)
     for naming in queries.unresolved_namings(conn, cid):
         fits = matching.candidates(naming, by_id.get(naming["entry_id"]), live, users, dismissed)
         if len(fits) == 1:
             cmd.link_partner(conn, None, naming["id"], fits[0].entry_id, by="seed", evidence="test data")
+    for eid, items in zip(entry_ids, parsed):  # then the approvals: only the marked partner is evaluated
+        for text, mark in items:
+            if mark == "!":
+                other = marked(text)
+                name_both(eid, other)
+                pid = cmd.ensure_partnership(conn, cid, eid, other)
+                if not conn.execute("SELECT 1 FROM programme_event_entries WHERE partnership_id = ?", (pid,)).fetchone():
+                    cmd.enter_couple(conn, None, pid, "a" if other < eid else "b")
     return emails
 
 
 def seed_requests(conn, cid):
-    """Make a few requests, so the Requests list has something in it. People are chosen by what they are (nobody is named here): someone already
-    in an event is opened to requests and asked for by two people who were looking; two more who were looking and are at different levels name
-    each other; and one who was looking names someone already in an event, who names them back. Returns how many requests there are."""
+    """Make a few requests, so the Requests list has something in it. People are chosen by what they are (nobody is named here), and it is leads
+    who dance more than once: a lead already in an event is opened to requests and asked for by two followers who were looking; a looking lead
+    and a looking follower at different levels name each other; and one more looking follower names another lead who is already in an event, who
+    names her back. Returns how many requests there are."""
     parts = queries.partnerships(conn, cid)
-    in_event = [e for p in parts if p["couples"] for e in (p["a"], p["b"])]
-    entries = queries.entries(conn, cid, live_only=True)
+    users = queries.users_by_id(conn)
+    role = lambda e: users[e["user_id"]]["role"] if e["user_id"] in users else ""
+    by_id = {e["id"]: e for e in queries.entries(conn, cid, live_only=True)}
+    in_event = [by_id[e] for p in parts if p["couples"] for e in (p["a"], p["b"]) if e in by_id]
+    leads_in_event = [e for e in in_event if role(e) == "lead"]
     involved = {p["a"] for p in parts} | {p["b"] for p in parts}
     asking = {r[0] for r in conn.execute("SELECT entry_id FROM programme_namings")}
-    looking = [e for e in entries if e["id"] not in involved and e["id"] not in asking and e["id"] not in in_event]
-    if len(in_event) < 4 or len(looking) < 5:
-        return 0
-    opener, other = in_event[0], in_event[2]  # in_event lists couples pair by pair: [0] and [1] are one couple, [2] is someone else
-    cmd.set_available(conn, None, opener, True)
-    for asker in looking[:2]:  # two people asking for the same person: one-way requests, the asker is evaluated
-        cmd.name_partner(conn, None, asker["id"], target=opener)
-    rest = looking[2:]
-    first = rest[0]
-    second = next((e for e in rest[1:] if e["level"] != first["level"]), None)
-    if second:  # different levels, named each other
-        cmd.name_partner(conn, None, first["id"], target=second["id"])
-        cmd.name_partner(conn, None, second["id"], target=first["id"])
-        rest = [e for e in rest if e["id"] not in (first["id"], second["id"])]
-    if rest:  # one is already in an event
-        cmd.name_partner(conn, None, rest[0]["id"], target=other)
-        cmd.name_partner(conn, None, other, target=rest[0]["id"])
+    looking = [e for e in by_id.values() if e["id"] not in involved and e["id"] not in asking and e not in in_event]
+    follows = [e for e in looking if role(e) == "follow"]
+    leads = [e for e in looking if role(e) == "lead"]
+    if leads_in_event:
+        opener = leads_in_event[0]
+        cmd.set_available(conn, None, opener["id"], True)
+        for asker in follows[:2]:  # two followers asking for the same lead: one-way requests, the asker is evaluated
+            cmd.name_partner(conn, None, asker["id"], target=opener["id"])
+        follows = follows[2:]
+    pair = next(((lead, f) for lead in leads for f in follows if lead["level"] != f["level"]), None)
+    if pair:  # different levels, named each other
+        for x, y in (pair, pair[::-1]):
+            cmd.name_partner(conn, None, x["id"], target=y["id"])
+        follows = [f for f in follows if f["id"] != pair[1]["id"]]
+    if follows and len(leads_in_event) > 1:  # one is already in an event
+        other = leads_in_event[1]
+        cmd.name_partner(conn, None, follows[0]["id"], target=other["id"])
+        cmd.name_partner(conn, None, other["id"], target=follows[0]["id"])
     return len(queries.requests(conn, cid))
 
 
