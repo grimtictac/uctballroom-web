@@ -102,7 +102,7 @@ def test_a_typed_name_waits_in_the_queue_with_suggestions_and_can_be_linked_or_t
     assert "waiting to be matched (0)" in html and "programme.partner_linked" in audit(app)
 
 
-def test_the_events_page_edits_an_event_and_a_pair_at_two_levels_waits_for_a_decision(app, admin, people):
+def test_the_events_page_edits_an_event_and_requests_wait_for_approval_or_decline(app, admin, people):
     for who in ("ann", "jon", "kim"):
         enter(admin, people[who])
     ids = entry_ids(app)
@@ -111,7 +111,7 @@ def test_the_events_page_edits_an_event_and_a_pair_at_two_levels_waits_for_a_dec
     post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Jon Smith"])
     post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Kim Park"])  # bronze and silver: nothing is made for them
     page = admin.get(URL + "/events").text
-    assert "Bronze Medal Test 1" in page and "Waiting for a decision (1)" in page and "Kim Park" in page
+    assert "Bronze Medal Test 1" in page and "Requests (1)" in page and "Kim Park" in page
     [event] = query(app, "SELECT id FROM programme_events")
     [couple] = query(app, "SELECT id FROM programme_event_entries")
     assert "Both are evaluated" in admin.get(URL + f"/events/{event['id']}", headers={"HX-Request": "true"}).text
@@ -122,8 +122,15 @@ def test_the_events_page_edits_an_event_and_a_pair_at_two_levels_waits_for_a_dec
     assert "Take them out" not in admin.get(URL + f"/events/{event['id']}").text  # the app's own couple stays while they qualify
     with connection(app) as c:
         pid = next(p["id"] for p in q.partnerships(c, 1) if not p["couples"] and p["mutual"])
-    post(admin, "/decide", partnership_id=pid, who="a")
-    assert len(query(app, "SELECT id FROM programme_events")) == 2 and "Waiting for a decision" not in admin.get(URL + "/events").text
+    post(admin, "/approve", partnership_id=pid, who="a")
+    assert len(query(app, "SELECT id FROM programme_events")) == 2 and "Requests (" not in admin.get(URL + "/events").text
+    post(admin, f"/entry/{ids['Ann Lee']}", do="available", available="1")  # Ann is open to requests now
+    post(admin, "/partner", entry_id=ids["Kim Park"], target=ids["Ann Lee"])
+    html = admin.get(URL + "/events").text
+    assert "Requests (1)" in html and "Kim Park asked" in html and "awaiting approval" in admin.get(URL + "/entries").text
+    assert "Decline" in html and "asked, and open to requests" in html
+    post(admin, "/decline", partnership_id=query(app, "SELECT id FROM programme_partnerships WHERE entry_a = ? AND entry_b = ?", *sorted((ids["Ann Lee"], ids["Kim Park"])))[0]["id"])
+    assert "Requests (" not in admin.get(URL + "/events").text and "programme.partner_unnamed" in audit(app)
     [mine] = query(app, "SELECT id FROM programme_event_entries WHERE made_by = 'organiser'")
     post(admin, f"/couple/{mine['id']}", do="remove")
     assert len(query(app, "SELECT id FROM programme_events")) == 1  # the event the person made goes with its only couple

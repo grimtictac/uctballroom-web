@@ -10,14 +10,17 @@
 {% if message %}<p class="{{ 'status' if ok else 'form-error' }}" role="status">{{ message }}</p>{% endif %}
 <dialog id="edit-drawer" class="edit-drawer" aria-label="Edit an event"><div id="edit-drawer-body" class="edit-drawer-body"></div></dialog>
 <div id="events-area">
-{% if waiting %}
-<h2>Waiting for a decision ({{ waiting | length }})</h2>
-<p class="muted">They named each other, but they are at different levels, so nothing was made for them. Choose who is evaluated to make their event.</p>
-<div class="audit-scroll"><table class="audit-table"><thead><tr><th>Dancer</th><th>Level</th><th>Dancer</th><th>Level</th><th>Who is evaluated</th></tr></thead><tbody>
-  {% for w in waiting %}<tr><td>{{ w.a }}</td><td>{{ w.a_level }}</td><td>{{ w.b }}</td><td>{{ w.b_level }}</td>
-    <td><form method="post" action="{{ url_for('admin.medals_decide') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ w.id }}">
-      <select name="who"><option value="both">Both</option><option value="a">{{ w.a }} only</option><option value="b">{{ w.b }} only</option></select>
-      <button class="btn btn--small" type="submit">Make the event</button></form></td></tr>{% endfor %}</tbody></table></div>
+{% if requests %}
+<h2>Requests ({{ requests | length }})</h2>
+<p class="muted">Nothing is made for these until a person approves them. Choose who is evaluated, then approve. Declining a request takes the asker's name for the other back.</p>
+<div class="audit-scroll"><table class="audit-table"><thead><tr><th>Dancers</th><th>Why</th><th>Evaluated</th><th>Actions</th></tr></thead><tbody>
+  {% for w in requests %}<tr>
+    <td>{{ w.a }} <small class="muted">({{ w.a_level }})</small> &amp; {{ w.b }} <small class="muted">({{ w.b_level }})</small>{% if w.asker %}<br><small class="muted">{{ w.asker }} asked</small>{% endif %}</td>
+    <td>{{ w.why }}</td>
+    <td colspan="2"><form method="post" action="{{ url_for('admin.medals_approve') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ w.id }}">
+      <select name="who" aria-label="Who is evaluated"><option value="both"{% if w.evaluated == 'both' %} selected{% endif %}>Both</option><option value="a"{% if w.evaluated == 'a' %} selected{% endif %}>{{ w.a }} only</option><option value="b"{% if w.evaluated == 'b' %} selected{% endif %}>{{ w.b }} only</option></select>
+      <button class="btn btn--small" type="submit">Approve</button></form>
+      {% if w.kind == 'one-way' %}<form method="post" action="{{ url_for('admin.medals_decline') }}" class="inline-form">{{ csrf() }}<input type="hidden" name="partnership_id" value="{{ w.id }}"><button class="btn btn--small" type="submit">Decline</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 {% endif %}
 <h2>Events ({{ events | length }})</h2>
 {% include "admin/_events_table.html" %}

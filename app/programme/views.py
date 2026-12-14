@@ -62,6 +62,7 @@ def build(conn):
     by_id = {e["id"]: e for e in entry_rows}
     name = lambda eid: users[by_id[eid]["user_id"]]["full_name"] if eid in by_id and by_id[eid]["user_id"] in users else "(deleted member)"
     parts = queries.partnerships(conn, cid)
+    asking = {r["partnership"] for r in queries.requests(conn, cid)}  # pairs waiting for a person to approve them
     namings = conn.execute("SELECT n.* FROM programme_namings n JOIN programme_entries e ON e.id = n.entry_id WHERE e.programme_id = ? ORDER BY n.id", (cid,)).fetchall()
 
     def said(eid):
@@ -80,6 +81,8 @@ def build(conn):
                     detail, flag = ", ".join(events), False
                 elif other and other["withdrawn"]:
                     detail, flag = "withdrawn", True
+                elif p and p["id"] in asking:
+                    detail, flag = "awaiting approval", True
                 elif p and p["mutual"]:
                     detail, flag = "named each other", False
                 else:
@@ -93,7 +96,7 @@ def build(conn):
             if e["id"] in (p["a"], p["b"]) and p["named_by"] and e["id"] not in p["named_by"]:
                 other = p["a"] if p["b"] == e["id"] else p["b"]
                 events = [c["event_name"] for c in p["couples"]]
-                mine.append({"naming": None, "label": name(other), "other": other, "linked": True, "detail": ", ".join(events) or "named them",
+                mine.append({"naming": None, "label": name(other), "other": other, "linked": True, "detail": ", ".join(events) or ("awaiting approval" if p["id"] in asking else "named them"),
                              "flag": not events, "identifier": "", "events": events})
         status = ("Withdrawn" if e["withdrawn"] else "Entered" if any(m["events"] for m in mine) else "Pending" if mine else "Looking")
         rows.append({"entry": e, "name": name(e["id"]), "level": LEVEL_LABEL.get(e["level"], e["level"]),
@@ -252,7 +255,7 @@ def medals_couple(couple_id):
 
 
 def build_events(conn):
-    """The events with their couples (a medal-test event has one), in time order, and the pairs waiting for an organiser's decision."""
+    """The events with their couples (a medal-test event has one), in time order, and the requests waiting for a person's approval."""
     comp = queries.programme(conn)
     users = queries.users_by_id(conn)
     by_id = {e["id"]: e for e in queries.entries(conn, comp["id"])}
@@ -272,10 +275,10 @@ def build_events(conn):
                                     "evaluated_label": evaluated_label, "evaluated": c["evaluated"], "made_by": c["made_by"], "warnings": warnings})
         events.append({"id": ev["id"], "name": ev["name"], "level_slug": ev["level"], "level": LEVEL_LABEL.get(ev["level"], ""),
                        "starts_at": ev["starts_at"], "auto": bool(ev["auto"]), "couples": couples})
-    waiting = [{"id": p["id"], "a": name(p["a"]), "b": name(p["b"]), "a_level": level(p["a"]), "b_level": level(p["b"]),
-                }
-               for p in parts if p["mutual"] and not p["couples"]]
-    return {"programme": comp, "events": events, "waiting": waiting, "levels": LEVELS}
+    requests = [{"id": r["partnership"], "a": name(r["a"]), "b": name(r["b"]), "a_level": level(r["a"]), "b_level": level(r["b"]), "kind": r["kind"],
+                 "why": r["why"], "evaluated": r["evaluated"], "asker": name(r["asker"]) if r["asker"] else None}
+                for r in queries.requests(conn, comp["id"])]
+    return {"programme": comp, "events": events, "requests": requests, "levels": LEVELS}
 
 
 @bp.get("/admin/medals/events")
@@ -296,10 +299,15 @@ def medals_event_page(event_id):
                            back=request.full_path.rstrip("?"), message=request.args.get("msg", ""), ok=request.args.get("ok", "1") == "1", **data)
 
 
-@bp.post("/admin/medals/decide")
-def medals_decide():
-    """An organiser enters a pair the app did not enter by itself (they named each other at different levels)."""
+@bp.post("/admin/medals/approve")
+def medals_approve():
+    """A person approves a request: the pair is entered in an event of its own, with who is evaluated as chosen."""
     return _do(lambda c: cmd.enter_couple(c, current_user.id, _int("partnership_id"), request.form.get("who") or None))
+
+
+@bp.post("/admin/medals/decline")
+def medals_decline():
+    return _do(lambda c: cmd.decline_request(c, current_user.id, _int("partnership_id")))
 
 
 @bp.get("/admin/medals/export.csv")
