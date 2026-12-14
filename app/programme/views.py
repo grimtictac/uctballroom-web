@@ -121,17 +121,19 @@ def build(conn):
                 else:
                     detail, flag = ("also has " + ", ".join(label for label, _ in said(n["target_entry_id"]))) if said(n["target_entry_id"]) else "has nobody", True
                 mine.append({"naming": n["id"], "label": name(n["target_entry_id"]), "other": n["target_entry_id"], "linked": True, "detail": detail,
-                             "flag": flag, "identifier": n["identifier"], "events": events,
+                             "flag": flag, "identifier": n["identifier"], "events": events, "inbound": False,
                              "also": said(n["target_entry_id"]) if detail.startswith("also has") else []})
             else:
                 mine.append({"naming": n["id"], "label": n["text"] or "(identifier only)", "other": None, "linked": False, "detail": "unmatched",
-                             "flag": True, "identifier": n["identifier"], "events": [], "also": []})
+                             "flag": True, "identifier": n["identifier"], "events": [], "also": [], "inbound": False})
         for p in parts:  # someone who named this entry when this entry did not name them back
             if e["id"] in (p["a"], p["b"]) and p["named_by"] and e["id"] not in p["named_by"]:
                 other = p["a"] if p["b"] == e["id"] else p["b"]
                 events = [c["event_name"] for c in p["couples"]]
-                mine.append({"naming": None, "label": name(other), "other": other, "linked": True, "detail": ", ".join(events) or ("needs approval" if p["id"] in asking else "has them"),
-                             "flag": not events, "identifier": "", "events": events, "also": []})
+                theirs = [x for x in said(other) if x[1] != e["id"]]  # what they listed besides this entry
+                has = f"has {name(e['id'])}" + (f", +{len(theirs)} others" if len(theirs) > 1 else ", +1 other" if theirs else "")
+                mine.append({"naming": None, "label": name(other), "other": other, "linked": True, "detail": ", ".join(events) or ("needs approval" if p["id"] in asking else has),
+                             "flag": not events, "identifier": "", "events": events, "also": theirs, "inbound": True})
         confirmed = any(m["events"] for m in mine)
         status = ("Withdrawn" if e["withdrawn"] else "Confirmed" if confirmed else "Pending" if mine else "Looking")
         approvals = [r for r in requests if e["id"] in (r["a"], r["b"])] if not e["withdrawn"] else []

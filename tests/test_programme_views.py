@@ -76,7 +76,7 @@ def test_a_name_nobody_returns_is_flagged_and_naming_back_makes_the_event_by_its
     enter(admin, people["ann"]), enter(admin, people["jon"])
     ids = entry_ids(app)
     html = post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Ann Lee"]).text
-    assert "has nobody" in html and "has them" in html and "Bronze Medal Test" not in html  # Ann said nobody; Jon said Ann
+    assert "has nobody" in html and "has Ann Lee" in html and "Bronze Medal Test" not in html  # Ann said nobody; Jon said Ann
     enter(admin, people["kim"])
     kim = entry_ids(app)["Kim Park"]
     html = post(admin, "/partner", entry_id=ids["Ann Lee"], target=kim).text
@@ -86,7 +86,7 @@ def test_a_name_nobody_returns_is_flagged_and_naming_back_makes_the_event_by_its
     for n in query(app, "SELECT id FROM programme_namings WHERE entry_id = ?", ids["Ann Lee"]):
         post(admin, "/unname", naming_id=n["id"])
     post(admin, "/partner", entry_id=ids["Ann Lee"], target=ids["Jon Smith"])
-    assert "has them" not in admin.get(URL + "/entries").text  # both named each other: nothing is flagged
+    assert "has Ann Lee" not in admin.get(URL + "/entries").text  # both named each other: nothing is flagged
     assert [r["name"] for r in query(app, "SELECT name FROM programme_events")] == ["Bronze Medal Test 1"]  # and nobody confirmed anything
     assert "Bronze Medal Test 1" in admin.get(URL + "/entries").text and "Bronze Medal Test 1" in admin.get(URL + "/events").text
 
@@ -365,3 +365,18 @@ def test_each_partner_has_a_status_dot_and_only_things_to_act_on_are_not_grey(ap
     ann_row = html.split(f'id="entry-{ids["Ann Lee"]}"')[1].split("</tr>")[0]
     assert "dot--info" in ann_row and "dot--approval" not in ann_row and "also has" not in ann_row.replace("has nobody", "")  # Jon has nobody: just information
     assert "dot--unmatched" in html and "match it" in html and 'id="queue"' in admin.get(URL).text
+
+
+def test_the_details_split_the_partners_a_person_listed_from_the_people_who_listed_them(app, admin, people):
+    for who in ("ann", "jon", "kim"):
+        enter(admin, people[who])
+    ids = entry_ids(app)
+    post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Ann Lee"])  # Jon lists Ann; she lists nobody
+    post(admin, "/partner", entry_id=ids["Jon Smith"], target=ids["Kim Park"])
+    html = admin.get(URL + "/entries").text
+    ann = html.split(f'id="panel-{ids["Ann Lee"]}"')[1].split("</tr>")[0]
+    assert "Also listed Ann Lee" in ann and "Ann Lee's partners" not in ann  # she listed nobody, so there is no group of her own
+    assert "has Ann Lee, +1 other" in plain(ann)  # Jon has her and one other
+    jon = html.split(f'id="panel-{ids["Jon Smith"]}"')[1].split("</tr>")[0]
+    assert "Jon Smith's partners" in jon and "Also listed" not in jon
+    assert "+1 also listed" in plain(html.split(f'id="entry-{ids["Ann Lee"]}"')[1].split("</tr>")[0])

@@ -775,3 +775,4 @@ p { margin: 0 0 1em; }
 .panel-item > .cut { flex: 0 1 auto; }
 .info { color: var(--muted); }
 .unmatched { color: #e8757d; font-weight: 600; }
+.panel-head { margin: .5rem 0 .25rem; font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
