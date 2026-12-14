@@ -755,7 +755,7 @@ p { margin: 0 0 1em; }
 
 /* Approve (green tick) and decline (red cross) sit right after the partner's name. */
 .icon-form { display: inline-flex; margin-left: .3rem; vertical-align: middle; }
-.icon-btn { width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: 50%; font: inherit; font-size: .8rem; line-height: 1; color: #fff; cursor: pointer; }
+.icon-btn { width: 1.7rem; height: 1.7rem; padding: 0; border: 0; border-radius: 50%; font: inherit; font-size: .8rem; line-height: 1; color: #fff; cursor: pointer; }
 .icon-btn--approve { background: #1f6f43; }
 .icon-btn--approve:hover { background: #26844f; }
 .icon-btn--decline { background: #a4262c; }
@@ -785,10 +785,15 @@ p { margin: 0 0 1em; }
 .panel-head { margin: .5rem 0 .25rem; font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 
 /* Icons: one family (Lucide, in static/icons.svg), drawn in the surrounding text colour. */
-.icon { width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.17em; }
+.icon { width: 1.4em; height: 1.4em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.17em; }
 .ic { display: inline-flex; align-items: center; }
-.ic--circle-check { color: #2e9e5b; }
+.ic--circle-check { color: #3fbf75; }   /* done */
 .ic--hand { color: var(--accent); }
-.ic--info { color: var(--muted); margin-left: .25rem; }
-.icon-btn .icon { width: .95rem; height: .95rem; vertical-align: middle; stroke-width: 2.6; }
+.ic--eye { color: var(--text); }
+.ic--user-plus, .ic--arrow-up-down, .ic--lock { color: #f5b942; }   /* needs a decision */
+.ic--circle-help { color: #ff7a85; }   /* needs fixing: a name nobody has matched */
+.ic--split, .ic--arrow-left, .ic--info { color: #8fa8d4; }   /* information, nothing to do */
+.ic--ban { color: #7c8598; }
+.ic + .ic { margin-left: .2rem; }
+.icon-btn .icon { width: 1.05rem; height: 1.05rem; vertical-align: middle; stroke-width: 2.6; }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; }
